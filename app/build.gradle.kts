@@ -4,6 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val groqKey: String = System.getenv("GROQ_API_KEY") ?: ""
+
 android {
     namespace = "com.mami.app"
     compileSdk = 35
@@ -14,6 +16,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
+        buildConfigField("String", "GROQ_API_KEY", "\"$groqKey\"")
     }
 
     compileOptions {
@@ -25,6 +28,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
