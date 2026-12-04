@@ -27,12 +27,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-const val MODEL = "llama-3.3-70b-versatile"
+const val MODEL = "gemini-3.8-flash"
 
 fun askAI(question: String): String {
     val key = BuildConfig.GROQ_API_KEY
     if (key.isBlank()) return "חסר מפתח בינה מלאכותית באפליקציה"
-    val conn = URL("https://api.groq.com/openai/v1/chat/completions")
+    val conn = URL("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
         .openConnection() as HttpURLConnection
     try {
         conn.requestMethod = "POST"
