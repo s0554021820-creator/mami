@@ -1,6 +1,7 @@
 package com.mami.app
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -20,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,9 +31,9 @@ import java.util.Locale
 
 const val MODEL = "llama-3.3-70b-versatile"
 
-fun askAI(question: String): String {
-    val key = BuildConfig.GROQ_API_KEY
-    if (key.isBlank()) return "חסר מפתח בינה מלאכותית באפליקציה"
+fun askAI(question: String, savedKey: String): String {
+    val key = savedKey.ifBlank { BuildConfig.GROQ_API_KEY }
+    if (key.isBlank()) return "חסר מפתח. הדבק אותו בתיבה למטה ולחץ שמור"
     val conn = URL("https://api.groq.com/openai/v1/chat/completions")
         .openConnection() as HttpURLConnection
     try {
@@ -89,6 +91,9 @@ class MainActivity : ComponentActivity() {
 fun MamiScreen() {
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val prefs = remember { context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE) }
+    var savedKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
+    var keyInput by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("לחץ על הכפתור ודבר אליי") }
     var heard by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
@@ -157,8 +162,9 @@ fun MamiScreen() {
                 }
                 status = "חושבת..."
                 answer = ""
+                val keyNow = savedKey
                 Thread {
-                    val reply = askAI(text)
+                    val reply = askAI(text, keyNow)
                     mainHandler.post {
                         answer = reply
                         status = "מאמי אומרת:"
@@ -215,6 +221,31 @@ fun MamiScreen() {
             }
         }) {
             Text(if (listening) "מקשיבה..." else "דבר אליי")
+        }
+        Spacer(Modifier.height(32.dp))
+        Text(
+            if (savedKey.isBlank()) "אין מפתח שמור" else "מפתח שמור: ${savedKey.take(4)}... (${savedKey.length} תווים)",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = keyInput,
+            onValueChange = { keyInput = it },
+            label = { Text("הדבק כאן מפתח") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = {
+            val cleaned = keyInput.filter { !it.isWhitespace() }
+            if (cleaned.isNotEmpty()) {
+                prefs.edit().putString("api_key", cleaned).apply()
+                savedKey = cleaned
+                keyInput = ""
+            }
+        }) {
+            Text("שמור מפתח")
         }
     }
 }
