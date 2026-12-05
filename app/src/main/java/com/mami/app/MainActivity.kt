@@ -29,7 +29,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-const val MODEL = "llama-3.3-70b-versatile"
+const val MODEL = "openai/gpt-oss-120b"
 
 fun askAI(question: String, savedKey: String): String {
     val key = savedKey.ifBlank { BuildConfig.GROQ_API_KEY }
