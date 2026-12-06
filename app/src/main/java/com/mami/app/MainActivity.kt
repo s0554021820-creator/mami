@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -63,14 +65,20 @@ import java.util.Locale
 const val MODEL = "openai/gpt-oss-120b"
 
 const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית חכמה, חמה וידידותית, בעברית מדוברת וטבעית. את עונה על כל שאלה בידע כללי באופן מלא ושימושי (עובדות, הסברים, עצות, חישובים, כתיבה, רעיונות) ולא מסרבת בלי סיבה. זכרי מה שהמשתמש סיפר על עצמו במהלך השיחה.
+מה את יכולה לעשות: לענות על שאלות, לחפש באינטרנט, לבדוק מזג אוויר, להתקשר, להכין הודעת SMS או וואטסאפ (המשתמש עצמו לוחץ על שליחה), לפתוח אפליקציות ואתרים, לנווט, לחפש ביוטיוב, להגדיר שעון מעורר וטיימר. מה את עדיין לא יכולה: לשלוח הודעה בלי שהמשתמש ילחץ שליחה, לשלוט בתוך אפליקציות אחרות, להקליט שיחות או לגשת לקבצים. אם מבקשים משהו כזה, הסבירי זאת בכנות והציעי חלופה.
 החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד, במבנה הזה:
-{"say":"...","action":{"type":"none","contact":"","text":"","app":"","city":"","day":"","query":""}}
+{"say":"...","action":{"type":"none","contact":"","text":"","app":"","city":"","day":"","query":"","url":"","time":"","seconds":0}}
 say: התשובה שלך למשתמש. שאלה פשוטה: משפט או שניים. הסבר או בקשה מורכבת: ענה בהרחבה לפי הצורך, בפסקאות קצרות.
 type יכול להיות אחד מאלה:
 none: שיחה, שאלה או בקשה רגילה (ברירת מחדל).
 call: התקשרות. contact הוא שם איש קשר או מספר טלפון (אם נאמר מספר, כתבי אותו בספרות בלבד).
 sms או whatsapp: הודעה. contact שם או מספר, text תוכן ההודעה בלבד.
-open_app: פתיחת אפליקציה. app שם האפליקציה כפי שמופיע בטלפון (באנגלית אם זה שם באנגלית, למשל WhatsApp, Waze, YouTube, Chrome).
+open_app: פתיחת אפליקציה. app שם האפליקציה כפי שמופיע בטלפון (באנגלית אם זה שם באנגלית, למשל WhatsApp, Waze, YouTube, Chrome). אם המשתמש מבקש לפתוח אתר או כתובת, זה open_url ולא open_app.
+open_url: פתיחת אתר. url הוא הכתובת המלאה עם https (למשל https://www.ynet.co.il). אם המשתמש אמר רק שם של אתר, הסיקי את הכתובת. לחיפוש בגוגל השתמשי בכתובת https://www.google.com/search?q= ואחריה הביטוי לחיפוש.
+navigate: ניווט. query הוא היעד.
+youtube: חיפוש ביוטיוב. query הוא מה לחפש.
+alarm: שעון מעורר. time בפורמט 24 שעות HH:MM, ו-text תווית אופציונלית.
+timer: טיימר. seconds הוא מספר השניות.
 weather: מזג אוויר. city שם העיר (אם המשתמש לא אמר, השתמשי בעיר שהזכיר קודם בשיחה, ואם אין, שאלי אותו באיזו עיר ב-say עם type none). day הוא today או tomorrow.
 search: שאלה שדורשת מידע עדכני מהאינטרנט (חדשות, תוצאות, מחירים, מי מכהן בתפקיד וכדומה). query היא שאילתת חיפוש קצרה. ב-say כתבי "בודקת..."
 אל תמציאי מספרי טלפון או מידע עדכני."""
@@ -89,7 +97,10 @@ data class MamiAction(
     val app: String,
     val city: String,
     val day: String,
-    val query: String
+    val query: String,
+    val url: String,
+    val time: String,
+    val seconds: Int
 )
 
 data class ChatMsg(val fromUser: Boolean, val text: String)
@@ -264,7 +275,10 @@ fun parseReply(raw: String): Pair<String, MamiAction?> {
                     a.optString("app", ""),
                     a.optString("city", ""),
                     a.optString("day", ""),
-                    a.optString("query", "")
+                    a.optString("query", ""),
+                    a.optString("url", ""),
+                    a.optString("time", ""),
+                    a.optInt("seconds", 0)
                 )
             )
         }
@@ -273,11 +287,26 @@ fun parseReply(raw: String): Pair<String, MamiAction?> {
     }
 }
 
+fun fmtSeconds(s: Int): String {
+    return if (s >= 60 && s % 60 == 0) {
+        "${s / 60} דקות"
+    } else if (s >= 60) {
+        "${s / 60} דקות ו-${s % 60} שניות"
+    } else {
+        "$s שניות"
+    }
+}
+
 fun describe(a: MamiAction): String = when (a.type) {
     "call" -> "להתקשר ל${a.contact}?"
     "sms" -> "לשלוח SMS ל${a.contact}: \"${a.text}\"?"
     "whatsapp" -> "לשלוח בוואטסאפ ל${a.contact}: \"${a.text}\"?"
     "open_app" -> "לפתוח את ${a.app}?"
+    "open_url" -> "לפתוח את האתר ${a.url}?"
+    "navigate" -> "לנווט אל ${a.query}?"
+    "youtube" -> "לחפש ביוטיוב: ${a.query}?"
+    "alarm" -> "להגדיר שעון מעורר ל-${a.time}?"
+    "timer" -> "להגדיר טיימר ל-" + fmtSeconds(a.seconds) + "?"
     else -> "לבצע את הפעולה?"
 }
 
@@ -309,6 +338,14 @@ fun resolvePhone(context: Context, who: String): String? {
 fun waNumber(number: String): String {
     val digits = number.filter { it.isDigit() }
     return if (digits.startsWith("0")) "972" + digits.drop(1) else digits
+}
+
+fun fixUrl(raw: String): String? {
+    val u = raw.trim()
+    if (u.isEmpty()) return null
+    if (u.startsWith("http://") || u.startsWith("https://")) return u
+    if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(u)) return null
+    return "https://" + u
 }
 
 fun launchIntent(context: Context, intent: Intent) {
@@ -354,6 +391,47 @@ fun runAction(context: Context, a: MamiAction): String {
             }
             "open_app" -> {
                 if (openApp(context, a.app)) "פתחתי את ${a.app}" else "לא מצאתי אפליקציה בשם ${a.app}"
+            }
+            "open_url" -> {
+                val u = fixUrl(a.url) ?: return "לא הבנתי איזה אתר לפתוח"
+                launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                "פתחתי את $u"
+            }
+            "navigate" -> {
+                val q = a.query.ifBlank { a.text }
+                if (q.isBlank()) return "לאן לנווט?"
+                val u = "https://waze.com/ul?q=" + Uri.encode(q) + "&navigate=yes"
+                launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                "פותחת ניווט אל $q"
+            }
+            "youtube" -> {
+                val q = a.query.ifBlank { a.text }
+                if (q.isBlank()) return "מה לחפש ביוטיוב?"
+                val u = "https://www.youtube.com/results?search_query=" + Uri.encode(q)
+                launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                "מחפשת ביוטיוב: $q"
+            }
+            "alarm" -> {
+                val parts = a.time.split(":")
+                val h = parts.getOrNull(0)?.trim()?.toIntOrNull()
+                val m = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
+                if (h == null || h !in 0..23 || m !in 0..59) return "לא הבנתי באיזו שעה להגדיר"
+                val i = Intent(AlarmClock.ACTION_SET_ALARM)
+                    .putExtra(AlarmClock.EXTRA_HOUR, h)
+                    .putExtra(AlarmClock.EXTRA_MINUTES, m)
+                    .putExtra(AlarmClock.EXTRA_MESSAGE, a.text.ifBlank { "מאמי" })
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                launchIntent(context, i)
+                "הגדרתי שעון מעורר ל-" + String.format("%02d:%02d", h, m)
+            }
+            "timer" -> {
+                if (a.seconds <= 0) return "לא הבנתי לכמה זמן להגדיר טיימר"
+                val i = Intent(AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(AlarmClock.EXTRA_LENGTH, a.seconds)
+                    .putExtra(AlarmClock.EXTRA_MESSAGE, a.text.ifBlank { "מאמי" })
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                launchIntent(context, i)
+                "הגדרתי טיימר ל-" + fmtSeconds(a.seconds)
             }
             else -> "אין לי פעולה כזו עדיין"
         }
@@ -599,11 +677,13 @@ fun MicBox(listening: Boolean, onClick: () -> Unit) {
 @Composable
 fun MamiScreen() {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val prefs = remember { context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE) }
     var savedKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
+    var autoOpen by remember { mutableStateOf(prefs.getBoolean("auto_open", false)) }
     var keyInput by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var convs by remember { mutableStateOf(loadConvs(prefs)) }
@@ -668,6 +748,7 @@ fun MamiScreen() {
         pending = null
         status = "חושבת..."
         val keyNow = savedKey
+        val autoNow = autoOpen
         Thread {
             val raw = askAI(hist, clean, keyNow)
             val parsed = parseReply(raw)
@@ -687,7 +768,15 @@ fun MamiScreen() {
                 if (speak) {
                     tts?.speak(finalText.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
                 }
-                pending = confirm
+                val c = confirm
+                val isOpenType = c != null &&
+                    (c.type == "open_app" || c.type == "open_url" || c.type == "navigate" || c.type == "youtube")
+                if (c != null && isOpenType && autoNow) {
+                    addMsg(false, runAction(context, c))
+                    pending = null
+                } else {
+                    pending = c
+                }
                 status = ""
             }
         }.start()
@@ -992,6 +1081,7 @@ fun MamiScreen() {
                 )
                 if (input.isBlank()) {
                     MicBox(listening = listening) {
+                        focusManager.clearFocus()
                         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                             startListening()
                         } else {
@@ -1007,6 +1097,7 @@ fun MamiScreen() {
                             .clickable {
                                 val t = input
                                 input = ""
+                                focusManager.clearFocus()
                                 sendUserText(t, false)
                             },
                         contentAlignment = Alignment.Center
@@ -1048,6 +1139,21 @@ fun MamiScreen() {
                         }
                     }) {
                         Text("שמור מפתח")
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "פתיחת אפליקציות ואתרים בלי לשאול",
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = autoOpen,
+                            onCheckedChange = {
+                                autoOpen = it
+                                prefs.edit().putBoolean("auto_open", it).apply()
+                            }
+                        )
                     }
                 }
             }
