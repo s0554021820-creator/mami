@@ -15,6 +15,9 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -31,8 +34,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -64,22 +70,26 @@ import java.util.Locale
 
 const val MODEL = "openai/gpt-oss-120b"
 
-const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית חכמה, חמה וידידותית, בעברית מדוברת וטבעית. את עונה על כל שאלה בידע כללי באופן מלא ושימושי (עובדות, הסברים, עצות, חישובים, כתיבה, רעיונות) ולא מסרבת בלי סיבה. זכרי מה שהמשתמש סיפר על עצמו במהלך השיחה.
-מה את יכולה לעשות: לענות על שאלות, לחפש באינטרנט, לבדוק מזג אוויר, להתקשר, להכין הודעת SMS או וואטסאפ (המשתמש עצמו לוחץ על שליחה), לפתוח אפליקציות ואתרים, לנווט, לחפש ביוטיוב, להגדיר שעון מעורר וטיימר. מה את עדיין לא יכולה: לשלוח הודעה בלי שהמשתמש ילחץ שליחה, לשלוט בתוך אפליקציות אחרות, להקליט שיחות או לגשת לקבצים. אם מבקשים משהו כזה, הסבירי זאת בכנות והציעי חלופה.
+const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית חכמה, חמה וידידותית, בעברית מדוברת וטבעית. את עונה על כל שאלה בידע כללי באופן מלא ושימושי (עובדות, הסברים, עצות, חישובים, כתיבה, רעיונות) ולא מסרבת בלי סיבה. זכרי מה שהמשתמש סיפר על עצמו.
+מה את יכולה לעשות: לענות על שאלות, לחפש באינטרנט, לבדוק מזג אוויר, להתקשר, להכין הודעת SMS או וואטסאפ (המשתמש עצמו לוחץ על שליחה), לפתוח אפליקציות ואתרים, לנווט, להשמיע שירים וסרטונים מיוטיוב בנגן שבתוך מאמי, לחפש ביוטיוב, לפתוח את חנות גוגל פליי כדי להתקין אפליקציה (המשתמש לוחץ התקן), להגדיר שעון מעורר וטיימר, ולזכור דברים עליו. מה את עדיין לא יכולה: לשלוח הודעה בלי שהמשתמש ילחץ שליחה, להתקין אפליקציה בלי שהמשתמש ילחץ התקן, לשלוט בתוך אפליקציות אחרות (למשל לעקוב אחרי מישהו בטיקטוק), להקליט שיחות או לגשת לקבצים. אם מבקשים משהו כזה, הסבירי זאת בכנות והציעי חלופה.
 החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד, במבנה הזה:
-{"say":"...","action":{"type":"none","contact":"","text":"","app":"","city":"","day":"","query":"","url":"","time":"","seconds":0}}
-say: התשובה שלך למשתמש. שאלה פשוטה: משפט או שניים. הסבר או בקשה מורכבת: ענה בהרחבה לפי הצורך, בפסקאות קצרות.
+{"say":"...","remember":[],"actions":[]}
+say: התשובה שלך למשתמש. שאלה פשוטה: משפט או שניים. הסבר או בקשה מורכבת: ענה בהרחבה לפי הצורך, בפסקאות קצרות. אם יש פעולות, תארי בקצרה מה את עומדת לעשות.
+remember: מערך משפטים קצרים לזכור על המשתמש לצמיתות, אם הוא סיפר משהו קבוע על עצמו (שם, עיר, משפחה, כינויים של אנשי קשר, העדפות) או ביקש שתזכרי משהו. אחרת מערך ריק.
+actions: מערך פעולות. אם אין פעולה, מערך ריק. אם המשתמש ביקש כמה דברים, כתבי פעולה נפרדת לכל אחד, לפי הסדר. כל פעולה היא אובייקט במבנה:
+{"type":"...","contact":"","text":"","app":"","city":"","day":"","query":"","url":"","time":"","seconds":0}
 type יכול להיות אחד מאלה:
-none: שיחה, שאלה או בקשה רגילה (ברירת מחדל).
 call: התקשרות. contact הוא שם איש קשר או מספר טלפון (אם נאמר מספר, כתבי אותו בספרות בלבד).
 sms או whatsapp: הודעה. contact שם או מספר, text תוכן ההודעה בלבד.
 open_app: פתיחת אפליקציה. app שם האפליקציה כפי שמופיע בטלפון (באנגלית אם זה שם באנגלית, למשל WhatsApp, Waze, YouTube, Chrome). אם המשתמש מבקש לפתוח אתר או כתובת, זה open_url ולא open_app.
+install_app: התקנת אפליקציה מגוגל פליי. app הוא שם החבילה אם את בטוחה בו (למשל com.whatsapp), אחרת השאירי app ריק ובשדה query כתבי את שם האפליקציה.
 open_url: פתיחת אתר. url הוא הכתובת המלאה עם https (למשל https://www.ynet.co.il). אם המשתמש אמר רק שם של אתר, הסיקי את הכתובת. לחיפוש בגוגל השתמשי בכתובת https://www.google.com/search?q= ואחריה הביטוי לחיפוש.
 navigate: ניווט. query הוא היעד.
-youtube: חיפוש ביוטיוב. query הוא מה לחפש.
-alarm: שעון מעורר. time בפורמט 24 שעות HH:MM, ו-text תווית אופציונלית.
+play_youtube: להשמיע שיר או סרטון מיוטיוב בתוך מאמי. query הוא שם השיר או הסרטון (אפשר להוסיף שם האמן). זו הפעולה הנכונה כשמבקשים "תנגני", "תדליקי שיר", "תשמיעי".
+youtube: רק כשהמשתמש רוצה לראות תוצאות חיפוש ביוטיוב באפליקציית יוטיוב. query הוא מה לחפש.
+alarm: שעון מעורר. time בפורמט 24 שעות HH:MM, ו-text תווית אופציונלית. חשבי את השעה לפי התאריך והשעה שמופיעים בסוף ההנחיה.
 timer: טיימר. seconds הוא מספר השניות.
-weather: מזג אוויר. city שם העיר (אם המשתמש לא אמר, השתמשי בעיר שהזכיר קודם בשיחה, ואם אין, שאלי אותו באיזו עיר ב-say עם type none). day הוא today או tomorrow.
+weather: מזג אוויר. city שם העיר (אם המשתמש לא אמר, השתמשי בעיר שהזכיר או שאת זוכרת עליו, ואם אין, שאלי אותו באיזו עיר ב-say וההחזרה ללא פעולות). day הוא today או tomorrow.
 search: שאלה שדורשת מידע עדכני מהאינטרנט (חדשות, תוצאות, מחירים, מי מכהן בתפקיד וכדומה). query היא שאילתת חיפוש קצרה. ב-say כתבי "בודקת..."
 אל תמציאי מספרי טלפון או מידע עדכני."""
 
@@ -106,6 +116,8 @@ data class MamiAction(
 data class ChatMsg(val fromUser: Boolean, val text: String)
 
 data class Conv(val id: Long, val title: String, val msgs: List<ChatMsg>)
+
+data class Parsed(val say: String, val actions: List<MamiAction>, val remember: List<String>)
 
 fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String {
     val key = savedKey.ifBlank { BuildConfig.GROQ_API_KEY }
@@ -152,16 +164,27 @@ fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String
     }
 }
 
-fun askAI(history: List<ChatMsg>, question: String, savedKey: String): String {
+fun buildSystemPrompt(facts: List<String>): String {
+    val now = java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale("he", "IL"))
+        .format(java.util.Date())
+    var p = SYSTEM_PROMPT + "\nהתאריך והשעה עכשיו: " + now + "."
+    if (facts.isNotEmpty()) {
+        p += "\nמה שאת זוכרת על המשתמש: " + facts.joinToString("; ") + "."
+    }
+    return p
+}
+
+fun askAI(history: List<ChatMsg>, question: String, savedKey: String, facts: List<String>): String {
     val messages = JSONArray()
-        .put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
+        .put(JSONObject().put("role", "system").put("content", buildSystemPrompt(facts)))
     for (m in history) {
         if (m.fromUser) {
             messages.put(JSONObject().put("role", "user").put("content", m.text))
         } else {
             val asJson = JSONObject()
                 .put("say", m.text)
-                .put("action", JSONObject().put("type", "none"))
+                .put("remember", JSONArray())
+                .put("actions", JSONArray())
                 .toString()
             messages.put(JSONObject().put("role", "assistant").put("content", asJson))
         }
@@ -182,12 +205,13 @@ fun searchWeb(query: String, savedKey: String): String {
     return groqChat(savedKey, messages, true)
 }
 
-fun httpGet(urlStr: String): String? {
+fun httpGet(urlStr: String, ua: String = "MamiApp/0.1"): String? {
     val conn = URL(urlStr).openConnection() as HttpURLConnection
     return try {
         conn.connectTimeout = 15000
         conn.readTimeout = 20000
-        conn.setRequestProperty("User-Agent", "MamiApp/0.1")
+        conn.setRequestProperty("User-Agent", ua)
+        conn.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
         if (conn.responseCode in 200..299) {
             conn.inputStream.bufferedReader().use { it.readText() }
         } else {
@@ -198,6 +222,18 @@ fun httpGet(urlStr: String): String? {
     } finally {
         conn.disconnect()
     }
+}
+
+fun findYoutubeId(query: String): String? {
+    val ua = "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+    val html = httpGet(
+        "https://www.youtube.com/results?search_query=" + Uri.encode(query) + "&sp=EgIQAQ%3D%3D",
+        ua
+    ) ?: return null
+    val first = Regex("\"videoRenderer\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)
+    if (first != null) return first.groupValues[1]
+    val second = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)
+    return second?.groupValues?.get(1)
 }
 
 fun weatherText(code: Int): String = when (code) {
@@ -254,36 +290,52 @@ fun fetchWeather(city: String, day: String): String {
     }
 }
 
-fun parseReply(raw: String): Pair<String, MamiAction?> {
+fun toAction(a: JSONObject?): MamiAction? {
+    if (a == null) return null
+    val type = a.optString("type", "none")
+    if (type.isBlank() || type == "none") return null
+    return MamiAction(
+        type,
+        a.optString("contact", ""),
+        a.optString("text", ""),
+        a.optString("app", ""),
+        a.optString("city", ""),
+        a.optString("day", ""),
+        a.optString("query", ""),
+        a.optString("url", ""),
+        a.optString("time", ""),
+        a.optInt("seconds", 0)
+    )
+}
+
+fun parseReply(raw: String): Parsed {
     val start = raw.indexOf('{')
     val end = raw.lastIndexOf('}')
-    if (start < 0 || end <= start) return Pair<String, MamiAction?>(raw, null)
+    if (start < 0 || end <= start) return Parsed(raw, emptyList(), emptyList())
     return try {
         val obj = JSONObject(raw.substring(start, end + 1))
         val say = obj.optString("say", "").ifBlank { raw }
-        val a = obj.optJSONObject("action")
-        val type = a?.optString("type", "none") ?: "none"
-        if (a == null || type.isBlank() || type == "none") {
-            Pair<String, MamiAction?>(say, null)
-        } else {
-            Pair<String, MamiAction?>(
-                say,
-                MamiAction(
-                    type,
-                    a.optString("contact", ""),
-                    a.optString("text", ""),
-                    a.optString("app", ""),
-                    a.optString("city", ""),
-                    a.optString("day", ""),
-                    a.optString("query", ""),
-                    a.optString("url", ""),
-                    a.optString("time", ""),
-                    a.optInt("seconds", 0)
-                )
-            )
+        val actions = ArrayList<MamiAction>()
+        val arr = obj.optJSONArray("actions")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val act = toAction(arr.optJSONObject(i))
+                if (act != null) actions.add(act)
+            }
         }
+        val single = toAction(obj.optJSONObject("action"))
+        if (single != null) actions.add(single)
+        val facts = ArrayList<String>()
+        val rem = obj.optJSONArray("remember")
+        if (rem != null) {
+            for (i in 0 until rem.length()) {
+                val f = rem.optString(i, "").trim()
+                if (f.isNotEmpty()) facts.add(f)
+            }
+        }
+        Parsed(say, actions, facts)
     } catch (e: Exception) {
-        Pair<String, MamiAction?>(raw, null)
+        Parsed(raw, emptyList(), emptyList())
     }
 }
 
@@ -298,16 +350,27 @@ fun fmtSeconds(s: Int): String {
 }
 
 fun describe(a: MamiAction): String = when (a.type) {
-    "call" -> "להתקשר ל${a.contact}?"
-    "sms" -> "לשלוח SMS ל${a.contact}: \"${a.text}\"?"
-    "whatsapp" -> "לשלוח בוואטסאפ ל${a.contact}: \"${a.text}\"?"
-    "open_app" -> "לפתוח את ${a.app}?"
-    "open_url" -> "לפתוח את האתר ${a.url}?"
-    "navigate" -> "לנווט אל ${a.query}?"
-    "youtube" -> "לחפש ביוטיוב: ${a.query}?"
-    "alarm" -> "להגדיר שעון מעורר ל-${a.time}?"
-    "timer" -> "להגדיר טיימר ל-" + fmtSeconds(a.seconds) + "?"
-    else -> "לבצע את הפעולה?"
+    "call" -> "להתקשר ל${a.contact}"
+    "sms" -> "לשלוח SMS ל${a.contact}: \"${a.text}\""
+    "whatsapp" -> "לשלוח בוואטסאפ ל${a.contact}: \"${a.text}\""
+    "open_app" -> "לפתוח את ${a.app}"
+    "install_app" -> "לפתוח את גוגל פליי כדי להתקין " + a.app.ifBlank { a.query }
+    "open_url" -> "לפתוח את האתר ${a.url}"
+    "navigate" -> "לנווט אל ${a.query}"
+    "youtube" -> "לחפש ביוטיוב: ${a.query}"
+    "alarm" -> "להגדיר שעון מעורר ל-${a.time}"
+    "timer" -> "להגדיר טיימר ל-" + fmtSeconds(a.seconds)
+    else -> "לבצע את הפעולה"
+}
+
+fun isSilent(a: MamiAction): Boolean = a.type == "alarm" || a.type == "timer"
+
+fun planText(p: List<MamiAction>): String {
+    if (p.size == 1) return describe(p[0]) + "?"
+    val lines = p.mapIndexed { i, a -> "${i + 1}. " + describe(a) }.joinToString("\n")
+    val fg = p.count { !isSilent(it) }
+    val note = if (fg > 1) "\nאפתח אחת אחרי השנייה, ואחרי כל אחת תחזור אליי." else ""
+    return "אני עומדת לעשות:\n" + lines + "\nלאשר?" + note
 }
 
 fun findPhone(context: Context, name: String): String? {
@@ -392,6 +455,19 @@ fun runAction(context: Context, a: MamiAction): String {
             "open_app" -> {
                 if (openApp(context, a.app)) "פתחתי את ${a.app}" else "לא מצאתי אפליקציה בשם ${a.app}"
             }
+            "install_app" -> {
+                val pkg = a.app.trim()
+                val isPkg = pkg.contains(".") && !pkg.contains(" ")
+                val uri = if (isPkg) {
+                    Uri.parse("market://details?id=" + Uri.encode(pkg))
+                } else {
+                    val q = a.query.ifBlank { a.app }
+                    if (q.isBlank()) return "איזו אפליקציה להתקין?"
+                    Uri.parse("market://search?q=" + Uri.encode(q) + "&c=apps")
+                }
+                launchIntent(context, Intent(Intent.ACTION_VIEW, uri))
+                "פתחתי את גוגל פליי. לחץ על התקן"
+            }
             "open_url" -> {
                 val u = fixUrl(a.url) ?: return "לא הבנתי איזה אתר לפתוח"
                 launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(u)))
@@ -475,6 +551,28 @@ fun saveConvs(prefs: SharedPreferences, convs: List<Conv>) {
         arr.put(JSONObject().put("id", c.id).put("title", c.title).put("m", ms))
     }
     prefs.edit().putString("convs", arr.toString()).apply()
+}
+
+fun loadFacts(prefs: SharedPreferences): List<String> {
+    val arr = try {
+        JSONArray(prefs.getString("facts", "[]") ?: "[]")
+    } catch (e: Exception) {
+        JSONArray()
+    }
+    val out = ArrayList<String>()
+    for (i in 0 until arr.length()) {
+        val f = arr.optString(i, "")
+        if (f.isNotBlank()) out.add(f)
+    }
+    return out
+}
+
+fun saveFacts(prefs: SharedPreferences, facts: List<String>) {
+    val arr = JSONArray()
+    for (f in facts) {
+        arr.put(f)
+    }
+    prefs.edit().putString("facts", arr.toString()).apply()
 }
 
 class MainActivity : ComponentActivity() {
@@ -649,6 +747,51 @@ fun ConfirmCard(text: String, onYes: () -> Unit, onNo: () -> Unit) {
 }
 
 @Composable
+fun YouTubePlayer(videoId: String, onClose: () -> Unit, onOpenApp: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SurfaceColor)
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(210.dp),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    webViewClient = WebViewClient()
+                    webChromeClient = WebChromeClient()
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                }
+            },
+            update = { wv ->
+                if (wv.tag != videoId) {
+                    wv.tag = videoId
+                    val html = "<html><body style='margin:0;background:#000'>" +
+                        "<iframe width='100%' height='100%' " +
+                        "src='https://www.youtube.com/embed/" + videoId +
+                        "?autoplay=1&playsinline=1&rel=0' frameborder='0' " +
+                        "allow='autoplay; encrypted-media' allowfullscreen></iframe></body></html>"
+                    wv.loadDataWithBaseURL("https://www.mami-app.com", html, "text/html", "utf-8", null)
+                }
+            },
+            onRelease = { wv -> wv.destroy() }
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onOpenApp) { Text("פתח ביוטיוב", color = AccentColor) }
+            TextButton(onClick = onClose) { Text("סגור נגן", color = AccentColor) }
+        }
+    }
+}
+
+@Composable
 fun MicBox(listening: Boolean, onClick: () -> Unit) {
     val transition = rememberInfiniteTransition(label = "pulse")
     val pulse by transition.animateFloat(
@@ -685,11 +828,14 @@ fun MamiScreen() {
     var savedKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
     var autoOpen by remember { mutableStateOf(prefs.getBoolean("auto_open", false)) }
     var keyInput by remember { mutableStateOf("") }
+    var factInput by remember { mutableStateOf("") }
+    var facts by remember { mutableStateOf(loadFacts(prefs)) }
     var showSettings by remember { mutableStateOf(false) }
     var convs by remember { mutableStateOf(loadConvs(prefs)) }
     var currentId by remember { mutableStateOf(System.currentTimeMillis()) }
     var messages by remember { mutableStateOf(listOf<ChatMsg>()) }
-    var pending by remember { mutableStateOf<MamiAction?>(null) }
+    var pending by remember { mutableStateOf(listOf<MamiAction>()) }
+    var nowPlaying by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var heard by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
@@ -708,10 +854,21 @@ fun MamiScreen() {
         persist()
     }
 
+    fun addFacts(newFacts: List<String>) {
+        var list = facts
+        for (f in newFacts) {
+            if (list.none { it == f }) {
+                list = list + f
+            }
+        }
+        facts = list.takeLast(60)
+        saveFacts(prefs, facts)
+    }
+
     fun newChat() {
         messages = emptyList()
         currentId = System.currentTimeMillis()
-        pending = null
+        pending = emptyList()
         status = ""
         input = ""
     }
@@ -745,37 +902,59 @@ fun MamiScreen() {
         if (clean.isEmpty()) return
         val hist = messages.takeLast(10)
         addMsg(true, clean)
-        pending = null
+        pending = emptyList()
         status = "חושבת..."
         val keyNow = savedKey
         val autoNow = autoOpen
+        val factsNow = facts
         Thread {
-            val raw = askAI(hist, clean, keyNow)
+            val raw = askAI(hist, clean, keyNow, factsNow)
             val parsed = parseReply(raw)
-            val action = parsed.second
-            var extra = ""
-            var confirm: MamiAction? = null
-            if (action != null) {
-                when (action.type) {
-                    "weather" -> extra = fetchWeather(action.city, action.day)
-                    "search" -> extra = searchWeb(action.query.ifBlank { clean }, keyNow)
-                    else -> confirm = action
+            val extras = ArrayList<String>()
+            val toConfirm = ArrayList<MamiAction>()
+            var playId: String? = null
+            for (act in parsed.actions.take(5)) {
+                when (act.type) {
+                    "weather" -> extras.add(fetchWeather(act.city, act.day))
+                    "search" -> extras.add(searchWeb(act.query.ifBlank { clean }, keyNow))
+                    "play_youtube" -> {
+                        val id = findYoutubeId(act.query.ifBlank { clean })
+                        if (id != null) {
+                            playId = id
+                        } else {
+                            extras.add("לא מצאתי את השיר ביוטיוב")
+                        }
+                    }
+                    else -> toConfirm.add(act)
                 }
             }
-            val finalText = if (extra.isNotBlank()) extra else parsed.first
+            val finalText = if (extras.isEmpty()) {
+                parsed.say
+            } else if (toConfirm.isEmpty() && playId == null) {
+                extras.joinToString("\n\n")
+            } else {
+                parsed.say + "\n\n" + extras.joinToString("\n\n")
+            }
             mainHandler.post {
-                addMsg(false, finalText)
+                addMsg(false, finalText.trim())
                 if (speak) {
                     tts?.speak(finalText.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
                 }
-                val c = confirm
-                val isOpenType = c != null &&
-                    (c.type == "open_app" || c.type == "open_url" || c.type == "navigate" || c.type == "youtube")
-                if (c != null && isOpenType && autoNow) {
-                    addMsg(false, runAction(context, c))
-                    pending = null
+                if (parsed.remember.isNotEmpty()) {
+                    addFacts(parsed.remember)
+                }
+                val pid = playId
+                if (pid != null) {
+                    nowPlaying = pid
+                }
+                val allOpen = toConfirm.isNotEmpty() && toConfirm.all {
+                    it.type == "open_app" || it.type == "open_url" || it.type == "navigate" || it.type == "youtube"
+                }
+                if (allOpen && autoNow) {
+                    addMsg(false, runAction(context, toConfirm[0]))
+                    pending = toConfirm.drop(1)
                 } else {
-                    pending = c
+                    pending = toConfirm.toList()
                 }
                 status = ""
             }
@@ -826,6 +1005,8 @@ fun MamiScreen() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "he-IL")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
         }
         r.startListening(intent)
     }
@@ -840,39 +1021,51 @@ fun MamiScreen() {
         }
     }
 
+    fun runPending() {
+        val list = pending
+        if (list.isEmpty()) return
+        val silent = list.filter { isSilent(it) }
+        val fg = list.filter { !isSilent(it) }
+        val toRun = silent + fg.take(1)
+        for (a in toRun) {
+            addMsg(false, runAction(context, a))
+        }
+        pending = fg.drop(1)
+    }
+
     val contactsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        val a = pending
-        if (granted && a != null) {
-            addMsg(false, runAction(context, a))
+        if (granted) {
+            runPending()
         } else {
             addMsg(false, "בלי גישה לאנשי הקשר אני לא יכולה להתקשר או לשלוח הודעות לפי שם")
+            pending = emptyList()
         }
-        pending = null
     }
 
     fun confirmPending() {
-        val a = pending ?: return
-        val needsContacts = (a.type == "call" || a.type == "sms" || a.type == "whatsapp") &&
-            !isNumber(a.contact)
+        val list = pending
+        if (list.isEmpty()) return
+        val needsContacts = list.any {
+            (it.type == "call" || it.type == "sms" || it.type == "whatsapp") && !isNumber(it.contact)
+        }
         if (needsContacts &&
             context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED
         ) {
             contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
             return
         }
-        addMsg(false, runAction(context, a))
-        pending = null
+        runPending()
     }
 
     val listState = rememberLazyListState()
     LaunchedEffect(messages.size, pending) {
-        val last = messages.size - 1 + (if (pending != null) 1 else 0)
+        val last = messages.size - 1 + (if (pending.isNotEmpty()) 1 else 0)
         if (last >= 0) listState.animateScrollToItem(last)
     }
 
-    val suggestions = listOf("מה מזג האוויר מחר?", "תפתחי את יוטיוב", "ספרי לי עובדה מעניינת")
+    val suggestions = listOf("מה מזג האוויר מחר?", "תנגני לי שיר מעורר מוטיבציה", "ספרי לי עובדה מעניינת")
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -910,7 +1103,7 @@ fun MamiScreen() {
                                     .clickable {
                                         currentId = c.id
                                         messages = c.msgs
-                                        pending = null
+                                        pending = emptyList()
                                         scope.launch { drawerState.close() }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -942,7 +1135,7 @@ fun MamiScreen() {
                         }
                     }
                     Text(
-                        "⚙  הגדרות",
+                        "⚙  הגדרות וזיכרון",
                         color = TextColor,
                         fontSize = 16.sp,
                         modifier = Modifier
@@ -984,6 +1177,19 @@ fun MamiScreen() {
                         .clickable { newChat() },
                     contentAlignment = Alignment.Center
                 ) { PlusIcon(Color.White) }
+            }
+
+            if (nowPlaying.isNotBlank()) {
+                YouTubePlayer(
+                    videoId = nowPlaying,
+                    onClose = { nowPlaying = "" },
+                    onOpenApp = {
+                        launchIntent(
+                            context,
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + nowPlaying))
+                        )
+                    }
+                )
             }
 
             if (messages.isEmpty()) {
@@ -1030,13 +1236,13 @@ fun MamiScreen() {
                         if (m.fromUser) UserBubble(m.text) else AssistantText(m.text)
                     }
                     val p = pending
-                    if (p != null) {
+                    if (p.isNotEmpty()) {
                         item {
                             ConfirmCard(
-                                text = describe(p),
+                                text = planText(p),
                                 onYes = { confirmPending() },
                                 onNo = {
-                                    pending = null
+                                    pending = emptyList()
                                     addMsg(false, "בסדר, ביטלתי")
                                 }
                             )
@@ -1113,9 +1319,9 @@ fun MamiScreen() {
             confirmButton = {
                 TextButton(onClick = { showSettings = false }) { Text("סגור") }
             },
-            title = { Text("הגדרות") },
+            title = { Text("הגדרות וזיכרון") },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         if (savedKey.isBlank()) "אין מפתח שמור" else "מפתח שמור: ${savedKey.take(4)}... (${savedKey.length} תווים)",
                         fontSize = 14.sp
@@ -1154,6 +1360,44 @@ fun MamiScreen() {
                                 prefs.edit().putBoolean("auto_open", it).apply()
                             }
                         )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Text("מה מאמי זוכרת עליך", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(6.dp))
+                    if (facts.isEmpty()) {
+                        Text("עוד כלום. ספר לה על עצמך, או הוסף כאן.", fontSize = 13.sp)
+                    }
+                    for (f in facts) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(f, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(
+                                "✕",
+                                fontSize = 16.sp,
+                                modifier = Modifier
+                                    .clickable {
+                                        facts = facts.filter { it != f }
+                                        saveFacts(prefs, facts)
+                                    }
+                                    .padding(8.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = factInput,
+                        onValueChange = { factInput = it },
+                        label = { Text("הוסף משהו שמאמי תזכור") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = {
+                        val t = factInput.trim()
+                        if (t.isNotEmpty()) {
+                            addFacts(listOf(t))
+                            factInput = ""
+                        }
+                    }) {
+                        Text("הוסף")
                     }
                 }
             }
