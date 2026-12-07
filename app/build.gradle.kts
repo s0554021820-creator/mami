@@ -1,40 +1,38 @@
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-}
+name: Build APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
-val groqKey: String = System.getenv("GROQ_API_KEY") ?: ""
+permissions:
+  contents: write
 
-android {
-    namespace = "com.mami.app"
-    compileSdk = 35
-
-    defaultConfig {
-        applicationId = "com.mami.app"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
-        buildConfigField("String", "GROQ_API_KEY", "\"$groqKey\"")
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-    buildFeatures {
-        compose = true
-        buildConfig = true
-    }
-}
-
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.ui:ui")
-}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Create signing key once
+        run: |
+          if [ ! -f mami.keystore ]; then
+            keytool -genkeypair -keystore mami.keystore -storepass mamikey123 -keypass mamikey123 -alias mami -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mami, O=Mami, C=IL"
+            git config user.name "mami-bot"
+            git config user.email "mami-bot@users.noreply.github.com"
+            git add mami.keystore
+            git commit -m "Add signing key"
+            git push
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - run: gradle assembleDebug --stacktrace
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mami-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
