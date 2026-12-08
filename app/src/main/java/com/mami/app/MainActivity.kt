@@ -1,23 +1,32 @@
 package com.mami.app
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.StrictMode
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.MediaStore
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.webkit.MimeTypeMap
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -64,14 +73,17 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
 const val MODEL = "openai/gpt-oss-120b"
 
+const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+
 const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית חכמה, חמה וידידותית, בעברית מדוברת וטבעית. את עונה על כל שאלה בידע כללי באופן מלא ושימושי (עובדות, הסברים, עצות, חישובים, כתיבה, רעיונות) ולא מסרבת בלי סיבה. זכרי מה שהמשתמש סיפר על עצמו.
-מה את יכולה לעשות: לענות על שאלות, לחפש באינטרנט, לבדוק מזג אוויר, להתקשר, להכין הודעת SMS או וואטסאפ (המשתמש עצמו לוחץ על שליחה), לפתוח אפליקציות ואתרים, לנווט, להשמיע שירים וסרטונים מיוטיוב בנגן שבתוך מאמי, לחפש ביוטיוב, לפתוח את חנות גוגל פליי כדי להתקין אפליקציה (המשתמש לוחץ התקן), להגדיר שעון מעורר וטיימר, ולזכור דברים עליו. מה את עדיין לא יכולה: לשלוח הודעה בלי שהמשתמש ילחץ שליחה, להתקין אפליקציה בלי שהמשתמש ילחץ התקן, לשלוט בתוך אפליקציות אחרות (למשל לעקוב אחרי מישהו בטיקטוק), להקליט שיחות או לגשת לקבצים. אם מבקשים משהו כזה, הסבירי זאת בכנות והציעי חלופה.
+מה את יכולה לעשות: לענות על שאלות, לחפש באינטרנט, לבדוק מזג אוויר, להתקשר, להכין הודעת SMS או וואטסאפ (המשתמש עצמו לוחץ על שליחה), לפתוח אפליקציות ואתרים, לנווט, להשמיע שירים, תוכניות וסרטונים מיוטיוב בנגן שבתוך מאמי, לחפש ביוטיוב, לפתוח את חנות גוגל פליי כדי להתקין אפליקציה (המשתמש לוחץ התקן), לחפש ולפתוח קבצים ותיקיות בטלפון (וידאו ושמע מושמעים בנגן שבתוך מאמי; בפעם הראשונה המשתמש צריך לאשר גישה לכל הקבצים), להגדיר שעון מעורר וטיימר, ולזכור דברים עליו. מה את עדיין לא יכולה: לשלוח הודעה בלי שהמשתמש ילחץ שליחה, להתקין אפליקציה בלי שהמשתמש ילחץ התקן, לשלוט בתוך אפליקציות אחרות (למשל לעקוב אחרי מישהו בטיקטוק), או להקליט שיחות. אם מבקשים משהו כזה, הסבירי זאת בכנות והציעי חלופה.
 החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד, במבנה הזה:
 {"say":"...","remember":[],"actions":[]}
 say: התשובה שלך למשתמש. שאלה פשוטה: משפט או שניים. הסבר או בקשה מורכבת: ענה בהרחבה לפי הצורך, בפסקאות קצרות. אם יש פעולות, תארי בקצרה מה את עומדת לעשות.
@@ -85,8 +97,12 @@ open_app: פתיחת אפליקציה. app שם האפליקציה כפי שמו
 install_app: התקנת אפליקציה מגוגל פליי. app הוא שם החבילה אם את בטוחה בו (למשל com.whatsapp), אחרת השאירי app ריק ובשדה query כתבי את שם האפליקציה.
 open_url: פתיחת אתר. url הוא הכתובת המלאה עם https (למשל https://www.ynet.co.il). אם המשתמש אמר רק שם של אתר, הסיקי את הכתובת. לחיפוש בגוגל השתמשי בכתובת https://www.google.com/search?q= ואחריה הביטוי לחיפוש.
 navigate: ניווט. query הוא היעד.
-play_youtube: להשמיע שיר או סרטון מיוטיוב בתוך מאמי. query הוא שם השיר או הסרטון (אפשר להוסיף שם האמן). זו הפעולה הנכונה כשמבקשים "תנגני", "תדליקי שיר", "תשמיעי".
-youtube: רק כשהמשתמש רוצה לראות תוצאות חיפוש ביוטיוב באפליקציית יוטיוב. query הוא מה לחפש.
+play_youtube: להשמיע ביוטיוב, בתוך מאמי, שיר, תוכנית, סרטון או כל דבר שהמשתמש מבקש להדליק או להשמיע או לנגן או להראות ("תדליקי", "תנגני", "תשמיעי", "תראי לי"). query הוא שם השיר, התוכנית או הסרטון (אפשר להוסיף שם האמן). זו הפעולה הנכונה גם כששואלים על תוכנית טלוויזיה או סרטון, ולא youtube.
+youtube: רק כשהמשתמש מבקש במפורש לראות תוצאות חיפוש באפליקציית יוטיוב. query הוא מה לחפש.
+find_file: חיפוש קובץ בטלפון לפי שם. query הוא חלק מהשם.
+list_folder: הצגת התוכן של תיקייה בשיחה. query הוא שם התיקייה.
+open_folder: פתיחת תיקייה באפליקציית הקבצים. query הוא שם התיקייה.
+open_file: פתיחת קובץ בטלפון (תמונה, וידאו, שיר, מסמך). query הוא שם הקובץ או חלק ממנו. וידאו ושמע מתנגנים בנגן של מאמי.
 alarm: שעון מעורר. time בפורמט 24 שעות HH:MM, ו-text תווית אופציונלית. חשבי את השעה לפי התאריך והשעה שמופיעים בסוף ההנחיה.
 timer: טיימר. seconds הוא מספר השניות.
 weather: מזג אוויר. city שם העיר (אם המשתמש לא אמר, השתמשי בעיר שהזכיר או שאת זוכרת עליו, ואם אין, שאלי אותו באיזו עיר ב-say וההחזרה ללא פעולות). day הוא today או tomorrow.
@@ -205,13 +221,12 @@ fun searchWeb(query: String, savedKey: String): String {
     return groqChat(savedKey, messages, true)
 }
 
-fun httpGet(urlStr: String, ua: String = "MamiApp/0.1"): String? {
+fun httpGet(urlStr: String): String? {
     val conn = URL(urlStr).openConnection() as HttpURLConnection
     return try {
         conn.connectTimeout = 15000
         conn.readTimeout = 20000
-        conn.setRequestProperty("User-Agent", ua)
-        conn.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+        conn.setRequestProperty("User-Agent", "MamiApp/0.1")
         if (conn.responseCode in 200..299) {
             conn.inputStream.bufferedReader().use { it.readText() }
         } else {
@@ -224,16 +239,167 @@ fun httpGet(urlStr: String, ua: String = "MamiApp/0.1"): String? {
     }
 }
 
-fun findYoutubeId(query: String): String? {
-    val ua = "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
-    val html = httpGet(
-        "https://www.youtube.com/results?search_query=" + Uri.encode(query) + "&sp=EgIQAQ%3D%3D",
-        ua
-    ) ?: return null
-    val first = Regex("\"videoRenderer\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)
-    if (first != null) return first.groupValues[1]
-    val second = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)
-    return second?.groupValues?.get(1)
+fun httpGetInfo(urlStr: String): Pair<Int, String> {
+    val conn = URL(urlStr).openConnection() as HttpURLConnection
+    return try {
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("User-Agent", BROWSER_UA)
+        conn.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+        conn.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+        Pair(code, body)
+    } catch (e: Exception) {
+        Pair(-1, e.javaClass.simpleName)
+    } finally {
+        conn.disconnect()
+    }
+}
+
+fun innertubeSearch(query: String): String? {
+    val conn = URL("https://www.youtube.com/youtubei/v1/search?prettyPrint=false")
+        .openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("User-Agent", BROWSER_UA)
+        conn.setRequestProperty("Origin", "https://www.youtube.com")
+        conn.doOutput = true
+        val client = JSONObject()
+            .put("clientName", "WEB")
+            .put("clientVersion", "2.20250101.00.00")
+            .put("hl", "en")
+            .put("gl", "IL")
+        val body = JSONObject()
+            .put("context", JSONObject().put("client", client))
+            .put("query", query)
+        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode in 200..299) {
+            val t = conn.inputStream.bufferedReader().use { it.readText() }
+            Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(t)?.groupValues?.get(1)
+        } else {
+            null
+        }
+    } catch (e: Exception) {
+        null
+    } finally {
+        conn.disconnect()
+    }
+}
+
+fun findYoutubeId(query: String): Pair<String?, String> {
+    val diag = StringBuilder()
+    val urls = listOf(
+        "https://m.youtube.com/results?search_query=" + Uri.encode(query),
+        "https://www.youtube.com/results?search_query=" + Uri.encode(query) + "&sp=EgIQAQ%3D%3D"
+    )
+    for (u in urls) {
+        val r = httpGetInfo(u)
+        if (r.first == -1) {
+            diag.append("שגיאה ").append(r.second).append("; ")
+            continue
+        }
+        if (r.first !in 200..299) {
+            diag.append("קוד ").append(r.first).append("; ")
+            continue
+        }
+        val m = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(r.second)
+        if (m != null) return Pair(m.groupValues[1], "")
+        diag.append("אין תוצאות בדף (אורך ").append(r.second.length).append("); ")
+    }
+    val api = innertubeSearch(query)
+    if (api != null) return Pair(api, "")
+    diag.append("גם השיטה החלופית נכשלה")
+    return Pair(null, diag.toString())
+}
+
+fun hasAllFiles(): Boolean {
+    return if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else true
+}
+
+fun askAllFiles(context: Context) {
+    if (Build.VERSION.SDK_INT >= 30) {
+        val i = Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:" + context.packageName)
+        )
+        context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+fun searchFiles(query: String, wantFolders: Boolean): List<File> {
+    val root = Environment.getExternalStorageDirectory()
+    val q = query.trim().lowercase()
+    val out = ArrayList<File>()
+    fun walk(dir: File, depth: Int) {
+        if (out.size >= 30 || depth > 6) return
+        val list = dir.listFiles() ?: return
+        for (f in list) {
+            if (out.size >= 30) return
+            if (f.name.startsWith(".")) continue
+            val match = f.name.lowercase().contains(q)
+            if (f.isDirectory) {
+                if (wantFolders && match) out.add(f)
+                if (f.name != "Android") walk(f, depth + 1)
+            } else if (!wantFolders && match) {
+                out.add(f)
+            }
+        }
+    }
+    walk(root, 0)
+    return out
+}
+
+fun formatFiles(list: List<File>, empty: String): String {
+    if (list.isEmpty()) return empty
+    return "מצאתי:\n" + list.take(8).joinToString("\n") {
+        "• " + it.name + " (" + (it.parentFile?.name ?: "") + ")"
+    }
+}
+
+fun describeFolder(d: File?): String {
+    if (d == null) return "לא מצאתי תיקייה כזו"
+    val items = d.listFiles()?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name }))
+        ?: emptyList()
+    if (items.isEmpty()) return "התיקייה \"${d.name}\" ריקה"
+    val lines = items.take(20).joinToString("\n") {
+        (if (it.isDirectory) "▸ " else "• ") + it.name
+    }
+    return "בתיקייה \"${d.name}\" (${items.size} פריטים):\n" + lines + (if (items.size > 20) "\n..." else "")
+}
+
+fun uriForFile(context: Context, f: File): Uri? {
+    val coll = MediaStore.Files.getContentUri("external")
+    val c = context.contentResolver.query(
+        coll,
+        arrayOf(MediaStore.Files.FileColumns._ID),
+        MediaStore.Files.FileColumns.DATA + "=?",
+        arrayOf(f.absolutePath),
+        null
+    )
+    c?.use {
+        if (it.moveToFirst()) return ContentUris.withAppendedId(coll, it.getLong(0))
+    }
+    return null
+}
+
+fun openFolderInFiles(context: Context, dir: File): Boolean {
+    val root = Environment.getExternalStorageDirectory().absolutePath
+    val rel = dir.absolutePath.removePrefix(root).trimStart('/')
+    val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3A" + Uri.encode(rel))
+    val i = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, "vnd.android.document/directory")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return try {
+        context.startActivity(i)
+        true
+    } catch (e: Exception) {
+        false
+    }
 }
 
 fun weatherText(code: Int): String = when (code) {
@@ -578,6 +744,7 @@ fun saveFacts(prefs: SharedPreferences, facts: List<String>) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 MamiScreen()
@@ -792,6 +959,40 @@ fun YouTubePlayer(videoId: String, onClose: () -> Unit, onOpenApp: () -> Unit) {
 }
 
 @Composable
+fun LocalPlayer(uri: Uri, title: String, onClose: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SurfaceColor)
+    ) {
+        Text(
+            title,
+            color = TextColor,
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+            factory = { ctx ->
+                VideoView(ctx).apply {
+                    val mc = MediaController(ctx)
+                    mc.setAnchorView(this)
+                    setMediaController(mc)
+                    setVideoURI(uri)
+                    setOnPreparedListener { mp -> mp.start() }
+                }
+            },
+            onRelease = { v -> v.stopPlayback() }
+        )
+        TextButton(onClick = onClose) { Text("סגור נגן", color = AccentColor) }
+    }
+}
+
+@Composable
 fun MicBox(listening: Boolean, onClick: () -> Unit) {
     val transition = rememberInfiniteTransition(label = "pulse")
     val pulse by transition.animateFloat(
@@ -836,6 +1037,7 @@ fun MamiScreen() {
     var messages by remember { mutableStateOf(listOf<ChatMsg>()) }
     var pending by remember { mutableStateOf(listOf<MamiAction>()) }
     var nowPlaying by remember { mutableStateOf("") }
+    var localMedia by remember { mutableStateOf<Pair<Uri, String>?>(null) }
     var status by remember { mutableStateOf("") }
     var heard by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
@@ -871,6 +1073,27 @@ fun MamiScreen() {
         pending = emptyList()
         status = ""
         input = ""
+    }
+
+    fun openLocal(f: File) {
+        val ext = f.extension.lowercase()
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+        if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+            nowPlaying = ""
+            localMedia = Pair(Uri.fromFile(f), f.name)
+            addMsg(false, "מנגנת בנגן של מאמי: " + f.name)
+        } else {
+            val uri = uriForFile(context, f) ?: Uri.fromFile(f)
+            val i = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                launchIntent(context, i)
+                addMsg(false, "פתחתי: " + f.name)
+            } catch (e: Exception) {
+                addMsg(false, "אין אפליקציה שיכולה לפתוח את " + f.name)
+            }
+        }
     }
 
     val tts = remember {
@@ -913,16 +1136,46 @@ fun MamiScreen() {
             val extras = ArrayList<String>()
             val toConfirm = ArrayList<MamiAction>()
             var playId: String? = null
+            var needFiles = false
+            var openTarget: File? = null
+            var openFolder: File? = null
             for (act in parsed.actions.take(5)) {
                 when (act.type) {
                     "weather" -> extras.add(fetchWeather(act.city, act.day))
                     "search" -> extras.add(searchWeb(act.query.ifBlank { clean }, keyNow))
                     "play_youtube" -> {
-                        val id = findYoutubeId(act.query.ifBlank { clean })
+                        val q = act.query.ifBlank { clean }
+                        val r = findYoutubeId(q)
+                        val id = r.first
                         if (id != null) {
                             playId = id
                         } else {
-                            extras.add("לא מצאתי את השיר ביוטיוב")
+                            extras.add("לא הצלחתי להפעיל את זה ישירות (" + r.second + "). אפשר לפתוח חיפוש ביוטיוב.")
+                            toConfirm.add(MamiAction("youtube", "", "", "", "", "", q, "", "", 0))
+                        }
+                    }
+                    "find_file", "list_folder", "open_file", "open_folder" -> {
+                        if (!hasAllFiles()) {
+                            needFiles = true
+                            extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
+                        } else {
+                            val q = act.query.ifBlank { clean }
+                            if (act.type == "find_file") {
+                                extras.add(formatFiles(searchFiles(q, false), "לא מצאתי קובץ שמכיל \"$q\""))
+                            } else if (act.type == "list_folder") {
+                                extras.add(describeFolder(searchFiles(q, true).firstOrNull()))
+                            } else if (act.type == "open_folder") {
+                                val d = searchFiles(q, true).firstOrNull()
+                                extras.add(describeFolder(d))
+                                openFolder = d
+                            } else {
+                                val f = searchFiles(q, false).firstOrNull()
+                                if (f == null) {
+                                    extras.add("לא מצאתי קובץ שמכיל \"$q\"")
+                                } else {
+                                    openTarget = f
+                                }
+                            }
                         }
                     }
                     else -> toConfirm.add(act)
@@ -930,7 +1183,7 @@ fun MamiScreen() {
             }
             val finalText = if (extras.isEmpty()) {
                 parsed.say
-            } else if (toConfirm.isEmpty() && playId == null) {
+            } else if (toConfirm.isEmpty() && playId == null && openTarget == null) {
                 extras.joinToString("\n\n")
             } else {
                 parsed.say + "\n\n" + extras.joinToString("\n\n")
@@ -945,7 +1198,21 @@ fun MamiScreen() {
                 }
                 val pid = playId
                 if (pid != null) {
+                    localMedia = null
                     nowPlaying = pid
+                }
+                if (needFiles) {
+                    askAllFiles(context)
+                }
+                val ot = openTarget
+                if (ot != null) {
+                    openLocal(ot)
+                }
+                val od = openFolder
+                if (od != null) {
+                    if (!openFolderInFiles(context, od)) {
+                        addMsg(false, "לא הצלחתי לפתוח את אפליקציית הקבצים")
+                    }
                 }
                 val allOpen = toConfirm.isNotEmpty() && toConfirm.all {
                     it.type == "open_app" || it.type == "open_url" || it.type == "navigate" || it.type == "youtube"
@@ -1190,6 +1457,11 @@ fun MamiScreen() {
                         )
                     }
                 )
+            }
+
+            val lm = localMedia
+            if (lm != null) {
+                LocalPlayer(uri = lm.first, title = lm.second, onClose = { localMedia = null })
             }
 
             if (messages.isEmpty()) {
