@@ -1,8 +1,12 @@
 package com.mami.app
 
 import android.Manifest
+import android.app.NotificationManager
+import android.app.admin.DeviceAdminReceiver
+import android.app.admin.DevicePolicyManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -23,6 +27,21 @@ import android.view.KeyEvent
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
+
+fun deviceAdminComponent(context: Context): ComponentName =
+    ComponentName(context, MamiDeviceAdminReceiver::class.java)
+
+class MamiDeviceAdminReceiver : DeviceAdminReceiver()
+
+fun normalizeOnOff(raw: String): String {
+    val q = raw.trim().lowercase()
+    if (q in setOf("on", "off")) return q
+    val on = listOf("הפעל", "תפעיל", "הדלק", "תדליק", "כן", "on")
+    val off = listOf("כבה", "תכבה", "בטל", "תבטל", "כיבוי", "לא", "off")
+    if (on.any { q.contains(it) }) return "on"
+    if (off.any { q.contains(it) }) return "off"
+    return q
+}
 
 fun deviceInfo(context: Context): String {
     val parts = ArrayList<String>()
@@ -109,7 +128,8 @@ fun readBackup(name: String): String? {
 
 fun isAuto(a: MamiAction): Boolean =
     a.type == "flashlight" || a.type == "volume" || a.type == "media" ||
-        a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel"
+        a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel" ||
+        a.type == "dnd"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -123,7 +143,23 @@ fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "data" -> Settings.ACTION_WIRELESS_SETTINGS
     "accessibility" -> Settings.ACTION_ACCESSIBILITY_SETTINGS
     "date" -> Settings.ACTION_DATE_SETTINGS
+    "airplane" -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
     else -> Settings.ACTION_SETTINGS
+}
+
+fun normalizeVolumeWord(raw: String): String {
+    val q = raw.trim().lowercase()
+    if (q in setOf("up", "down", "mute", "max")) return q
+    if (q.toIntOrNull() != null) return q
+    val up = listOf("תגביר", "הגבר", "הגביר", "חזק יותר", "יותר חזק", "תעלה", "העלה")
+    val down = listOf("תנמיך", "הנמך", "הנמיך", "שקט יותר", "יותר שקט", "תוריד", "הוריד")
+    val mute = listOf("השתק", "תשתיק", "בלי קול", "ללא קול", "שקט לגמרי")
+    val max = listOf("מקסימום", "הכי חזק", "הכי גבוה", "למקסימום")
+    if (up.any { q.contains(it) }) return "up"
+    if (down.any { q.contains(it) }) return "down"
+    if (mute.any { q.contains(it) }) return "mute"
+    if (max.any { q.contains(it) }) return "max"
+    return q
 }
 
 fun runDeviceAction(context: Context, a: MamiAction): String? {
@@ -142,7 +178,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                 val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                val q = a.query.trim().lowercase()
+                val q = normalizeVolumeWord(a.query)
                 val step = maxOf(1, max / 6)
                 val target = when {
                     q == "up" -> minOf(max, cur + step)
@@ -210,7 +246,11 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             }
             "settings" -> {
                 launchIntent(context, Intent(settingsAction(a.query)))
-                "פתחתי את ההגדרות"
+                if (a.query.trim().lowercase() == "airplane") {
+                    "אין לאפליקציות גישה להפעיל מצב טיסה ישירות מטעמי אבטחה של אנדרואיד, אז פתחתי את ההגדרה בשבילך: לחץ על המתג שם"
+                } else {
+                    "פתחתי את ההגדרות"
+                }
             }
             "speedy_wait" -> {
                 val now = System.currentTimeMillis()
@@ -283,6 +323,42 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 SpeedyStore.clear(context)
                 "ביטלתי את כל ההמתנות של מאמי מחכה"
             }
+            "dnd" -> {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (!nm.isNotificationPolicyAccessGranted) {
+                    launchIntent(context, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                    "כדי שאוכל להפעיל ולכבות \"נא לא להפריע\" אני צריכה הרשאה מיוחדת. פתחתי את המסך: מצא שם את מאמי והדלק את המתג, ואז בקש שוב"
+                } else {
+                    when (normalizeOnOff(a.query.ifBlank { a.text })) {
+                        "on" -> {
+                            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+                            "הפעלתי נא לא להפריע"
+                        }
+                        "off" -> {
+                            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                            "כיביתי נא לא להפריע"
+                        }
+                        else -> "לא הבנתי אם להפעיל או לכבות נא לא להפריע"
+                    }
+                }
+            }
+            "lock_device" -> {
+                val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                val admin = deviceAdminComponent(context)
+                if (!dpm.isAdminActive(admin)) {
+                    val i = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                        .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
+                        .putExtra(
+                            DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                            "כדי שמאמי תוכל לנעול את המסך כשתבקש ממנה"
+                        )
+                    launchIntent(context, i)
+                    "כדי שאוכל לנעול את המסך אני צריכה הרשאת מנהל מכשיר. פתחתי את המסך: אשר שם, ואז בקש שוב"
+                } else {
+                    dpm.lockNow()
+                    "נעלתי את המסך"
+                }
+            }
             else -> null
         }
     } catch (e: Exception) {
@@ -290,13 +366,17 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
     }
 }
 
-fun fetchImage(prompt: String): File? {
+fun fetchImage(prompt: String, highQuality: Boolean = false): File? {
     return try {
         val enc = Uri.encode(prompt)
-        val conn = java.net.URL("https://image.pollinations.ai/prompt/" + enc + "?width=1024&height=1024&nologo=true")
-            .openConnection() as java.net.HttpURLConnection
+        val side = if (highQuality) 1536 else 1024
+        val seed = (0..999999).random()
+        val conn = java.net.URL(
+            "https://image.pollinations.ai/prompt/" + enc + "?width=" + side + "&height=" + side +
+                "&seed=" + seed + "&nologo=true"
+        ).openConnection() as java.net.HttpURLConnection
         conn.connectTimeout = 20000
-        conn.readTimeout = 120000
+        conn.readTimeout = if (highQuality) 180000 else 120000
         conn.setRequestProperty("User-Agent", "MamiApp/0.2")
         try {
             if (conn.responseCode !in 200..299) return null
@@ -340,4 +420,45 @@ fun searchContent(query: String): List<Pair<File, String>> {
     } catch (e: Exception) {
     }
     return out
+}
+
+fun isRecentQuery(q: String): Boolean {
+    val low = q.trim().lowercase()
+    return listOf("אחרון", "אחרונה", "האחרון", "האחרונה", "הכי חדש", "הכי חדשה", "last", "latest", "recent")
+        .any { low.contains(it) }
+}
+
+fun findRecentFile(hint: String): File? {
+    val h = hint.lowercase()
+    val base = Environment.getExternalStorageDirectory()
+    val dirs = ArrayList<File>()
+    val wantsShot = listOf("צילום מסך", "צילומי מסך", "screenshot").any { h.contains(it) }
+    val wantsPhoto = listOf("תמונה", "תמונות", "צילום", "photo", "image", "picture").any { h.contains(it) }
+    val wantsVideo = listOf("סרטון", "סרטונים", "וידאו", "video").any { h.contains(it) }
+    val wantsDownload = listOf("הורדה", "הורדות", "download").any { h.contains(it) }
+    if (wantsShot) {
+        dirs.add(File(base, "Pictures/Screenshots"))
+        dirs.add(File(base, "DCIM/Screenshots"))
+    }
+    if (wantsPhoto) {
+        dirs.add(File(base, "DCIM/Camera"))
+        dirs.add(File(base, "Pictures"))
+    }
+    if (wantsVideo) {
+        dirs.add(File(base, "DCIM/Camera"))
+        dirs.add(File(base, "Movies"))
+    }
+    if (wantsDownload) dirs.add(File(base, "Download"))
+    if (dirs.isEmpty()) {
+        dirs.add(File(base, "DCIM/Camera"))
+        dirs.add(File(base, "Pictures"))
+        dirs.add(File(base, "Download"))
+    }
+    var best: File? = null
+    for (d in dirs.distinct()) {
+        val files = d.listFiles()?.filter { it.isFile && !it.name.startsWith(".") } ?: continue
+        val newest = files.maxByOrNull { it.lastModified() } ?: continue
+        if (best == null || newest.lastModified() > best!!.lastModified()) best = newest
+    }
+    return best
 }

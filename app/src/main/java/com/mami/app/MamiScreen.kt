@@ -3,6 +3,8 @@ package com.mami.app
 import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -200,6 +202,12 @@ fun MamiScreen() {
     var skillText by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
+    var indexMsg by remember { mutableStateOf("") }
+    var greetingText by remember { mutableStateOf(prefs.getString("greeting_override", "") ?: "") }
+    var greetingInput by remember { mutableStateOf(greetingText) }
+    var browserUrl by remember { mutableStateOf<String?>(null) }
+    var wakeEnabled by remember { mutableStateOf(prefs.getBoolean("wake_enabled", false)) }
+    var wakePhraseInput by remember { mutableStateOf(prefs.getString("wake_phrase", DEFAULT_WAKE_PHRASE) ?: DEFAULT_WAKE_PHRASE) }
     var logLines by remember { mutableStateOf(listOf<String>()) }
     var showEditor by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<MacroButton?>(null) }
@@ -210,6 +218,10 @@ fun MamiScreen() {
     var nowPlaying by remember { mutableStateOf("") }
     var fileView by remember { mutableStateOf<File?>(null) }
     var genImage by remember { mutableStateOf<File?>(null) }
+    var imgHq by remember { mutableStateOf(prefs.getBoolean("img_hq", false)) }
+    var extractedText by remember { mutableStateOf("") }
+    var presentations by remember(accountEmail) { mutableStateOf(loadPresentations(dataPrefs)) }
+    var openPresentation by remember { mutableStateOf<Presentation?>(null) }
     var status by remember { mutableStateOf("") }
     var heard by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
@@ -329,6 +341,15 @@ fun MamiScreen() {
                     "הוספתי את הסקיל \"" + a.query + "\""
                 }
             }
+            "open_url" -> {
+                val u = fixUrl(a.url)
+                if (u == null) {
+                    "לא הבנתי איזה אתר לפתוח"
+                } else {
+                    browserUrl = u
+                    "פתחתי את $u בדפדפן של מאמי"
+                }
+            }
             else -> runAction(context, a)
         }
         addMsg(false, r)
@@ -423,9 +444,13 @@ fun MamiScreen() {
             val toRun = ArrayList<MamiAction>()
             var playId: String? = null
             var needFiles = false
-            var openTarget: File? = null
+            val openQueue = ArrayList<File>()
             var openFolder: File? = null
             var imagePrompt: String? = null
+            var extractPrompt: File? = null
+            var slidesRequest: Pair<String, String>? = null
+            var videoTrimReq: Triple<File, Double, Double>? = null
+            var videoMergeReq: List<File>? = null
             for (act in parsed.actions.take(8)) {
                 when (act.type) {
                     "weather" -> extras.add(fetchWeather(act.city, act.day))
@@ -442,14 +467,103 @@ fun MamiScreen() {
                             toRun.add(MamiAction("youtube", "", "", "", "", "", q, "", "", 0))
                         }
                     }
-                    "find_file", "list_folder", "open_file", "open_folder", "search_content" -> {
+                    "extract_text" -> {
+                        if (!hasAllFiles()) {
+                            needFiles = true
+                            extras.add("כדי לקרוא תמונות קיימות אני צריכה את ההרשאה \"גישה לכל הקבצים\".")
+                        } else {
+                            val q = act.query.ifBlank { act.text }
+                            val f = if (q.isBlank() || isRecentQuery(q)) {
+                                findRecentFile(q.ifBlank { "תמונה" })
+                            } else {
+                                searchFiles(q, false).firstOrNull()
+                            }
+                            if (f == null) {
+                                extras.add("לא מצאתי תמונה מתאימה לקרוא")
+                            } else {
+                                extractPrompt = f
+                            }
+                        }
+                    }
+                    "make_slides" -> {
+                        val t = act.query.ifBlank { "מצגת" }
+                        slidesRequest = Pair(t, act.text.ifBlank { ask })
+                    }
+                    "video_trim" -> {
+                        if (!hasAllFiles()) {
+                            needFiles = true
+                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\".")
+                        } else {
+                            val q = act.query
+                            val f = if (q.isBlank() || isRecentQuery(q)) {
+                                findRecentFile(q.ifBlank { "סרטון" })
+                            } else {
+                                searchFiles(q, false).firstOrNull()
+                            }
+                            if (f == null) {
+                                extras.add("לא מצאתי סרטון מתאים לחתוך")
+                            } else {
+                                val parts = act.time.split("-").mapNotNull { it.trim().toDoubleOrNull() }
+                                val start = parts.getOrNull(0) ?: 0.0
+                                val end = parts.getOrNull(1) ?: (start + 10.0)
+                                videoTrimReq = Triple(f, start, end)
+                            }
+                        }
+                    }
+                    "video_merge" -> {
+                        if (!hasAllFiles()) {
+                            needFiles = true
+                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\".")
+                        } else {
+                            val d = searchFiles(act.query, true).firstOrNull()
+                            if (d == null) {
+                                extras.add("לא מצאתי תיקייה בשם \"" + act.query + "\"")
+                            } else {
+                                val vids = (d.listFiles()?.toList() ?: emptyList())
+                                    .filter { file ->
+                                        file.isFile && (
+                                            MimeTypeMap.getSingleton()
+                                                .getMimeTypeFromExtension(file.extension.lowercase()) ?: ""
+                                            ).startsWith("video/")
+                                    }
+                                    .sortedBy { it.name.lowercase() }
+                                if (vids.size < 2) {
+                                    extras.add("צריך לפחות שני קבצי וידאו בתיקייה כדי למזג")
+                                } else {
+                                    videoMergeReq = vids
+                                }
+                            }
+                        }
+                    }
+                    "search_photos" -> {
+                        if (!hasAllFiles()) {
+                            needFiles = true
+                            extras.add("כדי לחפש בתמונות אני צריכה את ההרשאה \"גישה לכל הקבצים\".")
+                        } else {
+                            val res = searchPhotoIndex(context, act.query.ifBlank { ask })
+                            if (res.isEmpty()) {
+                                extras.add("לא מצאתי תמונה או סרטון מתאים באינדקס. אפשר לבנות או לעדכן אינדקס דרך ההגדרות.")
+                            } else {
+                                extras.add(
+                                    "מצאתי:\n" + res.take(6).joinToString("\n") { "• " + it.first.name + " — " + it.second }
+                                )
+                                if (res.size == 1) openQueue.add(res[0].first)
+                            }
+                        }
+                    }
+                    "find_file", "list_folder", "open_file", "open_folder", "search_content", "play_folder" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
                             extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { ask }
                             if (act.type == "find_file") {
-                                extras.add(formatFiles(searchFiles(q, false), "לא מצאתי קובץ שמכיל \"$q\""))
+                                if (isRecentQuery(q)) {
+                                    val f = findRecentFile(q)
+                                    extras.add(if (f == null) "לא מצאתי קובץ מתאים" else "מצאתי: " + f.name)
+                                } else {
+                                    extras.add(formatFiles(searchFiles(q, false), "לא מצאתי קובץ שמכיל \"$q\""))
+                                }
                             } else if (act.type == "search_content") {
                                 val res = searchContent(q)
                                 if (res.isEmpty()) {
@@ -459,7 +573,7 @@ fun MamiScreen() {
                                         "מצאתי בתוכן הקבצים:\n" +
                                             res.take(8).joinToString("\n") { "• " + it.first.name + ": ..." + it.second + "..." }
                                     )
-                                    if (res.size == 1) openTarget = res[0].first
+                                    if (res.size == 1) openQueue.add(res[0].first)
                                 }
                             } else if (act.type == "list_folder") {
                                 extras.add(describeFolder(searchFiles(q, true).firstOrNull()))
@@ -467,9 +581,30 @@ fun MamiScreen() {
                                 val d = searchFiles(q, true).firstOrNull()
                                 extras.add(describeFolder(d))
                                 openFolder = d
+                            } else if (act.type == "play_folder") {
+                                val d = searchFiles(q, true).firstOrNull()
+                                if (d == null) {
+                                    extras.add("לא מצאתי תיקייה בשם \"$q\"")
+                                } else {
+                                    val mediaFiles = (d.listFiles()?.toList() ?: emptyList())
+                                        .filter { file ->
+                                            file.isFile && run {
+                                                val mime = MimeTypeMap.getSingleton()
+                                                    .getMimeTypeFromExtension(file.extension.lowercase()) ?: ""
+                                                mime.startsWith("video/") || mime.startsWith("audio/")
+                                            }
+                                        }
+                                        .sortedBy { it.name.lowercase() }
+                                    if (mediaFiles.isEmpty()) {
+                                        extras.add("לא מצאתי קבצי מדיה בתיקייה \"" + d.name + "\"")
+                                    } else {
+                                        openQueue.clear()
+                                        openQueue.addAll(mediaFiles)
+                                    }
+                                }
                             } else {
-                                val f = searchFiles(q, false).firstOrNull()
-                                if (f == null) extras.add("לא מצאתי קובץ שמכיל \"$q\"") else openTarget = f
+                                val f = if (isRecentQuery(q)) findRecentFile(q) else searchFiles(q, false).firstOrNull()
+                                if (f == null) extras.add("לא מצאתי קובץ שמכיל \"$q\"") else openQueue.add(f)
                             }
                         }
                     }
@@ -478,7 +613,7 @@ fun MamiScreen() {
             }
             val finalText = if (extras.isEmpty()) {
                 parsed.say
-            } else if (toRun.isEmpty() && playId == null && openTarget == null) {
+            } else if (toRun.isEmpty() && playId == null && openQueue.isEmpty()) {
                 extras.joinToString("\n\n")
             } else {
                 parsed.say + "\n\n" + extras.joinToString("\n\n")
@@ -495,8 +630,21 @@ fun MamiScreen() {
                     nowPlaying = pid
                 }
                 if (needFiles) askAllFiles(context)
-                val ot = openTarget
-                if (ot != null) openLocal(ot)
+                if (openQueue.size == 1) {
+                    openLocal(openQueue[0])
+                } else if (openQueue.size > 1) {
+                    val mediaOnly = openQueue.all { file ->
+                        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: ""
+                        mime.startsWith("video/") || mime.startsWith("audio/")
+                    }
+                    if (mediaOnly) {
+                        nowPlaying = ""
+                        holder.play(openQueue.toList(), 0)
+                        addMsg(false, "מנגנת ברצף: " + openQueue.joinToString(", ") { it.name })
+                    } else {
+                        openLocal(openQueue[0])
+                    }
+                }
                 val od = openFolder
                 if (od != null && !openFolderInFiles(context, od)) {
                     addMsg(false, "לא הצלחתי לפתוח את אפליקציית הקבצים")
@@ -505,7 +653,7 @@ fun MamiScreen() {
                 if (ip != null) {
                     status = "יוצרת תמונה..."
                     Thread {
-                        val f = fetchImage(ip)
+                        val f = fetchImage(ip, imgHq)
                         mainHandler.post {
                             status = ""
                             if (f == null) {
@@ -518,6 +666,62 @@ fun MamiScreen() {
                     }.start()
                 } else {
                     status = ""
+                }
+                val ep = extractPrompt
+                if (ep != null) {
+                    status = "קוראת את התמונה..."
+                    Thread {
+                        val bmp = loadBitmap(ep, 1400)
+                        val res = if (bmp != null) extractTextFromImage(keyNow, bmp) else null
+                        mainHandler.post {
+                            status = ""
+                            if (res == null) {
+                                addMsg(false, "לא הצלחתי לקרוא את התמונה כרגע. נסה שוב בעוד רגע.")
+                            } else {
+                                extractedText = res
+                                addMsg(false, "זה מה שקראתי בתמונה:\n\n" + res)
+                            }
+                        }
+                    }.start()
+                }
+                val sr = slidesRequest
+                if (sr != null) {
+                    val pres = parseSlidesText(sr.first, sr.second)
+                    openPresentation = pres
+                    val list = presentations + pres
+                    presentations = list
+                    savePresentations(dataPrefs, list)
+                    addMsg(false, "המצגת \"" + pres.title + "\" מוכנה עם " + pres.slides.size + " שקפים. אפשר לחזור אליה דרך התפריט.")
+                }
+                val vt = videoTrimReq
+                if (vt != null) {
+                    status = "חותכת סרטון..."
+                    trimVideo(context, vt.first, vt.second, vt.third) { out ->
+                        mainHandler.post {
+                            status = ""
+                            if (out == null) {
+                                addMsg(false, "לא הצלחתי לחתוך את הסרטון")
+                            } else {
+                                holder.play(listOf(out), 0)
+                                addMsg(false, "חתכתי את הסרטון ושמרתי בתיקיית Movies/Mami")
+                            }
+                        }
+                    }
+                }
+                val vm = videoMergeReq
+                if (vm != null) {
+                    status = "ממזגת סרטונים (זה יכול לקחת קצת זמן)..."
+                    mergeVideos(context, vm) { out ->
+                        mainHandler.post {
+                            status = ""
+                            if (out == null) {
+                                addMsg(false, "לא הצלחתי למזג את הסרטונים")
+                            } else {
+                                holder.play(listOf(out), 0)
+                                addMsg(false, "מיזגתי את הסרטונים ושמרתי בתיקיית Movies/Mami")
+                            }
+                        }
+                    }
                 }
                 if (toRun.isNotEmpty()) {
                     if (toRun.all { autoApproved(it) }) {
@@ -616,6 +820,11 @@ fun MamiScreen() {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (SpeedyStore.load(context).isNotEmpty()) Speedy.start(context)
+        if (prefs.getBoolean("wake_enabled", false) &&
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ) {
+            startWakeWord(context)
+        }
         while (true) {
             speedyTasks = SpeedyStore.load(context)
             delay(3000)
@@ -860,6 +1069,28 @@ fun MamiScreen() {
                         }
                     }
 
+                    val et = extractedText
+                    if (et.isNotBlank()) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(SurfaceColor)
+                                .padding(10.dp)
+                        ) {
+                            Text("טקסט מהתמונה:", color = SubColor, fontSize = 12.sp)
+                            Text(et, color = TextColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                TextButton(onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("טקסט מתמונה", et))
+                                    addMsg(false, "העתקתי ללוח")
+                                }) { Text("העתק", color = AccentColor) }
+                                TextButton(onClick = { extractedText = "" }) { Text("סגור", color = SubColor) }
+                            }
+                        }
+                    }
+
                     if (messages.isEmpty()) {
                         Column(
                             modifier = Modifier
@@ -873,7 +1104,7 @@ fun MamiScreen() {
                             MamiOrb(if (MamiTheme.compact) 120.dp else 170.dp, orbMode)
                             Spacer(Modifier.height(18.dp))
                             Text(
-                                greeting(),
+                                greetingText.ifBlank { greeting() },
                                 style = TextStyle(
                                     brush = Brush.linearGradient(listOf(OrbViolet, OrbRose, OrbAqua)),
                                     fontSize = 44.sp,
@@ -943,6 +1174,10 @@ fun MamiScreen() {
                         onAdd = {
                             editTarget = null
                             showEditor = true
+                        },
+                        onReorder = { newList ->
+                            buttons = newList
+                            saveButtons(dataPrefs, newList)
                         }
                     )
 
@@ -1076,8 +1311,27 @@ fun MamiScreen() {
                         }
                     }) { Text("שמור מפתח") }
 
+                    SectionTitle("ברכה במסך הבית")
+                    Text("ברירת מחדל: \"בוקר טוב\" / \"צהריים טובים\" וכו' לפי השעה. אפשר לקבוע טקסט קבוע משלך.", color = SubColor, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = greetingInput,
+                        onValueChange = { greetingInput = it },
+                        label = { Text("טקסט ברכה (ריק = ברירת מחדל)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = {
+                        greetingText = greetingInput.trim()
+                        prefs.edit().putString("greeting_override", greetingText).apply()
+                    }) { Text("שמור ברכה") }
+
                     SectionTitle("מראה")
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("בחר ערכת צבעים מוכנה, או \"מותאם אישית\" כדי לבחור כל צבע שתרצה.", color = SubColor, fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         MamiTheme.presets.forEachIndexed { i, p ->
                             Column(
                                 modifier = Modifier
@@ -1099,6 +1353,57 @@ fun MamiScreen() {
                                 Text(p.name, color = TextColor, fontSize = 12.sp)
                             }
                         }
+                        val customIdx = MamiTheme.presets.size
+                        val cp = MamiTheme.customPreset()
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (customIdx == MamiTheme.preset) BubbleColor else SurfaceColor)
+                                .clickable {
+                                    MamiTheme.preset = customIdx
+                                    prefs.edit().putInt("theme", customIdx).apply()
+                                }
+                                .padding(10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(cp.a, cp.b, cp.c)))
+                            )
+                            Text("מותאם אישית", color = TextColor, fontSize = 12.sp)
+                        }
+                    }
+                    if (MamiTheme.preset == MamiTheme.presets.size) {
+                        Spacer(Modifier.height(10.dp))
+                        Text("גוון", color = SubColor, fontSize = 12.sp)
+                        Slider(
+                            value = MamiTheme.customHue,
+                            onValueChange = {
+                                MamiTheme.customHue = it
+                                prefs.edit().putFloat("theme_hue", it).apply()
+                            },
+                            valueRange = 0f..360f
+                        )
+                        Text("עוצמת צבע", color = SubColor, fontSize = 12.sp)
+                        Slider(
+                            value = MamiTheme.customSat,
+                            onValueChange = {
+                                MamiTheme.customSat = it
+                                prefs.edit().putFloat("theme_sat", it).apply()
+                            },
+                            valueRange = 0.15f..1f
+                        )
+                        Text("בהירות", color = SubColor, fontSize = 12.sp)
+                        Slider(
+                            value = MamiTheme.customLight,
+                            onValueChange = {
+                                MamiTheme.customLight = it
+                                prefs.edit().putFloat("theme_light", it).apply()
+                            },
+                            valueRange = 0.25f..0.9f
+                        )
                     }
                     SettingsSwitch("תצוגה קומפקטית (כפתורים ומסך קטנים יותר)", MamiTheme.compact) {
                         MamiTheme.compact = it
@@ -1167,6 +1472,93 @@ fun MamiScreen() {
                     OutlinedButton(onClick = {
                         launchIntent(context, Intent("android.settings.VOICE_INPUT_SETTINGS"))
                     }) { Text("בחירת מאמי כעוזרת") }
+
+                    SectionTitle("מילת הפעלה")
+                    Text(
+                        "ברירת המחדל היא \"היי מאמי\" (בעברית, אפשר לשנות למטה). כשהיא פעילה, מאמי מקשיבה ברקע כל הזמן, ומבצעת את הפקודה ישר בלי לפתוח את מסך הצ'אט. פעולות שדורשות אישור יופיעו כהתראה עם כפתור אישור. " +
+                            "זה לא דורש שום חשבון או מפתח חיצוני - רק זיהוי הקול הרגיל של אנדרואיד שפועל כל הזמן ברקע, ולכן זה צורך קצת יותר סוללה.",
+                        color = TextColor,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = wakePhraseInput,
+                        onValueChange = { wakePhraseInput = it },
+                        label = { Text("מילת ההפעלה") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = {
+                        val p = wakePhraseInput.trim().ifBlank { DEFAULT_WAKE_PHRASE }
+                        wakePhraseInput = p
+                        prefs.edit().putString("wake_phrase", p).apply()
+                        addMsg(false, "מילת ההפעלה עודכנה ל-\"" + p + "\"")
+                    }) { Text("שמור מילת הפעלה") }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsSwitch("מילת הפעלה פעילה", wakeEnabled) {
+                        if (it && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            addMsg(false, "צריך קודם הרשאת מיקרופון. לחץ על המיקרופון במסך הראשי ואשר, ואז הפעל כאן שוב.")
+                        } else {
+                            wakeEnabled = it
+                            prefs.edit().putBoolean("wake_enabled", it).apply()
+                            if (it) startWakeWord(context) else stopWakeWord(context)
+                        }
+                    }
+
+                    SectionTitle("זיהוי תמונות וסרטונים")
+                    Text(
+                        "סורקת תמונות וסרטונים חדשים ומתארת מה רואים בהם, כדי שתוכל לבקש אחר כך \"תמצאי תמונות של...\". כל ריצה מתארת עד 25 קבצים חדשים (כדי לא לבזבז מכסה).",
+                        color = TextColor,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = {
+                        indexMsg = "סורקת..."
+                        val keyNow = savedKey
+                        Thread {
+                            val n = buildPhotoIndex(context, keyNow)
+                            mainHandler.post { indexMsg = "תוארו $n קבצים חדשים" }
+                        }.start()
+                    }) { Text("בנה / עדכן אינדקס עכשיו") }
+                    if (indexMsg.isNotBlank()) {
+                        Text(indexMsg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+
+                    SectionTitle("יצירת תמונות")
+                    SettingsSwitch("איכות גבוהה (לוקח יותר זמן ליצור)", imgHq) {
+                        imgHq = it
+                        prefs.edit().putBoolean("img_hq", it).apply()
+                    }
+
+                    SectionTitle("וידאו ומצגות")
+                    Text(
+                        "אפשר לבקש ממאמי \"תחתכי את הסרטון האחרון מ-5 עד 20 שניות\" או \"תמזגי את כל הסרטונים בתיקייה X\" (חיתוך ומיזוג של סרטונים שכבר יש בטלפון). " +
+                            "ואפשר לבקש \"תכיני מצגת בשם X עם השקפים...\" - מאמי תבנה מצגת פשוטה שאפשר לדפדף בה בתוך האפליקציה. " +
+                            "יצירת וידאו חדש מאפס עדיין לא נתמכת, ויצוא מצגת לקובץ פאוורפוינט עדיין לא נתמך.",
+                        color = TextColor,
+                        fontSize = 13.sp
+                    )
+                    if (presentations.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        for (pr in presentations.asReversed().take(6)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { openPresentation = pr }
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                Text("▸ " + pr.title + " (" + pr.slides.size + " שקפים)", color = AccentColor, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    SectionTitle("נא לא להפריע ונעילת מסך")
+                    Text(
+                        "אפשר לבקש ממאמי \"תפעילי נא לא להפריע\" או \"נעלי את המסך\". בפעם הראשונה יופיע מסך הרשאה של אנדרואיד - יש לאשר שם פעם אחת, ואז זה יעבוד ישירות.",
+                        color = TextColor,
+                        fontSize = 13.sp
+                    )
 
                     SectionTitle("כפתורים אישיים")
                     Text(buttons.size.toString() + " כפתורים. לחיצה ארוכה על כפתור במסך הראשי לעריכה, או תגיד: מאמי, תיצרי לי כפתור ש...", color = TextColor, fontSize = 13.sp)
@@ -1272,6 +1664,16 @@ fun MamiScreen() {
         val fv = fileView
         if (fv != null && !inPip) {
             FileViewer(file = fv, onClose = { fileView = null })
+        }
+
+        val bu = browserUrl
+        if (bu != null && !inPip) {
+            MamiBrowser(startUrl = bu, onClose = { browserUrl = null })
+        }
+
+        val op = openPresentation
+        if (op != null && !inPip) {
+            SlideViewer(pres = op, onClose = { openPresentation = null })
         }
 
         if (needAuth) {

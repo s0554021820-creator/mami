@@ -51,6 +51,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -84,8 +85,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -97,12 +101,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,6 +119,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import kotlin.math.roundToInt
 
 data class MacroButton(
     val id: Long,
@@ -279,6 +286,22 @@ object MamiTheme {
     )
     var preset by mutableStateOf(0)
     var compact by mutableStateOf(false)
+
+    // צבע מותאם אישית - מעבר לארבע ערכות הקבועות, אפשר לבחור כל צבע
+    var customHue by mutableStateOf(260f)
+    var customSat by mutableStateOf(0.75f)
+    var customLight by mutableStateOf(0.6f)
+
+    private fun hslColor(hueShift: Float): Color {
+        val h = ((customHue + hueShift) % 360f + 360f) % 360f
+        val argb = android.graphics.Color.HSVToColor(floatArrayOf(h, customSat, customLight))
+        return Color(argb)
+    }
+
+    fun customPreset(): ThemePreset = ThemePreset("מותאם אישית", hslColor(0f), hslColor(130f), hslColor(250f))
+
+    fun activePreset(): ThemePreset =
+        if (preset >= presets.size) customPreset() else presets[preset.coerceIn(0, presets.size - 1)]
 }
 
 object Direct {
@@ -291,28 +314,88 @@ fun ButtonsRow(
     buttons: List<MacroButton>,
     onPress: (MacroButton) -> Unit,
     onEdit: (MacroButton) -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onReorder: (List<MacroButton>) -> Unit
 ) {
+    // לחיצה קצרה מפעילה את הכפתור, לחיצה ארוכה פותחת עריכה,
+    // וגרירה מהידית (⠿) מזיזה את הכפתור לכל מקום שרוצים ברשת.
     val padV = if (MamiTheme.compact) 6.dp else 10.dp
-    Row(
+    val positions = remember { mutableStateMapOf<Long, Rect>() }
+    var draggingId by remember { mutableStateOf<Long?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         for (b in buttons) {
-            Box(
+            val isDragging = draggingId == b.id
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .onGloballyPositioned { c -> positions[b.id] = c.boundsInParent() }
+                    .offset {
+                        if (isDragging) IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt())
+                        else IntOffset.Zero
+                    }
+                    .zIndex(if (isDragging) 1f else 0f)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(b.color).copy(alpha = 0.22f))
                     .border(1.dp, Color(b.color).copy(alpha = 0.6f), RoundedCornerShape(18.dp))
                     .pointerInput(b.id) {
                         detectTapGestures(onTap = { onPress(b) }, onLongPress = { onEdit(b) })
                     }
-                    .padding(horizontal = 14.dp, vertical = padV)
+                    .padding(start = 14.dp, top = padV, bottom = padV, end = 2.dp)
             ) {
                 Text(b.label, color = TextColor, fontSize = 14.sp)
+                Text(
+                    "  ⠿",
+                    color = TextColor.copy(alpha = 0.5f),
+                    fontSize = 15.sp,
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .pointerInput(b.id) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { draggingId = b.id; dragOffset = Offset.Zero },
+                                onDrag = { change, amount -> change.consume(); dragOffset += amount },
+                                onDragEnd = {
+                                    val id = draggingId
+                                    val myRect = id?.let { positions[it] }
+                                    if (id != null && myRect != null) {
+                                        val center = Offset(
+                                            myRect.left + dragOffset.x + myRect.width / 2f,
+                                            myRect.top + dragOffset.y + myRect.height / 2f
+                                        )
+                                        val targetId = positions.entries
+                                            .filter { it.key != id }
+                                            .minByOrNull { e ->
+                                                val r = e.value
+                                                val cx = r.left + r.width / 2f
+                                                val cy = r.top + r.height / 2f
+                                                val dx = cx - center.x
+                                                val dy = cy - center.y
+                                                dx * dx + dy * dy
+                                            }?.key
+                                        if (targetId != null) {
+                                            val list = buttons.toMutableList()
+                                            val from = list.indexOfFirst { it.id == id }
+                                            val to = list.indexOfFirst { it.id == targetId }
+                                            if (from >= 0 && to >= 0 && from != to) {
+                                                val item = list.removeAt(from)
+                                                list.add(to, item)
+                                                onReorder(list)
+                                            }
+                                        }
+                                    }
+                                    draggingId = null
+                                    dragOffset = Offset.Zero
+                                },
+                                onDragCancel = { draggingId = null; dragOffset = Offset.Zero }
+                            )
+                        }
+                )
             }
         }
         Box(

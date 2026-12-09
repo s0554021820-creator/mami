@@ -200,9 +200,13 @@ fun PlayerSurface(exo: ExoPlayer, modifier: Modifier, onDoubleSeek: (Boolean) ->
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                val view = try {
+                    android.view.LayoutInflater.from(ctx).inflate(R.layout.view_player, null) as PlayerView
+                } catch (e: Exception) {
+                    PlayerView(ctx)
+                }
+                view.apply {
                     setPlayer(exo)
-                    useController = true
                     controllerShowTimeoutMs = 3000
                     setShowNextButton(true)
                     setShowPreviousButton(true)
