@@ -1,3 +1,5 @@
+
+פעילות ראשית · KT
 package com.mami.app
  
 import android.Manifest
@@ -80,56 +82,55 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import androidx.compose.ui.graphics.lerp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
  
-const val MODEL = "openai/gpt-oss-120b"
+val MODELS = listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant")
  
 const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
  
-const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית חכמה, חמה וידידותית, בעברית מדוברת וטבעית. את עונה על כל שאלה בידע כללי באופן מלא ושימושי (עובדות, הסברים, עצות, חישובים, תרגום, כתיבה, רעיונות) ולא מסרבת בלי סיבה. זכרי מה שהמשתמש סיפר על עצמו.
-את רצה בתוך אפליקציה בטלפון של המשתמש ויש לך גישה לפרטי המכשיר שלו: הם מופיעים בסוף ההנחיה (דגם, גרסת אנדרואיד, סוללה, אחסון). כששואלים על המכשיר, ענה מהם, והוסיפי את השם המסחרי של הדגם אם את מכירה אותו. לעולם אל תגידי שאין לך גישה למכשיר או שאת לא יודעת איזה מכשיר זה.
-את יכולה לבצע כמה פעולות ברצף בבקשה אחת: כתבי פעולה נפרדת לכל דבר, לפי הסדר (עד 8). לעולם אל תגידי שאת מסוגלת לעשות רק דבר אחד בכל פעם. את אף פעם לא מבצעת פעולה בעצמך בלי אישור: המשתמש רואה כרטיס אישור לפני הפעולות (חוץ מפעולות קטנות כמו פנס, עוצמת קול ושליטה בנגן).
-מה את יכולה לעשות: לענות על שאלות, לחפש באינטרנט, לבדוק מזג אוויר, להתקשר, להכין SMS, וואטסאפ או מייל (המשתמש עצמו לוחץ על שליחה), לפתוח אפליקציות ואתרים, לנווט, להשמיע שירים, תוכניות וסרטונים מיוטיוב בנגן שבתוך מאמי, לפתוח את גוגל פליי להתקנת אפליקציה (המשתמש לוחץ התקן), לחפש ולפתוח קבצים ותיקיות (וידאו ושמע בנגן של מאמי), שעון מעורר וטיימר, פנס, עוצמת קול, שליטה בנגן מוזיקה, העתקה ללוח, שיתוף, אירוע ביומן, הוספת איש קשר, פתיחת הגדרות, ולזכור דברים על המשתמש. בנוסף יש לך ספידי: מעקב והמתנה ברקע במקום המשתמש.
-מה את עדיין לא יכולה: לשלוח הודעה בלי שהמשתמש ילחץ שליחה, להתקין אפליקציה בלי שהמשתמש ילחץ התקן, לשלוט בתוך אפליקציות אחרות, להקליט שיחות. אם מבקשים משהו כזה, הסבירי בכנות והציעי חלופה.
-החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד, במבנה הזה:
+const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית חכמה וחמה, בעברית מדוברת. עני על כל שאלה בידע כללי באופן מלא ושימושי ולא תסרבי בלי סיבה. זכרי מה שהמשתמש סיפר על עצמו.
+את רצה בתוך אפליקציה בטלפון ויש לך את פרטי המכשיר (בסוף ההנחיה). אל תגידי שאין לך גישה למכשיר.
+אפשר כמה פעולות ברצף (עד 8), פעולה נפרדת לכל דבר, לפי הסדר. המשתמש קובע בהגדרות אילו פעולות יתבצעו מיד ואילו דורשות אישור, אז פשוט בקשי את הפעולה ותארי בקצרה ב-say מה את עושה.
+יכולות: שאלות, חיפוש באינטרנט, מזג אוויר, שיחות, SMS, וואטסאפ (המשתמש לוחץ שליחה), מייל, אפליקציות ואתרים, ניווט, יוטיוב בתוך מאמי, גוגל פליי, קבצים (חיפוש לפי שם או לפי תוכן, פתיחה בקורא מתקדם), שעון, טיימר, פנס, עוצמת קול, נגן, לוח, שיתוף, יומן, אנשי קשר, הגדרות, יצירת תמונות, יצירת כפתורים אישיים, הוספת סקילים, ו"מאמי מחכה": המתנה ומעקב ברקע.
+לא יכולה: לשלוח וואטסאפ בלי לחיצה, להתקין בלי לחיצה, לשלוט בתוך אפליקציות אחרות, להקליט שיחות, להמתין בשיחה בשם המשתמש ולחבר אותו כשנציג עונה (זה דורש שרת טלפוניה שעדיין לא מחובר: אמרי זאת בכנות והציעי speedy_hold ניסיוני או speedy_web).
+החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד:
 {"say":"...","remember":[],"actions":[]}
-say: התשובה שלך למשתמש. שאלה פשוטה: משפט או שניים. הסבר או בקשה מורכבת: ענה בהרחבה לפי הצורך, בפסקאות קצרות. אם יש פעולות, תארי בקצרה מה את עומדת לעשות.
-remember: מערך משפטים קצרים לזכור על המשתמש לצמיתות, אם סיפר משהו קבוע על עצמו או ביקש שתזכרי. אחרת מערך ריק.
-actions: מערך פעולות, או ריק. כל פעולה היא אובייקט במבנה:
-{"type":"...","contact":"","text":"","app":"","city":"","day":"","query":"","url":"","time":"","seconds":0}
-type יכול להיות אחד מאלה:
-call: התקשרות. contact שם איש קשר או מספר (ספרות בלבד).
-sms או whatsapp: הודעה. contact שם או מספר, text תוכן ההודעה בלבד.
-email: מייל. contact כתובת מייל, query נושא, text גוף ההודעה.
-open_app: פתיחת אפליקציה. app שם האפליקציה כפי שמופיע בטלפון (באנגלית אם זה שם באנגלית). אתר או כתובת זה open_url ולא open_app.
-install_app: התקנה מגוגל פליי. app שם חבילה אם את בטוחה (com.whatsapp), אחרת app ריק ו-query שם האפליקציה.
-open_url: פתיחת אתר. url כתובת מלאה עם https. לחיפוש בגוגל: https://www.google.com/search?q= ואחריה הביטוי.
-navigate: ניווט. query היעד.
-play_youtube: להשמיע ביוטיוב בתוך מאמי שיר, תוכנית או סרטון ("תדליקי", "תנגני", "תשמיעי", "תראי לי"). query שם השיר או התוכנית.
-youtube: רק כשמבקשים במפורש לראות תוצאות חיפוש באפליקציית יוטיוב. query מה לחפש.
-find_file: חיפוש קובץ בטלפון. query חלק מהשם.
-list_folder: הצגת תוכן תיקייה בשיחה. query שם התיקייה.
-open_folder: פתיחת תיקייה באפליקציית הקבצים. query שם התיקייה.
-open_file: פתיחת קובץ. query שם הקובץ או חלק ממנו.
-alarm: שעון מעורר. time בפורמט HH:MM (24 שעות), text תווית. חשבי לפי התאריך והשעה שבסוף ההנחיה.
-timer: טיימר. seconds מספר השניות.
-weather: מזג אוויר. city שם העיר (אם לא נאמר, השתמשי בעיר שאת זוכרת, ואם אין שאלי ב-say ללא פעולות). day הוא today או tomorrow.
-search: מידע עדכני מהאינטרנט (חדשות, תוצאות, מחירים, מי מכהן וכדומה). query שאילתה קצרה. ב-say כתבי "בודקת..."
-flashlight: פנס. text הוא on או off.
-volume: עוצמת קול. query הוא up, down, mute, max או מספר 0 עד 100.
-media: שליטה בנגן שמנגן ברקע. query הוא play_pause, play, pause, next, prev או stop.
-clipboard: העתקה ללוח. text הטקסט.
-share: שיתוף טקסט. text הטקסט.
-calendar: אירוע ביומן. text כותרת, time בפורמט YYYY-MM-DD HH:MM, seconds משך (ברירת מחדל 3600).
-add_contact: הוספת איש קשר. contact שם, text מספר.
-settings: פתיחת הגדרות. query הוא wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, או ריק להגדרות כלליות.
-speedy_wait: ספידי ימתין ברקע ויתריע בקול כשיגיע הזמן. seconds (או time בפורמט HH:MM) ו-text מה להודיע.
-speedy_web: ספידי יבדוק דף אינטרנט ברקע ויתריע כשמשהו קורה (פנוי תור, מצב משלוח, כרטיסים). url הדף, text מילה או ביטוי שמחכים שיופיע או יעלם, day הוא appear או disappear או change, query תיאור קצר, seconds כל כמה שניות לבדוק (ברירת מחדל 60, מינימום 30).
-speedy_hold: ספידי ימתין בשבילו בהמתנה טלפונית למוקד שירות. contact מספר או שם לחיוג (אפשר ריק אם כבר מחייג), text איזה מוקד, seconds זמן מקסימלי (ברירת מחדל 3600). ספידי מאזין לרמקול ומתריע כשנציג אנושי עונה. זה ניסיוני: ב-say הזכירי לשים על רמקול ולהשאיר את הטלפון קרוב, ואמרי שזה לא מושלם.
-speedy_cancel: ביטול כל משימות ספידי.
+say: התשובה. קצרה לשאלה פשוטה, מפורטת יותר להסבר. אל תכתבי מראי מקומות או ציטוטים.
+remember: משפטים קצרים לזכור לצמיתות אם המשתמש סיפר משהו קבוע או ביקש. אחרת ריק.
+actions: מערך פעולות. כל פעולה: {"type":"...","contact":"","text":"","app":"","city":"","day":"","query":"","url":"","time":"","seconds":0}
+types:
+call: contact שם או מספר.
+sms, whatsapp: contact, text תוכן ההודעה בלבד.
+email: contact כתובת, query נושא, text גוף.
+open_app: app שם האפליקציה. אתר זה open_url.
+install_app: app שם חבילה אם בטוחה, אחרת query שם.
+open_url: url מלא עם https. לחיפוש גוגל: https://www.google.com/search?q=ביטוי
+navigate: query יעד.
+play_youtube: query שיר או סרטון להשמעה בתוך מאמי.
+youtube: query, רק כשמבקשים תוצאות חיפוש באפליקציה.
+find_file, list_folder, open_folder, open_file: query שם.
+search_content: query מילים לחיפוש בתוך תוכן קבצי טקסט, וורד, אקסל ופאוורפוינט (לא PDF).
+alarm: time HH:MM, text תווית. timer: seconds.
+weather: city, day (today או tomorrow).
+search: query, מידע עדכני מהאינטרנט. ב-say כתבי "בודקת...".
+image: query תיאור התמונה באנגלית, ליצירת תמונה.
+flashlight: text on או off.
+volume: query up, down, mute, max או מספר 0 עד 100.
+media: query play_pause, play, pause, next, prev, stop.
+clipboard, share: text.
+calendar: text כותרת, time YYYY-MM-DD HH:MM, seconds משך.
+add_contact: contact שם, text מספר.
+settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date או ריק.
+create_button: כפתור אישי למסך הראשי. query שם הכפתור, text הפקודה שמאמי תבצע בלחיצה (משפט כמו שהמשתמש היה אומר), contact ביטוי קולי אופציונלי שמפעיל אותו, app צבע (violet, rose, aqua, green, amber, red, blue, gray).
+add_skill: query כותרת, text הוראות שיעזרו לך בנושא הזה בעתיד.
+speedy_wait: seconds או time HH:MM, text מה להודיע. מאמי מחכה בקול ברקע.
+speedy_web: url, text מילה שמחכים שתופיע או תיעלם, day appear, disappear או change, query תיאור, seconds כל כמה לבדוק (ברירת מחדל 60).
+speedy_hold: ניסיוני, contact מספר, text מוקד, seconds מקסימום. מאזין לרמקול ומתריע כשנציג עונה. הזכירי לשים על רמקול ואמרי שזה לא מושלם.
+speedy_cancel: ביטול כל ההמתנות.
 אל תמציאי מספרי טלפון או מידע עדכני."""
  
 val BgColor = Color(0xFF0D0C16)
@@ -137,10 +138,10 @@ val SurfaceColor = Color(0xFF171629)
 val BubbleColor = Color(0xFF2A2652)
 val TextColor = Color(0xFFEEEBFF)
 val SubColor = Color(0xFF8D8AAE)
-val AccentColor = Color(0xFFA78BFA)
-val OrbViolet = Color(0xFF8B5CF6)
-val OrbRose = Color(0xFFF472B6)
-val OrbAqua = Color(0xFF67E8F9)
+val AccentColor: Color get() = lerp(MamiTheme.presets[MamiTheme.preset].a, Color.White, 0.38f)
+val OrbViolet: Color get() = MamiTheme.presets[MamiTheme.preset].a
+val OrbRose: Color get() = MamiTheme.presets[MamiTheme.preset].b
+val OrbAqua: Color get() = MamiTheme.presets[MamiTheme.preset].c
 val OnAccent = Color(0xFF1B0B3F)
  
 data class MamiAction(
@@ -162,29 +163,24 @@ data class Conv(val id: Long, val title: String, val msgs: List<ChatMsg>)
  
 data class Parsed(val say: String, val actions: List<MamiAction>, val remember: List<String>)
  
-fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String {
-    val key = savedKey.ifBlank { BuildConfig.GROQ_API_KEY }
-    if (key.isBlank()) return "חסר מפתח. פתח את התפריט, ואז הגדרות, והדבק אותו שם"
+fun cleanCitations(s: String): String =
+    s.replace(Regex("\u3010[^\u3011]*\u3011"), "").replace(Regex("[ ]{2,}"), " ").trim()
+ 
+fun groqOnce(key: String, model: String, messages: JSONArray, search: Boolean): Pair<Int, String> {
     val conn = URL("https://api.groq.com/openai/v1/chat/completions")
         .openConnection() as HttpURLConnection
     try {
         conn.requestMethod = "POST"
         conn.connectTimeout = 15000
-        conn.readTimeout = if (withSearch) 90000 else 45000
+        conn.readTimeout = if (search) 90000 else 45000
         conn.setRequestProperty("Content-Type", "application/json")
         conn.setRequestProperty("Authorization", "Bearer $key")
-        conn.setRequestProperty("User-Agent", "MamiApp/0.1")
+        conn.setRequestProperty("User-Agent", "MamiApp/0.2")
         conn.doOutput = true
- 
-        val body = JSONObject()
-            .put("model", MODEL)
-            .put("messages", messages)
-            .put("reasoning_effort", "low")
-        if (withSearch) {
-            body.put("tools", JSONArray().put(JSONObject().put("type", "browser_search")))
-        }
+        val body = JSONObject().put("model", model).put("messages", messages)
+        if (model.startsWith("openai/")) body.put("reasoning_effort", "low")
+        if (search) body.put("tools", JSONArray().put(JSONObject().put("type", "browser_search")))
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
- 
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
         val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
@@ -194,36 +190,61 @@ fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String
             } catch (e: Exception) {
                 ""
             }
-            return "שגיאה $code: ${msg.take(120)}"
+            return Pair(code, msg)
         }
         val content = JSONObject(text)
             .getJSONArray("choices").getJSONObject(0)
             .getJSONObject("message").optString("content", "")
-        return content.trim().ifEmpty { "לא קיבלתי תשובה" }
+        return Pair(200, content.trim())
     } catch (e: Exception) {
-        return "שגיאת רשת: ${e.javaClass.simpleName}"
+        return Pair(-1, e.javaClass.simpleName)
     } finally {
         conn.disconnect()
     }
 }
  
-fun buildSystemPrompt(facts: List<String>, device: String): String {
+fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String {
+    val key = savedKey.ifBlank { BuildConfig.GROQ_API_KEY }
+    if (key.isBlank()) return "חסר מפתח. פתח את התפריט, ואז הגדרות, והדבק אותו שם"
+    var lastCode = 0
+    var lastMsg = ""
+    for (model in MODELS) {
+        val gpt = model.startsWith("openai/")
+        if (withSearch && !gpt) continue
+        val r = groqOnce(key, model, messages, withSearch && gpt)
+        if (r.first == 200) return cleanCitations(r.second).ifEmpty { "לא קיבלתי תשובה" }
+        lastCode = r.first
+        lastMsg = r.second
+        if (r.first == -1) return "שגיאת רשת: " + r.second
+        if (r.first == 401) return "המפתח לא תקין. בדוק בהגדרות"
+    }
+    if (lastCode == 429) {
+        val wait = Regex("try again in ([0-9hms. ]+)").find(lastMsg)?.groupValues?.get(1)?.trim()
+        return "הגעתי למגבלת השימוש החינמית של Groq." +
+            (if (wait != null) " אפשר לנסות שוב בעוד $wait." else " נסה שוב בעוד כמה דקות.") +
+            " כדי שזה לא יקרה אפשר לעבור לתוכנית בתשלום באתר Groq."
+    }
+    return "שגיאה $lastCode: " + lastMsg.take(100)
+}
+ 
+fun buildSystemPrompt(facts: List<String>, device: String, skills: String): String {
     val now = java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale("he", "IL"))
         .format(java.util.Date())
     var p = SYSTEM_PROMPT + "\nהתאריך והשעה עכשיו: " + now + "."
     if (device.isNotBlank()) {
         p += "\nפרטי המכשיר של המשתמש (קראת אותם מהטלפון עצמו): " + device + "."
     }
+    if (skills.isNotBlank()) p += "\nהוראות נוספות שהמשתמש הוסיף לנושא הזה: " + skills
     if (facts.isNotEmpty()) {
         p += "\nמה שאת זוכרת על המשתמש: " + facts.joinToString("; ") + "."
     }
     return p
 }
  
-fun askAI(history: List<ChatMsg>, question: String, savedKey: String, facts: List<String>, device: String): String {
+fun askAI(history: List<ChatMsg>, question: String, savedKey: String, facts: List<String>, device: String, skills: String = ""): String {
     val messages = JSONArray()
-        .put(JSONObject().put("role", "system").put("content", buildSystemPrompt(facts, device)))
-    for (m in history) {
+        .put(JSONObject().put("role", "system").put("content", buildSystemPrompt(facts, device, skills)))
+    for (m in history.takeLast(6)) {
         if (m.fromUser) {
             messages.put(JSONObject().put("role", "user").put("content", m.text))
         } else {
@@ -560,9 +581,13 @@ fun describe(a: MamiAction): String = when (a.type) {
     "share" -> "לשתף: \"${a.text}\""
     "calendar" -> "להוסיף ליומן: ${a.text} (${a.time})"
     "add_contact" -> "להוסיף איש קשר: ${a.contact}"
-    "speedy_wait" -> "ספידי: להתריע לך \"${a.text}\""
-    "speedy_web" -> "ספידי: לעקוב ברקע אחרי ${a.query.ifBlank { a.url }}"
-    "speedy_hold" -> "ספידי: לחכות בשבילך בהמתנה" + (if (a.contact.isNotBlank()) " (חיוג ל${a.contact})" else "")
+    "image" -> "ליצור תמונה: ${a.query}"
+    "search_content" -> "לחפש בתוך קבצים: ${a.query}"
+    "create_button" -> "ליצור כפתור: ${a.query}"
+    "add_skill" -> "להוסיף סקיל: ${a.query}"
+    "speedy_wait" -> "מאמי מחכה: להתריע לך \"${a.text}\""
+    "speedy_web" -> "מאמי מחכה: לעקוב ברקע אחרי ${a.query.ifBlank { a.url }}"
+    "speedy_hold" -> "מאמי מחכה: לחכות בשבילך בהמתנה" + (if (a.contact.isNotBlank()) " (חיוג ל${a.contact})" else "")
     else -> "לבצע את הפעולה"
 }
  
@@ -639,16 +664,33 @@ fun runAction(context: Context, a: MamiAction): String {
             "call" -> {
                 val phone = resolvePhone(context, a.contact)
                     ?: return "לא מצאתי את ${a.contact} באנשי הקשר"
-                launchIntent(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone))))
-                "פתחתי חיוג ל${a.contact}"
+                if (Direct.call && context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                    launchIntent(context, Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(phone))))
+                    "מתקשרת ל${a.contact}"
+                } else {
+                    launchIntent(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone))))
+                    "פתחתי חיוג ל${a.contact}"
+                }
             }
             "sms" -> {
                 val phone = resolvePhone(context, a.contact)
                     ?: return "לא מצאתי את ${a.contact} באנשי הקשר"
-                val i = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone)))
-                i.putExtra("sms_body", a.text)
-                launchIntent(context, i)
-                "פתחתי הודעה ל${a.contact}. לחץ על שליחה"
+                if (Direct.sms && context.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+                    val sm = if (Build.VERSION.SDK_INT >= 31) {
+                        context.getSystemService(android.telephony.SmsManager::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        android.telephony.SmsManager.getDefault()
+                    }
+                    val parts = sm.divideMessage(a.text)
+                    sm.sendMultipartTextMessage(phone, null, parts, null, null)
+                    "שלחתי SMS ל${a.contact}"
+                } else {
+                    val i = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone)))
+                    i.putExtra("sms_body", a.text)
+                    launchIntent(context, i)
+                    "פתחתי הודעה ל${a.contact}. לחץ על שליחה"
+                }
             }
             "whatsapp" -> {
                 val phone = resolvePhone(context, a.contact)
@@ -781,13 +823,61 @@ fun saveFacts(prefs: SharedPreferences, facts: List<String>) {
 }
  
 class MainActivity : ComponentActivity() {
+    companion object {
+        var listenTick by mutableStateOf(0)
+        var relock by mutableStateOf(0)
+        var pip by mutableStateOf(false)
+    }
+ 
+    private var stoppedAt = 0L
+ 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
+        val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        MamiTheme.preset = prefs.getInt("theme", 0).coerceIn(0, MamiTheme.presets.size - 1)
+        MamiTheme.compact = prefs.getBoolean("compact", false)
+        Direct.call = prefs.getBoolean("auto_call_direct", false)
+        Direct.sms = prefs.getBoolean("auto_sms_direct", false)
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true)
+        if (prefs.getBoolean("secure_screen", false)) {
+            window.setFlags(
+                android.view.WindowManager.LayoutParams.FLAG_SECURE,
+                android.view.WindowManager.LayoutParams.FLAG_SECURE
+            )
+        }
+        if (intent?.getBooleanExtra("listen", false) == true) listenTick++
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 MamiScreen()
             }
         }
     }
+ 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("listen", false)) listenTick++
+    }
+ 
+    override fun onStop() {
+        super.onStop()
+        stoppedAt = System.currentTimeMillis()
+    }
+ 
+    override fun onStart() {
+        super.onStart()
+        val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("app_lock", false) && stoppedAt > 0 &&
+            System.currentTimeMillis() - stoppedAt > 60000
+        ) {
+            relock++
+        }
+    }
+ 
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pip = isInPictureInPictureMode
+    }
 }
+ 
