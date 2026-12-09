@@ -97,7 +97,7 @@ fun writeBackup(name: String, json: String) {
     } catch (e: Exception) {
     }
 
-Device · KT
+
 package com.mami.app
  
 import android.Manifest
