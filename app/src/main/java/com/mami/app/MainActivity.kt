@@ -1,5 +1,5 @@
 package com.mami.app
-
+ 
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -31,6 +31,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -38,8 +39,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -60,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -67,55 +72,77 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
-
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+ 
 const val MODEL = "openai/gpt-oss-120b"
-
+ 
 const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-
-const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית חכמה, חמה וידידותית, בעברית מדוברת וטבעית. את עונה על כל שאלה בידע כללי באופן מלא ושימושי (עובדות, הסברים, עצות, חישובים, כתיבה, רעיונות) ולא מסרבת בלי סיבה. זכרי מה שהמשתמש סיפר על עצמו.
-מה את יכולה לעשות: לענות על שאלות, לחפש באינטרנט, לבדוק מזג אוויר, להתקשר, להכין הודעת SMS או וואטסאפ (המשתמש עצמו לוחץ על שליחה), לפתוח אפליקציות ואתרים, לנווט, להשמיע שירים, תוכניות וסרטונים מיוטיוב בנגן שבתוך מאמי, לחפש ביוטיוב, לפתוח את חנות גוגל פליי כדי להתקין אפליקציה (המשתמש לוחץ התקן), לחפש ולפתוח קבצים ותיקיות בטלפון (וידאו ושמע מושמעים בנגן שבתוך מאמי; בפעם הראשונה המשתמש צריך לאשר גישה לכל הקבצים), להגדיר שעון מעורר וטיימר, ולזכור דברים עליו. מה את עדיין לא יכולה: לשלוח הודעה בלי שהמשתמש ילחץ שליחה, להתקין אפליקציה בלי שהמשתמש ילחץ התקן, לשלוט בתוך אפליקציות אחרות (למשל לעקוב אחרי מישהו בטיקטוק), או להקליט שיחות. אם מבקשים משהו כזה, הסבירי זאת בכנות והציעי חלופה.
+ 
+const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית חכמה, חמה וידידותית, בעברית מדוברת וטבעית. את עונה על כל שאלה בידע כללי באופן מלא ושימושי (עובדות, הסברים, עצות, חישובים, תרגום, כתיבה, רעיונות) ולא מסרבת בלי סיבה. זכרי מה שהמשתמש סיפר על עצמו.
+את רצה בתוך אפליקציה בטלפון של המשתמש ויש לך גישה לפרטי המכשיר שלו: הם מופיעים בסוף ההנחיה (דגם, גרסת אנדרואיד, סוללה, אחסון). כששואלים על המכשיר, ענה מהם, והוסיפי את השם המסחרי של הדגם אם את מכירה אותו. לעולם אל תגידי שאין לך גישה למכשיר או שאת לא יודעת איזה מכשיר זה.
+את יכולה לבצע כמה פעולות ברצף בבקשה אחת: כתבי פעולה נפרדת לכל דבר, לפי הסדר (עד 8). לעולם אל תגידי שאת מסוגלת לעשות רק דבר אחד בכל פעם. את אף פעם לא מבצעת פעולה בעצמך בלי אישור: המשתמש רואה כרטיס אישור לפני הפעולות (חוץ מפעולות קטנות כמו פנס, עוצמת קול ושליטה בנגן).
+מה את יכולה לעשות: לענות על שאלות, לחפש באינטרנט, לבדוק מזג אוויר, להתקשר, להכין SMS, וואטסאפ או מייל (המשתמש עצמו לוחץ על שליחה), לפתוח אפליקציות ואתרים, לנווט, להשמיע שירים, תוכניות וסרטונים מיוטיוב בנגן שבתוך מאמי, לפתוח את גוגל פליי להתקנת אפליקציה (המשתמש לוחץ התקן), לחפש ולפתוח קבצים ותיקיות (וידאו ושמע בנגן של מאמי), שעון מעורר וטיימר, פנס, עוצמת קול, שליטה בנגן מוזיקה, העתקה ללוח, שיתוף, אירוע ביומן, הוספת איש קשר, פתיחת הגדרות, ולזכור דברים על המשתמש. בנוסף יש לך ספידי: מעקב והמתנה ברקע במקום המשתמש.
+מה את עדיין לא יכולה: לשלוח הודעה בלי שהמשתמש ילחץ שליחה, להתקין אפליקציה בלי שהמשתמש ילחץ התקן, לשלוט בתוך אפליקציות אחרות, להקליט שיחות. אם מבקשים משהו כזה, הסבירי בכנות והציעי חלופה.
 החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד, במבנה הזה:
 {"say":"...","remember":[],"actions":[]}
 say: התשובה שלך למשתמש. שאלה פשוטה: משפט או שניים. הסבר או בקשה מורכבת: ענה בהרחבה לפי הצורך, בפסקאות קצרות. אם יש פעולות, תארי בקצרה מה את עומדת לעשות.
-remember: מערך משפטים קצרים לזכור על המשתמש לצמיתות, אם הוא סיפר משהו קבוע על עצמו (שם, עיר, משפחה, כינויים של אנשי קשר, העדפות) או ביקש שתזכרי משהו. אחרת מערך ריק.
-actions: מערך פעולות. אם אין פעולה, מערך ריק. אם המשתמש ביקש כמה דברים, כתבי פעולה נפרדת לכל אחד, לפי הסדר. כל פעולה היא אובייקט במבנה:
+remember: מערך משפטים קצרים לזכור על המשתמש לצמיתות, אם סיפר משהו קבוע על עצמו או ביקש שתזכרי. אחרת מערך ריק.
+actions: מערך פעולות, או ריק. כל פעולה היא אובייקט במבנה:
 {"type":"...","contact":"","text":"","app":"","city":"","day":"","query":"","url":"","time":"","seconds":0}
 type יכול להיות אחד מאלה:
-call: התקשרות. contact הוא שם איש קשר או מספר טלפון (אם נאמר מספר, כתבי אותו בספרות בלבד).
+call: התקשרות. contact שם איש קשר או מספר (ספרות בלבד).
 sms או whatsapp: הודעה. contact שם או מספר, text תוכן ההודעה בלבד.
-open_app: פתיחת אפליקציה. app שם האפליקציה כפי שמופיע בטלפון (באנגלית אם זה שם באנגלית, למשל WhatsApp, Waze, YouTube, Chrome). אם המשתמש מבקש לפתוח אתר או כתובת, זה open_url ולא open_app.
-install_app: התקנת אפליקציה מגוגל פליי. app הוא שם החבילה אם את בטוחה בו (למשל com.whatsapp), אחרת השאירי app ריק ובשדה query כתבי את שם האפליקציה.
-open_url: פתיחת אתר. url הוא הכתובת המלאה עם https (למשל https://www.ynet.co.il). אם המשתמש אמר רק שם של אתר, הסיקי את הכתובת. לחיפוש בגוגל השתמשי בכתובת https://www.google.com/search?q= ואחריה הביטוי לחיפוש.
-navigate: ניווט. query הוא היעד.
-play_youtube: להשמיע ביוטיוב, בתוך מאמי, שיר, תוכנית, סרטון או כל דבר שהמשתמש מבקש להדליק או להשמיע או לנגן או להראות ("תדליקי", "תנגני", "תשמיעי", "תראי לי"). query הוא שם השיר, התוכנית או הסרטון (אפשר להוסיף שם האמן). זו הפעולה הנכונה גם כששואלים על תוכנית טלוויזיה או סרטון, ולא youtube.
-youtube: רק כשהמשתמש מבקש במפורש לראות תוצאות חיפוש באפליקציית יוטיוב. query הוא מה לחפש.
-find_file: חיפוש קובץ בטלפון לפי שם. query הוא חלק מהשם.
-list_folder: הצגת התוכן של תיקייה בשיחה. query הוא שם התיקייה.
-open_folder: פתיחת תיקייה באפליקציית הקבצים. query הוא שם התיקייה.
-open_file: פתיחת קובץ בטלפון (תמונה, וידאו, שיר, מסמך). query הוא שם הקובץ או חלק ממנו. וידאו ושמע מתנגנים בנגן של מאמי.
-alarm: שעון מעורר. time בפורמט 24 שעות HH:MM, ו-text תווית אופציונלית. חשבי את השעה לפי התאריך והשעה שמופיעים בסוף ההנחיה.
-timer: טיימר. seconds הוא מספר השניות.
-weather: מזג אוויר. city שם העיר (אם המשתמש לא אמר, השתמשי בעיר שהזכיר או שאת זוכרת עליו, ואם אין, שאלי אותו באיזו עיר ב-say וההחזרה ללא פעולות). day הוא today או tomorrow.
-search: שאלה שדורשת מידע עדכני מהאינטרנט (חדשות, תוצאות, מחירים, מי מכהן בתפקיד וכדומה). query היא שאילתת חיפוש קצרה. ב-say כתבי "בודקת..."
+email: מייל. contact כתובת מייל, query נושא, text גוף ההודעה.
+open_app: פתיחת אפליקציה. app שם האפליקציה כפי שמופיע בטלפון (באנגלית אם זה שם באנגלית). אתר או כתובת זה open_url ולא open_app.
+install_app: התקנה מגוגל פליי. app שם חבילה אם את בטוחה (com.whatsapp), אחרת app ריק ו-query שם האפליקציה.
+open_url: פתיחת אתר. url כתובת מלאה עם https. לחיפוש בגוגל: https://www.google.com/search?q= ואחריה הביטוי.
+navigate: ניווט. query היעד.
+play_youtube: להשמיע ביוטיוב בתוך מאמי שיר, תוכנית או סרטון ("תדליקי", "תנגני", "תשמיעי", "תראי לי"). query שם השיר או התוכנית.
+youtube: רק כשמבקשים במפורש לראות תוצאות חיפוש באפליקציית יוטיוב. query מה לחפש.
+find_file: חיפוש קובץ בטלפון. query חלק מהשם.
+list_folder: הצגת תוכן תיקייה בשיחה. query שם התיקייה.
+open_folder: פתיחת תיקייה באפליקציית הקבצים. query שם התיקייה.
+open_file: פתיחת קובץ. query שם הקובץ או חלק ממנו.
+alarm: שעון מעורר. time בפורמט HH:MM (24 שעות), text תווית. חשבי לפי התאריך והשעה שבסוף ההנחיה.
+timer: טיימר. seconds מספר השניות.
+weather: מזג אוויר. city שם העיר (אם לא נאמר, השתמשי בעיר שאת זוכרת, ואם אין שאלי ב-say ללא פעולות). day הוא today או tomorrow.
+search: מידע עדכני מהאינטרנט (חדשות, תוצאות, מחירים, מי מכהן וכדומה). query שאילתה קצרה. ב-say כתבי "בודקת..."
+flashlight: פנס. text הוא on או off.
+volume: עוצמת קול. query הוא up, down, mute, max או מספר 0 עד 100.
+media: שליטה בנגן שמנגן ברקע. query הוא play_pause, play, pause, next, prev או stop.
+clipboard: העתקה ללוח. text הטקסט.
+share: שיתוף טקסט. text הטקסט.
+calendar: אירוע ביומן. text כותרת, time בפורמט YYYY-MM-DD HH:MM, seconds משך (ברירת מחדל 3600).
+add_contact: הוספת איש קשר. contact שם, text מספר.
+settings: פתיחת הגדרות. query הוא wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, או ריק להגדרות כלליות.
+speedy_wait: ספידי ימתין ברקע ויתריע בקול כשיגיע הזמן. seconds (או time בפורמט HH:MM) ו-text מה להודיע.
+speedy_web: ספידי יבדוק דף אינטרנט ברקע ויתריע כשמשהו קורה (פנוי תור, מצב משלוח, כרטיסים). url הדף, text מילה או ביטוי שמחכים שיופיע או יעלם, day הוא appear או disappear או change, query תיאור קצר, seconds כל כמה שניות לבדוק (ברירת מחדל 60, מינימום 30).
+speedy_hold: ספידי ימתין בשבילו בהמתנה טלפונית למוקד שירות. contact מספר או שם לחיוג (אפשר ריק אם כבר מחייג), text איזה מוקד, seconds זמן מקסימלי (ברירת מחדל 3600). ספידי מאזין לרמקול ומתריע כשנציג אנושי עונה. זה ניסיוני: ב-say הזכירי לשים על רמקול ולהשאיר את הטלפון קרוב, ואמרי שזה לא מושלם.
+speedy_cancel: ביטול כל משימות ספידי.
 אל תמציאי מספרי טלפון או מידע עדכני."""
-
-val BgColor = Color(0xFF131314)
-val SurfaceColor = Color(0xFF1E1F20)
-val BubbleColor = Color(0xFF282A2C)
-val TextColor = Color(0xFFE3E3E3)
-val SubColor = Color(0xFF8E9094)
-val AccentColor = Color(0xFF8AB4F8)
-
+ 
+val BgColor = Color(0xFF0D0C16)
+val SurfaceColor = Color(0xFF171629)
+val BubbleColor = Color(0xFF2A2652)
+val TextColor = Color(0xFFEEEBFF)
+val SubColor = Color(0xFF8D8AAE)
+val AccentColor = Color(0xFFA78BFA)
+val OrbViolet = Color(0xFF8B5CF6)
+val OrbRose = Color(0xFFF472B6)
+val OrbAqua = Color(0xFF67E8F9)
+val OnAccent = Color(0xFF1B0B3F)
+ 
 data class MamiAction(
     val type: String,
     val contact: String,
@@ -128,13 +155,13 @@ data class MamiAction(
     val time: String,
     val seconds: Int
 )
-
+ 
 data class ChatMsg(val fromUser: Boolean, val text: String)
-
+ 
 data class Conv(val id: Long, val title: String, val msgs: List<ChatMsg>)
-
+ 
 data class Parsed(val say: String, val actions: List<MamiAction>, val remember: List<String>)
-
+ 
 fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String {
     val key = savedKey.ifBlank { BuildConfig.GROQ_API_KEY }
     if (key.isBlank()) return "חסר מפתח. פתח את התפריט, ואז הגדרות, והדבק אותו שם"
@@ -148,7 +175,7 @@ fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String
         conn.setRequestProperty("Authorization", "Bearer $key")
         conn.setRequestProperty("User-Agent", "MamiApp/0.1")
         conn.doOutput = true
-
+ 
         val body = JSONObject()
             .put("model", MODEL)
             .put("messages", messages)
@@ -157,7 +184,7 @@ fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String
             body.put("tools", JSONArray().put(JSONObject().put("type", "browser_search")))
         }
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-
+ 
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
         val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
@@ -179,20 +206,23 @@ fun groqChat(savedKey: String, messages: JSONArray, withSearch: Boolean): String
         conn.disconnect()
     }
 }
-
-fun buildSystemPrompt(facts: List<String>): String {
+ 
+fun buildSystemPrompt(facts: List<String>, device: String): String {
     val now = java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale("he", "IL"))
         .format(java.util.Date())
     var p = SYSTEM_PROMPT + "\nהתאריך והשעה עכשיו: " + now + "."
+    if (device.isNotBlank()) {
+        p += "\nפרטי המכשיר של המשתמש (קראת אותם מהטלפון עצמו): " + device + "."
+    }
     if (facts.isNotEmpty()) {
         p += "\nמה שאת זוכרת על המשתמש: " + facts.joinToString("; ") + "."
     }
     return p
 }
-
-fun askAI(history: List<ChatMsg>, question: String, savedKey: String, facts: List<String>): String {
+ 
+fun askAI(history: List<ChatMsg>, question: String, savedKey: String, facts: List<String>, device: String): String {
     val messages = JSONArray()
-        .put(JSONObject().put("role", "system").put("content", buildSystemPrompt(facts)))
+        .put(JSONObject().put("role", "system").put("content", buildSystemPrompt(facts, device)))
     for (m in history) {
         if (m.fromUser) {
             messages.put(JSONObject().put("role", "user").put("content", m.text))
@@ -208,7 +238,7 @@ fun askAI(history: List<ChatMsg>, question: String, savedKey: String, facts: Lis
     messages.put(JSONObject().put("role", "user").put("content", question))
     return groqChat(savedKey, messages, false)
 }
-
+ 
 fun searchWeb(query: String, savedKey: String): String {
     val messages = JSONArray()
         .put(
@@ -220,7 +250,7 @@ fun searchWeb(query: String, savedKey: String): String {
         .put(JSONObject().put("role", "user").put("content", query))
     return groqChat(savedKey, messages, true)
 }
-
+ 
 fun httpGet(urlStr: String): String? {
     val conn = URL(urlStr).openConnection() as HttpURLConnection
     return try {
@@ -238,7 +268,7 @@ fun httpGet(urlStr: String): String? {
         conn.disconnect()
     }
 }
-
+ 
 fun httpGetInfo(urlStr: String): Pair<Int, String> {
     val conn = URL(urlStr).openConnection() as HttpURLConnection
     return try {
@@ -257,7 +287,7 @@ fun httpGetInfo(urlStr: String): Pair<Int, String> {
         conn.disconnect()
     }
 }
-
+ 
 fun innertubeSearch(query: String): String? {
     val conn = URL("https://www.youtube.com/youtubei/v1/search?prettyPrint=false")
         .openConnection() as HttpURLConnection
@@ -290,7 +320,7 @@ fun innertubeSearch(query: String): String? {
         conn.disconnect()
     }
 }
-
+ 
 fun findYoutubeId(query: String): Pair<String?, String> {
     val diag = StringBuilder()
     val urls = listOf(
@@ -316,11 +346,11 @@ fun findYoutubeId(query: String): Pair<String?, String> {
     diag.append("גם השיטה החלופית נכשלה")
     return Pair(null, diag.toString())
 }
-
+ 
 fun hasAllFiles(): Boolean {
     return if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else true
 }
-
+ 
 fun askAllFiles(context: Context) {
     if (Build.VERSION.SDK_INT >= 30) {
         val i = Intent(
@@ -330,7 +360,7 @@ fun askAllFiles(context: Context) {
         context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
-
+ 
 fun searchFiles(query: String, wantFolders: Boolean): List<File> {
     val root = Environment.getExternalStorageDirectory()
     val q = query.trim().lowercase()
@@ -353,14 +383,14 @@ fun searchFiles(query: String, wantFolders: Boolean): List<File> {
     walk(root, 0)
     return out
 }
-
+ 
 fun formatFiles(list: List<File>, empty: String): String {
     if (list.isEmpty()) return empty
     return "מצאתי:\n" + list.take(8).joinToString("\n") {
         "• " + it.name + " (" + (it.parentFile?.name ?: "") + ")"
     }
 }
-
+ 
 fun describeFolder(d: File?): String {
     if (d == null) return "לא מצאתי תיקייה כזו"
     val items = d.listFiles()?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name }))
@@ -371,7 +401,7 @@ fun describeFolder(d: File?): String {
     }
     return "בתיקייה \"${d.name}\" (${items.size} פריטים):\n" + lines + (if (items.size > 20) "\n..." else "")
 }
-
+ 
 fun uriForFile(context: Context, f: File): Uri? {
     val coll = MediaStore.Files.getContentUri("external")
     val c = context.contentResolver.query(
@@ -386,7 +416,7 @@ fun uriForFile(context: Context, f: File): Uri? {
     }
     return null
 }
-
+ 
 fun openFolderInFiles(context: Context, dir: File): Boolean {
     val root = Environment.getExternalStorageDirectory().absolutePath
     val rel = dir.absolutePath.removePrefix(root).trimStart('/')
@@ -401,7 +431,7 @@ fun openFolderInFiles(context: Context, dir: File): Boolean {
         false
     }
 }
-
+ 
 fun weatherText(code: Int): String = when (code) {
     0 -> "שמיים בהירים"
     1, 2 -> "מעונן חלקית"
@@ -414,7 +444,7 @@ fun weatherText(code: Int): String = when (code) {
     in 95..99 -> "סופת רעמים"
     else -> "מזג אוויר משתנה"
 }
-
+ 
 fun fetchWeatherInner(city: String, day: String): String {
     if (city.isBlank()) return "באיזו עיר לבדוק את מזג האוויר?"
     val geo = httpGet(
@@ -447,7 +477,7 @@ fun fetchWeatherInner(city: String, day: String): String {
     }
     return out
 }
-
+ 
 fun fetchWeather(city: String, day: String): String {
     return try {
         fetchWeatherInner(city, day)
@@ -455,7 +485,7 @@ fun fetchWeather(city: String, day: String): String {
         "לא הצלחתי לבדוק את מזג האוויר"
     }
 }
-
+ 
 fun toAction(a: JSONObject?): MamiAction? {
     if (a == null) return null
     val type = a.optString("type", "none")
@@ -473,7 +503,7 @@ fun toAction(a: JSONObject?): MamiAction? {
         a.optInt("seconds", 0)
     )
 }
-
+ 
 fun parseReply(raw: String): Parsed {
     val start = raw.indexOf('{')
     val end = raw.lastIndexOf('}')
@@ -504,7 +534,7 @@ fun parseReply(raw: String): Parsed {
         Parsed(raw, emptyList(), emptyList())
     }
 }
-
+ 
 fun fmtSeconds(s: Int): String {
     return if (s >= 60 && s % 60 == 0) {
         "${s / 60} דקות"
@@ -514,11 +544,12 @@ fun fmtSeconds(s: Int): String {
         "$s שניות"
     }
 }
-
+ 
 fun describe(a: MamiAction): String = when (a.type) {
     "call" -> "להתקשר ל${a.contact}"
     "sms" -> "לשלוח SMS ל${a.contact}: \"${a.text}\""
     "whatsapp" -> "לשלוח בוואטסאפ ל${a.contact}: \"${a.text}\""
+    "email" -> "לשלוח מייל ל${a.contact}: \"${a.text}\""
     "open_app" -> "לפתוח את ${a.app}"
     "install_app" -> "לפתוח את גוגל פליי כדי להתקין " + a.app.ifBlank { a.query }
     "open_url" -> "לפתוח את האתר ${a.url}"
@@ -526,19 +557,27 @@ fun describe(a: MamiAction): String = when (a.type) {
     "youtube" -> "לחפש ביוטיוב: ${a.query}"
     "alarm" -> "להגדיר שעון מעורר ל-${a.time}"
     "timer" -> "להגדיר טיימר ל-" + fmtSeconds(a.seconds)
+    "share" -> "לשתף: \"${a.text}\""
+    "calendar" -> "להוסיף ליומן: ${a.text} (${a.time})"
+    "add_contact" -> "להוסיף איש קשר: ${a.contact}"
+    "speedy_wait" -> "ספידי: להתריע לך \"${a.text}\""
+    "speedy_web" -> "ספידי: לעקוב ברקע אחרי ${a.query.ifBlank { a.url }}"
+    "speedy_hold" -> "ספידי: לחכות בשבילך בהמתנה" + (if (a.contact.isNotBlank()) " (חיוג ל${a.contact})" else "")
     else -> "לבצע את הפעולה"
 }
-
-fun isSilent(a: MamiAction): Boolean = a.type == "alarm" || a.type == "timer"
-
+ 
+fun isSilent(a: MamiAction): Boolean =
+    a.type == "alarm" || a.type == "timer" || a.type == "speedy_wait" || a.type == "speedy_web" ||
+        (a.type == "speedy_hold" && a.contact.isBlank())
+ 
 fun planText(p: List<MamiAction>): String {
     if (p.size == 1) return describe(p[0]) + "?"
     val lines = p.mapIndexed { i, a -> "${i + 1}. " + describe(a) }.joinToString("\n")
     val fg = p.count { !isSilent(it) }
-    val note = if (fg > 1) "\nאפתח אחת אחרי השנייה, ואחרי כל אחת תחזור אליי." else ""
+    val note = if (fg > 1) "\nאבצע אחת אחרי השנייה, ברצף." else ""
     return "אני עומדת לעשות:\n" + lines + "\nלאשר?" + note
 }
-
+ 
 fun findPhone(context: Context, name: String): String? {
     val cursor = context.contentResolver.query(
         ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -552,23 +591,23 @@ fun findPhone(context: Context, name: String): String? {
     }
     return null
 }
-
+ 
 fun isNumber(who: String): Boolean {
     val digits = who.count { it.isDigit() }
     val letters = who.count { it.isLetter() }
     return digits >= 6 && letters == 0
 }
-
+ 
 fun resolvePhone(context: Context, who: String): String? {
     if (isNumber(who)) return who.filter { it.isDigit() || it == '+' }
     return findPhone(context, who)
 }
-
+ 
 fun waNumber(number: String): String {
     val digits = number.filter { it.isDigit() }
     return if (digits.startsWith("0")) "972" + digits.drop(1) else digits
 }
-
+ 
 fun fixUrl(raw: String): String? {
     val u = raw.trim()
     if (u.isEmpty()) return null
@@ -576,12 +615,12 @@ fun fixUrl(raw: String): String? {
     if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(u)) return null
     return "https://" + u
 }
-
+ 
 fun launchIntent(context: Context, intent: Intent) {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     context.startActivity(intent)
 }
-
+ 
 fun openApp(context: Context, name: String): Boolean {
     val pm = context.packageManager
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -593,7 +632,7 @@ fun openApp(context: Context, name: String): Boolean {
     launchIntent(context, launch)
     return true
 }
-
+ 
 fun runAction(context: Context, a: MamiAction): String {
     return try {
         when (a.type) {
@@ -675,13 +714,13 @@ fun runAction(context: Context, a: MamiAction): String {
                 launchIntent(context, i)
                 "הגדרתי טיימר ל-" + fmtSeconds(a.seconds)
             }
-            else -> "אין לי פעולה כזו עדיין"
+            else -> runDeviceAction(context, a) ?: "אין לי פעולה כזו עדיין"
         }
     } catch (e: Exception) {
         "לא הצלחתי לבצע: ${e.javaClass.simpleName}"
     }
 }
-
+ 
 fun loadConvs(prefs: SharedPreferences): List<Conv> {
     val s = prefs.getString("convs", "[]") ?: "[]"
     val arr = try {
@@ -706,7 +745,7 @@ fun loadConvs(prefs: SharedPreferences): List<Conv> {
     }
     return out
 }
-
+ 
 fun saveConvs(prefs: SharedPreferences, convs: List<Conv>) {
     val arr = JSONArray()
     for (c in convs) {
@@ -718,7 +757,7 @@ fun saveConvs(prefs: SharedPreferences, convs: List<Conv>) {
     }
     prefs.edit().putString("convs", arr.toString()).apply()
 }
-
+ 
 fun loadFacts(prefs: SharedPreferences): List<String> {
     val arr = try {
         JSONArray(prefs.getString("facts", "[]") ?: "[]")
@@ -732,7 +771,7 @@ fun loadFacts(prefs: SharedPreferences): List<String> {
     }
     return out
 }
-
+ 
 fun saveFacts(prefs: SharedPreferences, facts: List<String>) {
     val arr = JSONArray()
     for (f in facts) {
@@ -740,7 +779,7 @@ fun saveFacts(prefs: SharedPreferences, facts: List<String>) {
     }
     prefs.edit().putString("facts", arr.toString()).apply()
 }
-
+ 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -750,929 +789,5 @@ class MainActivity : ComponentActivity() {
                 MamiScreen()
             }
         }
-    }
-}
-
-@Composable
-fun MenuIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val sw = 2.dp.toPx()
-        for (i in 0..2) {
-            val y = size.height * (0.28f + 0.22f * i)
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.1f, y),
-                end = Offset(size.width * 0.9f, y),
-                strokeWidth = sw,
-                cap = StrokeCap.Round
-            )
-        }
-    }
-}
-
-@Composable
-fun PlusIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val sw = 2.dp.toPx()
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.5f, size.height * 0.15f),
-            end = Offset(size.width * 0.5f, size.height * 0.85f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.15f, size.height * 0.5f),
-            end = Offset(size.width * 0.85f, size.height * 0.5f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-@Composable
-fun MicIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-        val sw = 2.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(w * 0.36f, h * 0.06f),
-            size = Size(w * 0.28f, h * 0.52f),
-            cornerRadius = CornerRadius(w * 0.14f, w * 0.14f)
-        )
-        drawArc(
-            color = color,
-            startAngle = 0f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = Offset(w * 0.22f, h * 0.28f),
-            size = Size(w * 0.56f, h * 0.44f),
-            style = Stroke(width = sw, cap = StrokeCap.Round)
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.72f),
-            end = Offset(w * 0.5f, h * 0.9f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.35f, h * 0.9f),
-            end = Offset(w * 0.65f, h * 0.9f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-@Composable
-fun SendIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-        val sw = 2.4.dp.toPx()
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.85f),
-            end = Offset(w * 0.5f, h * 0.18f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.18f),
-            end = Offset(w * 0.22f, h * 0.46f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.18f),
-            end = Offset(w * 0.78f, h * 0.46f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-@Composable
-fun UserBubble(text: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.Start
-    ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 300.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(BubbleColor)
-                .padding(horizontal = 18.dp, vertical = 12.dp)
-        ) {
-            Text(text, color = TextColor, fontSize = 17.sp)
-        }
-    }
-}
-
-@Composable
-fun AssistantText(text: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text("✦", color = AccentColor, fontSize = 20.sp, modifier = Modifier.padding(top = 2.dp, end = 12.dp))
-        Text(text, color = TextColor, fontSize = 17.sp, lineHeight = 26.sp, modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
-fun ConfirmCard(text: String, onYes: () -> Unit, onNo: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(SurfaceColor)
-            .padding(18.dp)
-    ) {
-        Text(text, color = TextColor, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = onYes,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentColor,
-                    contentColor = Color(0xFF062E6F)
-                )
-            ) { Text("אישור") }
-            TextButton(onClick = onNo) { Text("ביטול", color = AccentColor) }
-        }
-    }
-}
-
-@Composable
-fun YouTubePlayer(videoId: String, onClose: () -> Unit, onOpenApp: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(SurfaceColor)
-    ) {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().height(210.dp),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    webViewClient = WebViewClient()
-                    webChromeClient = WebChromeClient()
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                }
-            },
-            update = { wv ->
-                if (wv.tag != videoId) {
-                    wv.tag = videoId
-                    val html = "<html><body style='margin:0;background:#000'>" +
-                        "<iframe width='100%' height='100%' " +
-                        "src='https://www.youtube.com/embed/" + videoId +
-                        "?autoplay=1&playsinline=1&rel=0' frameborder='0' " +
-                        "allow='autoplay; encrypted-media' allowfullscreen></iframe></body></html>"
-                    wv.loadDataWithBaseURL("https://www.mami-app.com", html, "text/html", "utf-8", null)
-                }
-            },
-            onRelease = { wv -> wv.destroy() }
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onOpenApp) { Text("פתח ביוטיוב", color = AccentColor) }
-            TextButton(onClick = onClose) { Text("סגור נגן", color = AccentColor) }
-        }
-    }
-}
-
-@Composable
-fun LocalPlayer(uri: Uri, title: String, onClose: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(SurfaceColor)
-    ) {
-        Text(
-            title,
-            color = TextColor,
-            fontSize = 14.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().height(220.dp),
-            factory = { ctx ->
-                VideoView(ctx).apply {
-                    val mc = MediaController(ctx)
-                    mc.setAnchorView(this)
-                    setMediaController(mc)
-                    setVideoURI(uri)
-                    setOnPreparedListener { mp -> mp.start() }
-                }
-            },
-            onRelease = { v -> v.stopPlayback() }
-        )
-        TextButton(onClick = onClose) { Text("סגור נגן", color = AccentColor) }
-    }
-}
-
-@Composable
-fun MicBox(listening: Boolean, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "pulse")
-    val pulse by transition.animateFloat(
-        1f,
-        1.25f,
-        infiniteRepeatable(tween(700), RepeatMode.Reverse),
-        label = "scale"
-    )
-    Box(
-        modifier = Modifier.size(48.dp).clip(CircleShape).clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        if (listening) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .scale(pulse)
-                    .clip(CircleShape)
-                    .background(Color(0x66E8453C))
-            )
-        }
-        MicIcon(if (listening) Color(0xFFFF8A80) else Color.White)
-    }
-}
-
-@Composable
-fun MamiScreen() {
-    val context = LocalContext.current
-    val focusManager = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    val prefs = remember { context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE) }
-    var savedKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
-    var autoOpen by remember { mutableStateOf(prefs.getBoolean("auto_open", false)) }
-    var keyInput by remember { mutableStateOf("") }
-    var factInput by remember { mutableStateOf("") }
-    var facts by remember { mutableStateOf(loadFacts(prefs)) }
-    var showSettings by remember { mutableStateOf(false) }
-    var convs by remember { mutableStateOf(loadConvs(prefs)) }
-    var currentId by remember { mutableStateOf(System.currentTimeMillis()) }
-    var messages by remember { mutableStateOf(listOf<ChatMsg>()) }
-    var pending by remember { mutableStateOf(listOf<MamiAction>()) }
-    var nowPlaying by remember { mutableStateOf("") }
-    var localMedia by remember { mutableStateOf<Pair<Uri, String>?>(null) }
-    var status by remember { mutableStateOf("") }
-    var heard by remember { mutableStateOf("") }
-    var listening by remember { mutableStateOf(false) }
-    var input by remember { mutableStateOf("") }
-
-    fun persist() {
-        if (messages.none { it.fromUser }) return
-        val title = messages.first { it.fromUser }.text.take(40)
-        val others = convs.filter { it.id != currentId }
-        convs = (listOf(Conv(currentId, title, messages)) + others).take(60)
-        saveConvs(prefs, convs)
-    }
-
-    fun addMsg(fromUser: Boolean, text: String) {
-        messages = messages + ChatMsg(fromUser, text)
-        persist()
-    }
-
-    fun addFacts(newFacts: List<String>) {
-        var list = facts
-        for (f in newFacts) {
-            if (list.none { it == f }) {
-                list = list + f
-            }
-        }
-        facts = list.takeLast(60)
-        saveFacts(prefs, facts)
-    }
-
-    fun newChat() {
-        messages = emptyList()
-        currentId = System.currentTimeMillis()
-        pending = emptyList()
-        status = ""
-        input = ""
-    }
-
-    fun openLocal(f: File) {
-        val ext = f.extension.lowercase()
-        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
-        if (mime.startsWith("video/") || mime.startsWith("audio/")) {
-            nowPlaying = ""
-            localMedia = Pair(Uri.fromFile(f), f.name)
-            addMsg(false, "מנגנת בנגן של מאמי: " + f.name)
-        } else {
-            val uri = uriForFile(context, f) ?: Uri.fromFile(f)
-            val i = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, mime)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            try {
-                launchIntent(context, i)
-                addMsg(false, "פתחתי: " + f.name)
-            } catch (e: Exception) {
-                addMsg(false, "אין אפליקציה שיכולה לפתוח את " + f.name)
-            }
-        }
-    }
-
-    val tts = remember {
-        var instance: TextToSpeech? = null
-        instance = TextToSpeech(context) { initStatus ->
-            if (initStatus == TextToSpeech.SUCCESS) {
-                instance?.setLanguage(Locale("he", "IL"))
-            }
-        }
-        instance
-    }
-
-    val recognizer = remember {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        } else {
-            null
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            recognizer?.destroy()
-            tts?.shutdown()
-        }
-    }
-
-    fun sendUserText(text: String, speak: Boolean) {
-        val clean = text.trim()
-        if (clean.isEmpty()) return
-        val hist = messages.takeLast(10)
-        addMsg(true, clean)
-        pending = emptyList()
-        status = "חושבת..."
-        val keyNow = savedKey
-        val autoNow = autoOpen
-        val factsNow = facts
-        Thread {
-            val raw = askAI(hist, clean, keyNow, factsNow)
-            val parsed = parseReply(raw)
-            val extras = ArrayList<String>()
-            val toConfirm = ArrayList<MamiAction>()
-            var playId: String? = null
-            var needFiles = false
-            var openTarget: File? = null
-            var openFolder: File? = null
-            for (act in parsed.actions.take(5)) {
-                when (act.type) {
-                    "weather" -> extras.add(fetchWeather(act.city, act.day))
-                    "search" -> extras.add(searchWeb(act.query.ifBlank { clean }, keyNow))
-                    "play_youtube" -> {
-                        val q = act.query.ifBlank { clean }
-                        val r = findYoutubeId(q)
-                        val id = r.first
-                        if (id != null) {
-                            playId = id
-                        } else {
-                            extras.add("לא הצלחתי להפעיל את זה ישירות (" + r.second + "). אפשר לפתוח חיפוש ביוטיוב.")
-                            toConfirm.add(MamiAction("youtube", "", "", "", "", "", q, "", "", 0))
-                        }
-                    }
-                    "find_file", "list_folder", "open_file", "open_folder" -> {
-                        if (!hasAllFiles()) {
-                            needFiles = true
-                            extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
-                        } else {
-                            val q = act.query.ifBlank { clean }
-                            if (act.type == "find_file") {
-                                extras.add(formatFiles(searchFiles(q, false), "לא מצאתי קובץ שמכיל \"$q\""))
-                            } else if (act.type == "list_folder") {
-                                extras.add(describeFolder(searchFiles(q, true).firstOrNull()))
-                            } else if (act.type == "open_folder") {
-                                val d = searchFiles(q, true).firstOrNull()
-                                extras.add(describeFolder(d))
-                                openFolder = d
-                            } else {
-                                val f = searchFiles(q, false).firstOrNull()
-                                if (f == null) {
-                                    extras.add("לא מצאתי קובץ שמכיל \"$q\"")
-                                } else {
-                                    openTarget = f
-                                }
-                            }
-                        }
-                    }
-                    else -> toConfirm.add(act)
-                }
-            }
-            val finalText = if (extras.isEmpty()) {
-                parsed.say
-            } else if (toConfirm.isEmpty() && playId == null && openTarget == null) {
-                extras.joinToString("\n\n")
-            } else {
-                parsed.say + "\n\n" + extras.joinToString("\n\n")
-            }
-            mainHandler.post {
-                addMsg(false, finalText.trim())
-                if (speak) {
-                    tts?.speak(finalText.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
-                }
-                if (parsed.remember.isNotEmpty()) {
-                    addFacts(parsed.remember)
-                }
-                val pid = playId
-                if (pid != null) {
-                    localMedia = null
-                    nowPlaying = pid
-                }
-                if (needFiles) {
-                    askAllFiles(context)
-                }
-                val ot = openTarget
-                if (ot != null) {
-                    openLocal(ot)
-                }
-                val od = openFolder
-                if (od != null) {
-                    if (!openFolderInFiles(context, od)) {
-                        addMsg(false, "לא הצלחתי לפתוח את אפליקציית הקבצים")
-                    }
-                }
-                val allOpen = toConfirm.isNotEmpty() && toConfirm.all {
-                    it.type == "open_app" || it.type == "open_url" || it.type == "navigate" || it.type == "youtube"
-                }
-                if (allOpen && autoNow) {
-                    addMsg(false, runAction(context, toConfirm[0]))
-                    pending = toConfirm.drop(1)
-                } else {
-                    pending = toConfirm.toList()
-                }
-                status = ""
-            }
-        }.start()
-    }
-
-    fun startListening() {
-        val r = recognizer
-        if (r == null) {
-            addMsg(false, "זיהוי קולי לא זמין בטלפון הזה")
-            return
-        }
-        tts?.stop()
-        heard = ""
-        r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {
-                status = "מקשיבה..."
-                listening = true
-            }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {
-                status = "מעבדת..."
-            }
-            override fun onError(error: Int) {
-                listening = false
-                status = "לא הבנתי, נסה שוב"
-            }
-            override fun onResults(results: Bundle?) {
-                listening = false
-                val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val text = list?.firstOrNull() ?: ""
-                heard = ""
-                if (text.isBlank()) {
-                    status = "לא שמעתי כלום, נסה שוב"
-                    return
-                }
-                sendUserText(text, true)
-            }
-            override fun onPartialResults(partialResults: Bundle?) {
-                val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                heard = list?.firstOrNull() ?: heard
-            }
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "he-IL")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
-        }
-        r.startListening(intent)
-    }
-
-    val micLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            startListening()
-        } else {
-            addMsg(false, "בלי הרשאת מיקרופון אני לא יכולה לשמוע")
-        }
-    }
-
-    fun runPending() {
-        val list = pending
-        if (list.isEmpty()) return
-        val silent = list.filter { isSilent(it) }
-        val fg = list.filter { !isSilent(it) }
-        val toRun = silent + fg.take(1)
-        for (a in toRun) {
-            addMsg(false, runAction(context, a))
-        }
-        pending = fg.drop(1)
-    }
-
-    val contactsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            runPending()
-        } else {
-            addMsg(false, "בלי גישה לאנשי הקשר אני לא יכולה להתקשר או לשלוח הודעות לפי שם")
-            pending = emptyList()
-        }
-    }
-
-    fun confirmPending() {
-        val list = pending
-        if (list.isEmpty()) return
-        val needsContacts = list.any {
-            (it.type == "call" || it.type == "sms" || it.type == "whatsapp") && !isNumber(it.contact)
-        }
-        if (needsContacts &&
-            context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
-            return
-        }
-        runPending()
-    }
-
-    val listState = rememberLazyListState()
-    LaunchedEffect(messages.size, pending) {
-        val last = messages.size - 1 + (if (pending.isNotEmpty()) 1 else 0)
-        if (last >= 0) listState.animateScrollToItem(last)
-    }
-
-    val suggestions = listOf("מה מזג האוויר מחר?", "תנגני לי שיר מעורר מוטיבציה", "ספרי לי עובדה מעניינת")
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = SurfaceColor) {
-                Column(modifier = Modifier.fillMaxHeight().padding(16.dp)) {
-                    Text("מאמי", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Color(0xFF2A2B2E))
-                            .clickable {
-                                newChat()
-                                scope.launch { drawerState.close() }
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        PlusIcon(Color.White)
-                        Spacer(Modifier.width(12.dp))
-                        Text("שיחה חדשה", color = Color.White, fontSize = 16.sp)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Text("היסטוריה", color = SubColor, fontSize = 13.sp)
-                    Spacer(Modifier.height(8.dp))
-                    LazyColumn(modifier = Modifier.weight(1f)) {
-                        items(convs, key = { it.id }) { c ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(if (c.id == currentId) Color(0xFF2A2B2E) else Color.Transparent)
-                                    .clickable {
-                                        currentId = c.id
-                                        messages = c.msgs
-                                        pending = emptyList()
-                                        scope.launch { drawerState.close() }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    c.title,
-                                    color = TextColor,
-                                    fontSize = 15.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    "✕",
-                                    color = SubColor,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier
-                                        .clickable {
-                                            convs = convs.filter { it.id != c.id }
-                                            saveConvs(prefs, convs)
-                                            if (c.id == currentId) {
-                                                newChat()
-                                            }
-                                        }
-                                        .padding(start = 8.dp)
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        "⚙  הגדרות וזיכרון",
-                        color = TextColor,
-                        fontSize = 16.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                showSettings = true
-                                scope.launch { drawerState.close() }
-                            }
-                            .padding(vertical = 12.dp)
-                    )
-                }
-            }
-        }
-    ) {
-        Column(modifier = Modifier.fillMaxSize().background(BgColor)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { scope.launch { drawerState.open() } },
-                    contentAlignment = Alignment.Center
-                ) { MenuIcon(Color.White) }
-                Text(
-                    "מאמי",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { newChat() },
-                    contentAlignment = Alignment.Center
-                ) { PlusIcon(Color.White) }
-            }
-
-            if (nowPlaying.isNotBlank()) {
-                YouTubePlayer(
-                    videoId = nowPlaying,
-                    onClose = { nowPlaying = "" },
-                    onOpenApp = {
-                        launchIntent(
-                            context,
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + nowPlaying))
-                        )
-                    }
-                )
-            }
-
-            val lm = localMedia
-            if (lm != null) {
-                LocalPlayer(uri = lm.first, title = lm.second, onClose = { localMedia = null })
-            }
-
-            if (messages.isEmpty()) {
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        "שלום",
-                        style = TextStyle(
-                            brush = Brush.linearGradient(
-                                listOf(Color(0xFF4285F4), Color(0xFF9B72CB), Color(0xFFD96570))
-                            ),
-                            fontSize = 46.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Text(
-                        "איך אפשר לעזור לך היום?",
-                        color = Color(0xFF6E7075),
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(Modifier.height(28.dp))
-                    for (s in suggestions) {
-                        Box(
-                            modifier = Modifier
-                                .padding(vertical = 5.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(SurfaceColor)
-                                .clickable { sendUserText(s, false) }
-                                .padding(horizontal = 18.dp, vertical = 12.dp)
-                        ) {
-                            Text(s, color = TextColor, fontSize = 16.sp)
-                        }
-                    }
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)
-                ) {
-                    items(messages) { m ->
-                        if (m.fromUser) UserBubble(m.text) else AssistantText(m.text)
-                    }
-                    val p = pending
-                    if (p.isNotEmpty()) {
-                        item {
-                            ConfirmCard(
-                                text = planText(p),
-                                onYes = { confirmPending() },
-                                onNo = {
-                                    pending = emptyList()
-                                    addMsg(false, "בסדר, ביטלתי")
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            val liveLine = if (listening && heard.isNotBlank()) heard else status
-            if (liveLine.isNotBlank()) {
-                Text(
-                    liveLine,
-                    color = SubColor,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(SurfaceColor)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("שאל את מאמי", color = SubColor) },
-                    maxLines = 4,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent
-                    )
-                )
-                if (input.isBlank()) {
-                    MicBox(listening = listening) {
-                        focusManager.clearFocus()
-                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            startListening()
-                        } else {
-                            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(AccentColor)
-                            .clickable {
-                                val t = input
-                                input = ""
-                                focusManager.clearFocus()
-                                sendUserText(t, false)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) { SendIcon(Color(0xFF062E6F)) }
-                }
-            }
-        }
-    }
-
-    if (showSettings) {
-        AlertDialog(
-            onDismissRequest = { showSettings = false },
-            confirmButton = {
-                TextButton(onClick = { showSettings = false }) { Text("סגור") }
-            },
-            title = { Text("הגדרות וזיכרון") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        if (savedKey.isBlank()) "אין מפתח שמור" else "מפתח שמור: ${savedKey.take(4)}... (${savedKey.length} תווים)",
-                        fontSize = 14.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = keyInput,
-                        onValueChange = { keyInput = it },
-                        label = { Text("הדבק כאן מפתח") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
-                        val cleaned = keyInput.filter { !it.isWhitespace() }
-                        if (cleaned.isNotEmpty()) {
-                            prefs.edit().putString("api_key", cleaned).apply()
-                            savedKey = cleaned
-                            keyInput = ""
-                        }
-                    }) {
-                        Text("שמור מפתח")
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "פתיחת אפליקציות ואתרים בלי לשאול",
-                            fontSize = 14.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = autoOpen,
-                            onCheckedChange = {
-                                autoOpen = it
-                                prefs.edit().putBoolean("auto_open", it).apply()
-                            }
-                        )
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Text("מה מאמי זוכרת עליך", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(6.dp))
-                    if (facts.isEmpty()) {
-                        Text("עוד כלום. ספר לה על עצמך, או הוסף כאן.", fontSize = 13.sp)
-                    }
-                    for (f in facts) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(f, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            Text(
-                                "✕",
-                                fontSize = 16.sp,
-                                modifier = Modifier
-                                    .clickable {
-                                        facts = facts.filter { it != f }
-                                        saveFacts(prefs, facts)
-                                    }
-                                    .padding(8.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = factInput,
-                        onValueChange = { factInput = it },
-                        label = { Text("הוסף משהו שמאמי תזכור") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
-                        val t = factInput.trim()
-                        if (t.isNotEmpty()) {
-                            addFacts(listOf(t))
-                            factInput = ""
-                        }
-                    }) {
-                        Text("הוסף")
-                    }
-                }
-            }
-        )
     }
 }
