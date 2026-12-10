@@ -121,7 +121,39 @@ class WakeWordService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var running = false
 
+    // הגנות יציבות: 'listening' מונע הפעלה כפולה של ההאזנה (הסיבה המרכזית
+    // ל-ERROR_RECOGNIZER_BUSY ולולאות שמרסקות סוללה); 'consecutiveErrors' מאט
+    // בהדרגה (backoff) כשיש שגיאות רצופות; ו-watchdog מרענן בכוח אם המנוע נתקע
+    // ומפסיק לדווח בלי להודיע - תקלה נפוצה בהאזנה-תמידית של אנדרואיד.
+    private var listening = false
+    private var consecutiveErrors = 0
+    private var lastActivityAt = 0L
+    private val restartRunnable = Runnable { startListenLoop() }
+    private val watchdogRunnable = object : Runnable {
+        override fun run() {
+            if (!running) return
+            if (System.currentTimeMillis() - lastActivityAt > 15000L) {
+                listening = false
+                try { recognizer?.cancel() } catch (e: Exception) {}
+                scheduleRestart(200L)
+            }
+            mainHandler.postDelayed(this, 8000L)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
+
+    // אם המערכת הורגת את השירות (למשל בלחץ זיכרון), שתחזיר אותו לחיים.
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    private fun scheduleRestart(delayMs: Long) {
+        if (!running) return
+        mainHandler.removeCallbacks(restartRunnable)
+        mainHandler.postDelayed(restartRunnable, delayMs)
+    }
+
+    // 400ms, 800ms, 1600ms... עד תקרה של 6 שניות, לפי מספר השגיאות הרצופות.
+    private fun backoffDelay(): Long = minOf(400L * (1L shl minOf(consecutiveErrors, 4)), 6000L)
 
     override fun onCreate() {
         super.onCreate()
@@ -138,7 +170,9 @@ class WakeWordService : Service() {
             startForeground(9099, notif)
         }
         running = true
+        lastActivityAt = System.currentTimeMillis()
         startListenLoop()
+        mainHandler.postDelayed(watchdogRunnable, 8000L)
     }
 
     private fun wakePhrase(): String {
@@ -148,23 +182,34 @@ class WakeWordService : Service() {
     }
 
     private fun startListenLoop() {
-        if (!running) return
+        if (!running || listening) return
+        mainHandler.removeCallbacks(restartRunnable)
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             stopSelfWithMessage("זיהוי קולי לא זמין במכשיר הזה")
             return
         }
         val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
+            override fun onReadyForSpeech(params: Bundle?) { lastActivityAt = System.currentTimeMillis() }
+            override fun onBeginningOfSpeech() { lastActivityAt = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
+            override fun onEndOfSpeech() { lastActivityAt = System.currentTimeMillis() }
             override fun onError(error: Int) {
-                // שקט, טיימאאוט או "לא הובן" - חלק נורמלי מהלולאה, פשוט מקשיבים שוב
-                if (running) mainHandler.postDelayed({ startListenLoop() }, 300)
+                // שקט/טיימאאוט/"לא הובן" הם חלק נורמלי מהלולאה. מקשיבים שוב עם
+                // השהיה הולכת וגדלה כדי לא לרסק סוללה, ו-BUSY מטופל בביטול מפורש.
+                listening = false
+                lastActivityAt = System.currentTimeMillis()
+                if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                    try { recognizer?.cancel() } catch (e: Exception) {}
+                }
+                consecutiveErrors++
+                scheduleRestart(backoffDelay())
             }
             override fun onResults(results: Bundle?) {
+                listening = false
+                lastActivityAt = System.currentTimeMillis()
+                consecutiveErrors = 0
                 val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: ArrayList()
                 val phrase = wakePhrase()
                 var bestText: String? = null
@@ -178,13 +223,13 @@ class WakeWordService : Service() {
                     }
                 }
                 if (bestText == null) {
-                    if (running) startListenLoop()
+                    scheduleRestart(250L)
                     return
                 }
                 val rest = bestText.substring(bestIdx).trim(':', ',', ' ', '.', '،')
                 if (rest.isNotBlank()) {
                     handleCommand(rest)
-                    if (running) mainHandler.postDelayed({ startListenLoop() }, 800)
+                    scheduleRestart(800L)
                 } else {
                     listenForCommand()
                 }
@@ -200,9 +245,13 @@ class WakeWordService : Service() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
         }
         try {
+            listening = true
+            lastActivityAt = System.currentTimeMillis()
             r.startListening(intent)
         } catch (e: Exception) {
-            if (running) mainHandler.postDelayed({ startListenLoop() }, 800)
+            listening = false
+            consecutiveErrors++
+            scheduleRestart(backoffDelay())
         }
     }
 
@@ -220,20 +269,27 @@ class WakeWordService : Service() {
     }
 
     private fun listenForCommand() {
+        if (!running) return
+        listening = false
         val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
+            override fun onReadyForSpeech(params: Bundle?) { lastActivityAt = System.currentTimeMillis() }
+            override fun onBeginningOfSpeech() { lastActivityAt = System.currentTimeMillis() }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
+            override fun onEndOfSpeech() { lastActivityAt = System.currentTimeMillis() }
             override fun onError(error: Int) {
-                if (running) mainHandler.postDelayed({ startListenLoop() }, 300)
+                listening = false
+                lastActivityAt = System.currentTimeMillis()
+                scheduleRestart(backoffDelay())
             }
             override fun onResults(results: Bundle?) {
+                listening = false
+                lastActivityAt = System.currentTimeMillis()
+                consecutiveErrors = 0
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                 if (text.isNotBlank()) handleCommand(text)
-                if (running) mainHandler.postDelayed({ startListenLoop() }, 800)
+                scheduleRestart(800L)
             }
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -244,9 +300,12 @@ class WakeWordService : Service() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
         }
         try {
+            listening = true
+            lastActivityAt = System.currentTimeMillis()
             r.startListening(intent)
         } catch (e: Exception) {
-            if (running) mainHandler.postDelayed({ startListenLoop() }, 800)
+            listening = false
+            scheduleRestart(backoffDelay())
         }
     }
 
@@ -315,6 +374,9 @@ class WakeWordService : Service() {
 
     override fun onDestroy() {
         running = false
+        listening = false
+        mainHandler.removeCallbacks(restartRunnable)
+        mainHandler.removeCallbacks(watchdogRunnable)
         try {
             recognizer?.destroy()
         } catch (e: Exception) {
