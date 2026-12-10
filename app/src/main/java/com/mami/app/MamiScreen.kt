@@ -649,6 +649,8 @@ fun MamiScreen() {
             var qrWantBarcode = false
             var extractPrompt: File? = null
             var slidesRequest: Pair<String, String>? = null
+            var exportSlidesRequested = false
+            var exportSlidesTitle = ""
             var docRequest: Pair<String, String>? = null
             var sheetRequest: Pair<String, String>? = null
             var noteOp: Pair<String, String>? = null // (op, value) op in "add","remove"
@@ -954,6 +956,10 @@ fun MamiScreen() {
                         val t = act.query.ifBlank { "מצגת" }
                         slidesRequest = Pair(t, act.text.ifBlank { ask })
                     }
+                    "export_slides" -> {
+                        exportSlidesRequested = true
+                        exportSlidesTitle = act.query.trim()
+                    }
                     "video_trim" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
@@ -1177,6 +1183,28 @@ fun MamiScreen() {
                     presentations = list
                     savePresentations(dataPrefs, list)
                     addMsg(false, "המצגת \"" + pres.title + "\" מוכנה עם " + pres.slides.size + " שקפים. אפשר לחזור אליה דרך התפריט.")
+                }
+                if (exportSlidesRequested) {
+                    // אם בדיוק נוצרה מצגת - מייצאים אותה; אחרת לפי שם, ואם אין שם - האחרונה.
+                    val target = when {
+                        sr != null -> presentations.lastOrNull()
+                        exportSlidesTitle.isNotBlank() ->
+                            presentations.lastOrNull { it.title.contains(exportSlidesTitle, ignoreCase = true) }
+                                ?: presentations.lastOrNull()
+                        else -> presentations.lastOrNull()
+                    }
+                    if (target == null) {
+                        addMsg(false, "אין לי מצגת לייצא. אפשר קודם לבקש \"תכיני מצגת...\".")
+                    } else {
+                        val f = exportPresentationToPptx(context, target)
+                        if (f == null) {
+                            addMsg(false, "לא הצלחתי לייצא את המצגת לקובץ PowerPoint כרגע.")
+                        } else {
+                            genDoc = f
+                            addMsg(false, "ייצאתי את \"" + target.title + "\" לקובץ PowerPoint (" + f.name + ") בתיקיית Documents/Mami.")
+                            shareFile(context, f)
+                        }
+                    }
                 }
                 val dr = docRequest
                 if (dr != null) {
@@ -2629,8 +2657,8 @@ fun MamiScreen() {
                     SectionTitle("וידאו ומצגות")
                     Text(
                         "אפשר לבקש ממאמי \"תחתכי את הסרטון האחרון מ-5 עד 20 שניות\" או \"תמזגי את כל הסרטונים בתיקייה X\" (חיתוך ומיזוג של סרטונים שכבר יש בטלפון). " +
-                            "ואפשר לבקש \"תכיני מצגת בשם X עם השקפים...\" - מאמי תבנה מצגת פשוטה שאפשר לדפדף בה בתוך האפליקציה. " +
-                            "יצירת וידאו חדש מאפס עדיין לא נתמכת, ויצוא מצגת לקובץ פאוורפוינט עדיין לא נתמך.",
+                            "ואפשר לבקש \"תכיני מצגת בשם X עם השקפים...\" - מאמי תבנה מצגת שאפשר לדפדף בה, ולייצא אותה לקובץ PowerPoint (.pptx) אמיתי דרך הכפתור במצגת או בפקודה \"תייצאי את המצגת\". " +
+                            "יצירת וידאו חדש מאפס עדיין לא נתמכת.",
                         color = TextColor,
                         fontSize = 13.sp
                     )

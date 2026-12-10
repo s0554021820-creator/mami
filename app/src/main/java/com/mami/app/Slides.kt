@@ -31,7 +31,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.TextButton
 import androidx.activity.compose.BackHandler
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -110,13 +113,26 @@ fun SlideViewer(pres: Presentation, onClose: () -> Unit) {
             .background(BgColor)
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+            val context = LocalContext.current
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(pres.title, color = SubColor, fontSize = 13.sp)
-                IconButton(onClick = onClose) {
-                    Text("✕", color = TextColor, fontSize = 18.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        val f = exportPresentationToPptx(context, pres)
+                        if (f != null) {
+                            Toast.makeText(context, "נשמר: " + f.name, Toast.LENGTH_LONG).show()
+                            shareFile(context, f)
+                        } else {
+                            Toast.makeText(context, "לא הצלחתי לייצא את הקובץ", Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Text("ייצוא PowerPoint", color = AccentColor, fontSize = 13.sp) }
+                    IconButton(onClick = onClose) {
+                        Text("✕", color = TextColor, fontSize = 18.sp)
+                    }
                 }
             }
             Column(

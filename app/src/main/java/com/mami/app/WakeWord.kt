@@ -330,7 +330,7 @@ class WakeWordService : Service() {
                 val needScreen = setOf(
                     "weather", "search", "play_youtube", "find_file", "list_folder", "open_file",
                     "open_folder", "search_content", "play_folder", "search_photos", "image",
-                    "extract_text", "make_slides", "video_trim", "video_merge", "calc",
+                    "extract_text", "make_slides", "export_slides", "video_trim", "video_merge", "calc",
                     "drive_search", "drive_read", "calendar_list", "gmail_recent"
                 )
                 val toRun = ArrayList<MamiAction>()
