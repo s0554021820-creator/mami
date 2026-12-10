@@ -73,4 +73,6 @@ dependencies {
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // מנוע מילת הפעלה אמין ואופליין (Porcupine). מילות הפעלה אנגליות מובנות חינם.
+    implementation("ai.picovoice:porcupine-android:3.0.2")
 }

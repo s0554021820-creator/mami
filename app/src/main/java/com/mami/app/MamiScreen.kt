@@ -376,6 +376,9 @@ fun MamiScreen() {
     var cloudSyncStatus by remember { mutableStateOf("") }
     var wakeEnabled by remember { mutableStateOf(prefs.getBoolean("wake_enabled", false)) }
     var wakePhraseInput by remember { mutableStateOf(prefs.getString("wake_phrase", DEFAULT_WAKE_PHRASE) ?: DEFAULT_WAKE_PHRASE) }
+    var porcupineOn by remember { mutableStateOf(prefs.getBoolean("wake_engine_porcupine", false)) }
+    var picovoiceKey by remember { mutableStateOf(prefs.getString("picovoice_key", "") ?: "") }
+    var wakeKeyword by remember { mutableStateOf(prefs.getString("wake_keyword", "jarvis") ?: "jarvis") }
     var logLines by remember { mutableStateOf(listOf<String>()) }
     var showEditor by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<MacroButton?>(null) }
@@ -2769,6 +2772,66 @@ fun MamiScreen() {
                             stopWakeWord(context)
                         }
                     }
+
+                    Spacer(Modifier.height(12.dp))
+                    SectionTitle("מנוע מילת הפעלה אמין (Porcupine)")
+                    Text(
+                        "זיהוי הקול הרגיל של אנדרואיד לא בנוי להאזנה רציפה ולכן לא תמיד אמין. Porcupine הוא מנוע ייעודי שעובד לא-מקוון (אופליין), מדויק וחסכוני בסוללה. " +
+                            "הוא מזהה מילת הפעלה אנגלית מובנית (חינם), ואחרי הזיהוי מאמי קולטת את הפקודה כרגיל. דרוש מפתח גישה חינמי מ-Picovoice.",
+                        color = TextColor, fontSize = 13.sp
+                    )
+                    Text("איך משיגים מפתח: נכנסים ל-console.picovoice.ai, נרשמים בחינם, ומעתיקים את ה-AccessKey לכאן.", color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = picovoiceKey,
+                        onValueChange = { picovoiceKey = it },
+                        label = { Text("מפתח Picovoice (AccessKey)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text("מילת הפעלה (אנגלית מובנית):", color = SubColor, fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        for ((kw, label) in listOf("jarvis" to "Jarvis", "computer" to "Computer", "bumblebee" to "Bumblebee", "picovoice" to "Picovoice", "alexa" to "Alexa")) {
+                            Text(
+                                label,
+                                color = if (wakeKeyword == kw) AccentColor else TextColor,
+                                fontSize = 14.sp,
+                                fontWeight = if (wakeKeyword == kw) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.clickable {
+                                    wakeKeyword = kw
+                                    prefs.edit().putString("wake_keyword", kw).apply()
+                                }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    SettingsSwitch("השתמש ב-Porcupine במקום המנוע הרגיל", porcupineOn) {
+                        porcupineOn = it
+                        prefs.edit().putBoolean("wake_engine_porcupine", it).apply()
+                        if (it && picovoiceKey.isBlank()) {
+                            addMsg(false, "הפעלת Porcupine, אבל עדיין חסר מפתח Picovoice. הדבק מפתח למעלה ולחץ \"שמור והפעל מחדש\", אחרת מאמי תשתמש במנוע הרגיל.")
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = {
+                        prefs.edit()
+                            .putString("picovoice_key", picovoiceKey.trim())
+                            .putString("wake_keyword", wakeKeyword)
+                            .putBoolean("wake_engine_porcupine", porcupineOn)
+                            .apply()
+                        // מפעילים מחדש את שירות ההאזנה כדי שיקלוט את המנוע/המפתח החדש.
+                        if (wakeEnabled && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            stopWakeWord(context)
+                            startWakeWord(context)
+                            addMsg(false, if (porcupineOn && picovoiceKey.isNotBlank()) "שמרתי והפעלתי מחדש עם Porcupine ומילת ההפעלה \"" + wakeKeyword + "\"." else "שמרתי. מאמי מקשיבה עם המנוע הרגיל.")
+                        } else {
+                            addMsg(false, "שמרתי. כדי שזה יתחיל לפעול, הפעל את \"מילת הפעלה פעילה\" למעלה.")
+                        }
+                    }) { Text("שמור והפעל מחדש") }
 
                     }
 

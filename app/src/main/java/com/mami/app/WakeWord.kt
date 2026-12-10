@@ -18,7 +18,18 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import ai.picovoice.porcupine.Porcupine
+import ai.picovoice.porcupine.PorcupineManager
 import org.json.JSONArray
+
+// ממפה שם מילת הפעלה שנשמר בהגדרות למילה המובנית של Porcupine.
+fun builtInKeyword(name: String): Porcupine.BuiltInKeyword = when (name.trim().lowercase()) {
+    "computer" -> Porcupine.BuiltInKeyword.COMPUTER
+    "bumblebee" -> Porcupine.BuiltInKeyword.BUMBLEBEE
+    "picovoice" -> Porcupine.BuiltInKeyword.PICOVOICE
+    "alexa" -> Porcupine.BuiltInKeyword.ALEXA
+    else -> Porcupine.BuiltInKeyword.JARVIS
+}
 
 const val CH_WAKE = "mami_wake"
 const val WAKE_PENDING_PREF = "wake_pending_actions"
@@ -121,6 +132,12 @@ class WakeWordService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var running = false
 
+    // מנוע Porcupine (אם המשתמש הפעיל אותו ויש מפתח). כשהוא פעיל - הוא זה
+    // שמקשיב כל הזמן למילת ההפעלה (אמין ואופליין), ורק אחרי זיהוי מריצים
+    // את זיהוי הדיבור הרגיל לרגע כדי לקלוט את הפקודה עצמה.
+    private var porcupine: PorcupineManager? = null
+    private var usePorcupine = false
+
     // הגנות יציבות: 'listening' מונע הפעלה כפולה של ההאזנה (הסיבה המרכזית
     // ל-ERROR_RECOGNIZER_BUSY ולולאות שמרסקות סוללה); 'consecutiveErrors' מאט
     // בהדרגה (backoff) כשיש שגיאות רצופות; ו-watchdog מרענן בכוח אם המנוע נתקע
@@ -171,8 +188,71 @@ class WakeWordService : Service() {
         }
         running = true
         lastActivityAt = System.currentTimeMillis()
-        startListenLoop()
-        mainHandler.postDelayed(watchdogRunnable, 8000L)
+
+        val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        val pvKey = (prefs.getString("picovoice_key", "") ?: "").trim()
+        usePorcupine = prefs.getBoolean("wake_engine_porcupine", false) && pvKey.isNotBlank()
+        if (usePorcupine) {
+            startPorcupine(prefs, pvKey)
+        } else {
+            startListenLoop()
+            mainHandler.postDelayed(watchdogRunnable, 8000L)
+        }
+    }
+
+    // מפעיל את מנוע Porcupine. אם משהו נכשל (מפתח שגוי וכו') - מסביר למה
+    // בהתראה, ונופל חזרה למנוע הרגיל, במקום פשוט להשאיר את המשתמש בלי כלום.
+    private fun startPorcupine(prefs: SharedPreferences, key: String) {
+        val kw = builtInKeyword(prefs.getString("wake_keyword", "jarvis") ?: "jarvis")
+        try {
+            porcupine = PorcupineManager.Builder()
+                .setAccessKey(key)
+                .setKeyword(kw)
+                .setSensitivity(0.6f)
+                .build(applicationContext) { _ ->
+                    mainHandler.post { onPorcupineWake() }
+                }
+            porcupine?.start()
+        } catch (e: Exception) {
+            usePorcupine = false
+            try { porcupine?.delete() } catch (e2: Exception) {}
+            porcupine = null
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(
+                9097,
+                Notification.Builder(this, CH_WAKE)
+                    .setContentTitle("מנוע מילת ההפעלה האמין לא נטען")
+                    .setContentText("בודק את המפתח של Picovoice. בינתיים חזרתי למנוע הרגיל. (" + (e.message ?: "שגיאה") + ")")
+                    .setStyle(Notification.BigTextStyle().bigText("לא הצלחתי להפעיל את Porcupine: " + (e.message ?: "שגיאה לא ידועה") + ".\nבדוק שהמפתח של Picovoice נכון בהגדרות ← קול ומילת הפעלה. בינתיים מאמי חזרה למנוע הזיהוי הרגיל."))
+                    .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                    .setAutoCancel(true)
+                    .build()
+            )
+            startListenLoop()
+            mainHandler.postDelayed(watchdogRunnable, 8000L)
+        }
+    }
+
+    // זוהתה מילת ההפעלה ב-Porcupine: משחררים את המיקרופון ממנו, קולטים את
+    // הפקודה עצמה עם הזיהוי הרגיל, ואז חוזרים להקשיב ב-Porcupine.
+    private fun onPorcupineWake() {
+        if (!running) return
+        try { porcupine?.stop() } catch (e: Exception) {}
+        listenForCommand()
+    }
+
+    // חוזר להקשיב למילת ההפעלה אחרי שקלטנו פקודה (או שהיא נכשלה).
+    private fun resumeWake(delayMs: Long) {
+        if (!running) return
+        if (usePorcupine) {
+            mainHandler.postDelayed({
+                if (running && usePorcupine) {
+                    try { porcupine?.start() } catch (e: Exception) {}
+                }
+            }, maxOf(delayMs, 300L))
+        } else {
+            scheduleRestart(delayMs)
+        }
     }
 
     private fun wakePhrase(): String {
@@ -281,7 +361,7 @@ class WakeWordService : Service() {
             override fun onError(error: Int) {
                 listening = false
                 lastActivityAt = System.currentTimeMillis()
-                scheduleRestart(backoffDelay())
+                resumeWake(backoffDelay())
             }
             override fun onResults(results: Bundle?) {
                 listening = false
@@ -289,7 +369,7 @@ class WakeWordService : Service() {
                 consecutiveErrors = 0
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                 if (text.isNotBlank()) handleCommand(text)
-                scheduleRestart(800L)
+                resumeWake(800L)
             }
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -404,6 +484,12 @@ class WakeWordService : Service() {
             recognizer?.destroy()
         } catch (e: Exception) {
         }
+        try {
+            porcupine?.stop()
+            porcupine?.delete()
+        } catch (e: Exception) {
+        }
+        porcupine = null
         super.onDestroy()
     }
 }
