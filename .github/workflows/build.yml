@@ -18,11 +18,18 @@ jobs:
           java-version: 17
       # ה-keystore לא נמצא במאגר יותר. אם הוגדר Secret בשם MAMI_KEYSTORE_B64
       # (ה-keystore כ-base64) הוא מפוענח כאן; אחרת בונים עם debug key רגיל.
+      # (אי אפשר להשתמש ב-secrets בתוך if, לכן הבדיקה נעשית בתוך הסקריפט.)
       - name: Decode keystore
-        if: ${{ secrets.MAMI_KEYSTORE_B64 != '' }}
+        env:
+          KS_B64: ${{ secrets.MAMI_KEYSTORE_B64 }}
         run: |
-          echo "${{ secrets.MAMI_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/mami.keystore"
-          echo "MAMI_KEYSTORE_FILE=$RUNNER_TEMP/mami.keystore" >> "$GITHUB_ENV"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/mami.keystore"
+            echo "MAMI_KEYSTORE_FILE=$RUNNER_TEMP/mami.keystore" >> "$GITHUB_ENV"
+            echo "Keystore decoded."
+          else
+            echo "No MAMI_KEYSTORE_B64 secret set; building with default debug key."
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
