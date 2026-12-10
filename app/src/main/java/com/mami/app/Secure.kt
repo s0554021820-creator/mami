@@ -58,25 +58,27 @@ object SecureStore {
     }
 }
 
-fun loadApiKey(prefs: SharedPreferences): String {
-    val enc = prefs.getString("api_key_enc", "") ?: ""
+// prefKey מאפשר לשמור יותר ממפתח אחד (למשל מפתח Groq ומפתח Claude בנפרד),
+// עם אותה הצפנה. ברירת המחדל "api_key" שומרת תאימות מלאה אחורה למפתח ה-Groq הקיים.
+fun loadApiKey(prefs: SharedPreferences, prefKey: String = "api_key"): String {
+    val enc = prefs.getString(prefKey + "_enc", "") ?: ""
     if (enc.isNotBlank()) {
         val d = SecureStore.decrypt(enc)
         if (d.isNotBlank()) return d
     }
-    val old = prefs.getString("api_key", "") ?: ""
+    val old = prefs.getString(prefKey, "") ?: ""
     if (old.isNotBlank()) {
-        saveApiKey(prefs, old)
+        saveApiKey(prefs, old, prefKey)
         return old
     }
     return ""
 }
 
-fun saveApiKey(prefs: SharedPreferences, key: String) {
+fun saveApiKey(prefs: SharedPreferences, key: String, prefKey: String = "api_key") {
     try {
-        prefs.edit().putString("api_key_enc", SecureStore.encrypt(key)).remove("api_key").apply()
+        prefs.edit().putString(prefKey + "_enc", SecureStore.encrypt(key)).remove(prefKey).apply()
     } catch (e: Exception) {
-        prefs.edit().putString("api_key", key).apply()
+        prefs.edit().putString(prefKey, key).apply()
     }
 }
 
