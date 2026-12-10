@@ -324,29 +324,52 @@ class WakeWordService : Service() {
             val raw = askAI(emptyList(), text, key, facts, device, "", engine, claudeKey, claudeModel, nvidiaKey, nvidiaModel, engineOrder)
             val parsed = parseReply(raw)
             mainHandler.post {
+                // פעולות שצריכות מסך (מזג אוויר, חיפוש, יוטיוב, צפייה בקבצים וכו')
+                // לא רצות ברקע - הן נכנסות לתור ומאמי נפתחת ומבצעת+מציגה אותן.
+                // כל השאר רץ ברקע: אוטומטי אם מאושר מראש, אחרת התראת אישור.
+                val needScreen = setOf(
+                    "weather", "search", "play_youtube", "find_file", "list_folder", "open_file",
+                    "open_folder", "search_content", "play_folder", "search_photos", "image",
+                    "extract_text", "make_slides", "video_trim", "video_merge", "calc",
+                    "drive_search", "drive_read", "calendar_list", "gmail_recent"
+                )
                 val toRun = ArrayList<MamiAction>()
+                val toOpen = ArrayList<MamiAction>()
                 for (act in parsed.actions.take(8)) {
-                    if (act.type in setOf(
-                            "weather", "search", "play_youtube", "find_file", "list_folder", "open_file",
-                            "open_folder", "search_content", "play_folder", "search_photos", "image",
-                            "extract_text", "make_slides", "video_trim", "video_merge", "calc",
-                            "drive_search", "drive_read", "calendar_list", "gmail_recent"
-                        )
-                    ) {
-                        continue
-                    }
-                    toRun.add(act)
+                    if (act.type in needScreen) toOpen.add(act) else toRun.add(act)
                 }
-                if (toRun.all { wakeAutoApproved(prefs, it) }) {
-                    for (a in toRun) {
-                        val r = runAction(this, a)
-                        logAction(prefs, describe(a) + " -> " + r)
+                if (toRun.isNotEmpty()) {
+                    if (toRun.all { wakeAutoApproved(prefs, it) }) {
+                        for (a in toRun) {
+                            val r = runAction(this, a)
+                            logAction(prefs, describe(a) + " -> " + r)
+                        }
+                    } else {
+                        showApprovalNotification(toRun)
                     }
-                } else if (toRun.isNotEmpty()) {
-                    showApprovalNotification(toRun)
                 }
+                if (toOpen.isNotEmpty()) openMamiWith(toOpen)
             }
         }.start()
+    }
+
+    // מכניס פעולות שצריכות מסך לתור (באותו קובץ העדפות שמסך מאמי קורא ממנו -
+    // per-account אם מחובר חשבון), ופותח את מאמי. הלולאה הפנימית של המסך
+    // אוספת את התור ומריצה אותו עם תצוגה. אם אין הרשאת "הצגה מעל אפליקציות"
+    // או שהטלפון נעול, התור פשוט ימתין עד שמאמי תיפתח - בדיוק כמו היום.
+    private fun openMamiWith(actions: List<MamiAction>) {
+        val base = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        val email = base.getString("account_email", "") ?: ""
+        val dataPrefs = if (email.isBlank()) base
+            else getSharedPreferences("mami_u_" + email.lowercase().filter { it.isLetterOrDigit() }, Context.MODE_PRIVATE)
+        queueActions(dataPrefs, actions)
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+        } catch (e: Exception) {
+        }
     }
 
     private fun showApprovalNotification(actions: List<MamiAction>) {
