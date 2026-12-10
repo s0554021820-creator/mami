@@ -251,6 +251,33 @@ fun SectionTitle(text: String) {
     Spacer(Modifier.height(8.dp))
 }
 
+// "תיקייה" מתקפלת בהגדרות: כותרת לחיצה שפותחת/סוגרת קבוצת הגדרות, כדי שההגדרות
+// יהיו מסודרות בקבוצות (תיקייה בתוך תיקייה) במקום רשימה ארוכה אחת. סגורה כברירת
+// מחדל כדי שהמסך יהיה נקי; לחיצה פותחת את הקבוצה.
+@Composable
+fun SettingsFolder(title: String, content: @Composable () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(10.dp))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(SurfaceColor)
+            .clickable { expanded = !expanded }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(if (expanded) "▾" else "◂", color = AccentColor, fontSize = 15.sp)
+        Spacer(Modifier.width(12.dp))
+        Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    }
+    if (expanded) {
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 6.dp)) {
+            content()
+        }
+    }
+}
+
 @Composable
 fun MamiScreen() {
     val context = LocalContext.current
@@ -1414,6 +1441,21 @@ fun MamiScreen() {
         }
     }
 
+    // מתג מילת ההפעלה: אם חסרה הרשאת מיקרופון, מבקשים אותה ישירות (במקום רק
+    // להציג הודעה ולהשאיר את המתג כבוי - מה שנראה כאילו "לא נלחץ"). עם האישור,
+    // מפעילים את מילת ההפעלה באותו רגע.
+    val wakeMicLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            wakeEnabled = true
+            prefs.edit().putBoolean("wake_enabled", true).apply()
+            startWakeWord(context)
+        } else {
+            addMsg(false, "בלי הרשאת מיקרופון אי אפשר להפעיל את מילת ההפעלה")
+        }
+    }
+
     fun micStart() {
         focusManager.clearFocus()
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -2058,6 +2100,8 @@ fun MamiScreen() {
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 18.dp)
                 ) {
+                    SettingsFolder("חשבון ובינה מלאכותית") {
+
                     SectionTitle("חשבון")
                     if (accountEmail.isBlank()) {
                         Text("מחובר כאורח. כניסה עם מייל שומרת היסטוריה, זיכרון, כפתורים וסקילים נפרדים לכל חשבון, וגיבוי אוטומטי לתיקיית Documents/Mami.", color = TextColor, fontSize = 13.sp)
@@ -2321,6 +2365,10 @@ fun MamiScreen() {
                         }) { Text("התחברות לחשבון גוגל") }
                     }
 
+                    }
+
+                    SettingsFolder("מראה וברכה") {
+
                     SectionTitle("ברכה במסך הבית")
                     Text("ברירת מחדל: \"בוקר טוב\" / \"צהריים טובים\" וכו' לפי השעה. אפשר לקבוע טקסט קבוע משלך.", color = SubColor, fontSize = 12.sp)
                     OutlinedTextField(
@@ -2425,6 +2473,10 @@ fun MamiScreen() {
                         prefs.edit().putBoolean("compact", it).apply()
                     }
 
+                    }
+
+                    SettingsFolder("פעולות ואבטחה") {
+
                     SectionTitle("אילו פעולות יתבצעו בלי לשאול אותך")
                     for (k in approvalItems) {
                         SettingsSwitch(k.second, autoState[k.first] ?: false) {
@@ -2481,6 +2533,10 @@ fun MamiScreen() {
                         }
                     }
 
+                    }
+
+                    SettingsFolder("קול ומילת הפעלה") {
+
                     SectionTitle("עוזרת ברירת מחדל")
                     Text("אפשר להפעיל את מאמי בלחיצה ארוכה על כפתור הבית או במחוות העוזרת של הטלפון, גם כשהטלפון נעול.", color = TextColor, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
@@ -2512,14 +2568,25 @@ fun MamiScreen() {
                     }) { Text("שמור מילת הפעלה") }
                     Spacer(Modifier.height(10.dp))
                     SettingsSwitch("מילת הפעלה פעילה", wakeEnabled) {
-                        if (it && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                            addMsg(false, "צריך קודם הרשאת מיקרופון. לחץ על המיקרופון במסך הראשי ואשר, ואז הפעל כאן שוב.")
+                        if (it) {
+                            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                wakeEnabled = true
+                                prefs.edit().putBoolean("wake_enabled", true).apply()
+                                startWakeWord(context)
+                            } else {
+                                // מבקשים הרשאה ישירות; ההפעלה תתבצע ברגע שהמשתמש יאשר.
+                                wakeMicLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
                         } else {
-                            wakeEnabled = it
-                            prefs.edit().putBoolean("wake_enabled", it).apply()
-                            if (it) startWakeWord(context) else stopWakeWord(context)
+                            wakeEnabled = false
+                            prefs.edit().putBoolean("wake_enabled", false).apply()
+                            stopWakeWord(context)
                         }
                     }
+
+                    }
+
+                    SettingsFolder("מדיה ותמונות") {
 
                     SectionTitle("זיהוי תמונות וסרטונים")
                     Text(
@@ -2567,6 +2634,10 @@ fun MamiScreen() {
                             }
                         }
                     }
+
+                    }
+
+                    SettingsFolder("מכשיר והתאמה אישית") {
 
                     SectionTitle("נא לא להפריע ונעילת מסך")
                     Text(
@@ -2629,6 +2700,10 @@ fun MamiScreen() {
                         }
                     }) { Text("הוסף סקיל") }
 
+                    }
+
+                    SettingsFolder("מידע ופרטיות") {
+
                     SectionTitle("יומן פעולות")
                     OutlinedButton(onClick = {
                         logLines = loadLog(dataPrefs)
@@ -2677,6 +2752,7 @@ fun MamiScreen() {
                         }
                     }) { Text("הוסף") }
                     Spacer(Modifier.height(40.dp))
+                    }
                 }
             }
         }
