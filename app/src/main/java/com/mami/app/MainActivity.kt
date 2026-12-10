@@ -121,6 +121,39 @@ make_slides: בניית מצגת פשוטה שנפתחת בתוך מאמי וא�
 alarm: time HH:MM, text תווית. timer: seconds.
 weather: city, day (today או tomorrow).
 search: query, מידע עדכני מהאינטרנט. ב-say כתבי "בודקת...".
+read_url: url כתובת מלאה (עם https) של דף אינטרנט ספציפי שהמשתמש נתן או ביקש לקרוא - בשונה מ-search שהוא חיפוש כללי. קוראת את תוכן הדף בפועל ועונה על בסיסו.
+export_pdf: query כותרת למסמך, text תוכן המסמך המלא. יוצרת קובץ PDF אמיתי מהתוכן ושומרת אותו במכשיר. השתמשי בזה כשהמשתמש מבקש ליצור מסמך, קובץ, דוח, מכתב וכו' לשמירה או שיתוף - כתבי את כל התוכן המבוקש בשדה text, לא רק תקציר.
+export_csv: query כותרת לטבלה, text תוכן הטבלה בפורמט CSV אמיתי (שורה ראשונה = כותרות עמודות, כל שורה בשורה נפרדת, תאים מופרדים בפסיקים). יוצרת קובץ טבלה אמיתי (CSV, נפתח באקסל) ושומרת אותו במכשיר. השתמשי בזה כשהמשתמש מבקש טבלה, גיליון, רשימה מסודרת בעמודות, תקציב וכו' לשמירה.
+currency: query הבקשה המלאה בשפה טבעית כולל סכום ושני המטבעות (למשל "100 דולר לשקל"). ממירה מטבע לפי שער עדכני.
+wiki: query נושא/מונח לבירור עובדתי קצר וממוקד (הגדרה, מי זה, מה זה). שימושי כשרוצים תשובה עובדתית קצרה ולא שיחה כללית.
+generate_password: query אפשר לכתוב "בלי סימנים" אם המשתמש לא רוצה תווים מיוחדים, seconds אורך הסיסמה הרצוי (אם לא צויין, השאירי 0 לברירת מחדל 16). יוצרת סיסמה אקראית וחזקה.
+qr_code: query התוכן ליצירת קוד QR ממנו (טקסט, קישור, מספר טלפון וכו'). יוצרת תמונת קוד QR אמיתית ושומרת אותה במכשיר. אם המשתמש ביקש ספציפית "ברקוד" (לא QR) כתבי את המילה "ברקוד" גם בשדה text, ואז ייווצר ברקוד קווי רגיל במקום קוד QR מרובע.
+date_calc: query התאריך/ים בפורמט DD/MM/YYYY (אפשר תאריך אחד לדעת איזה יום בשבוע זה וכמה ימים נשארו, או שני תאריכים להפרש ביניהם).
+convert_units: query הבקשה המלאה בשפה טבעית כולל מספר ושתי יחידות (למשל "10 קילומטר למייל" או "30 מעלות צלזיוס לפרנהייט"). ממירה יחידות אורך, משקל, נפח או טמפרטורה.
+note_add: text הפריט להוספה לרשימת הדברים לזכור/לקנות/לעשות של המשתמש (רשימה נפרדת מהזיכרון הכללי - בשביל פריטים זמניים כמו קניות ומטלות).
+note_remove: query טקסט לזיהוי הפריט שיש להסיר מהרשימה (לפי התאמה חלקית).
+note_list: מציגה את כל הפריטים שברשימה כרגע.
+reminder_add: time שעה בפורמט HH:mm (למשל 08:00), text תוכן התזכורת. קובעת תזכורת שחוזרת כל יום באותה שעה (גם אם האפליקציה סגורה) - עד שמבטלים אותה. שימי לב: תזכורת כזו פחות מדויקת מאזעקה/טיימר רגיל ועלולה לאחר בכמה דקות.
+reminder_remove: query טקסט לזיהוי התזכורת הקבועה שיש לבטל (לפי התאמה חלקית בתוכן).
+reminder_list: מציגה את כל התזכורות הקבועות שמוגדרות כרגע.
+briefing_add: time שעה בפורמט HH:mm (למשל 07:00), city עיר למזג אוויר (אופציונלי - אם ריק, התדרוך פשוט לא יכלול מזג אוויר). קובעת "תדרוך בוקר" יומי חוזר - התראה אחת שמשלבת מזג אוויר + שאר התזכורות הפעילות + (אם מחוברים לגוגל) האירועים הקרובים ביומן גוגל, הכול יחד. אותם חששות כמו reminder_add לגבי דיוק התזמון.
+expense_add: query הסכום (מספר בלבד, למשל "50" או "50.5"), city קטגוריה (למשל "אוכל", "תחבורה" - ברירת מחדל "כללי"), text הערה חופשית (אופציונלי). רושמת הוצאה חדשה ברשימה מקומית במכשיר.
+expense_summary: מציגה סיכום הוצאות של החודש הקלנדרי הנוכחי, לפי קטגוריה.
+whatsapp_recent: contact שם השולח שממנו להציג הודעות שנלכדו (דורש הרשאת גישה להתראות בהגדרות). מציגה את ההודעות האחרונות שנשמרו ממנו.
+whatsapp_export: contact שם השולח שממנו לייצא את ההודעות שנלכדו לקובץ CSV/אקסל.
+whatsapp_reply: contact שם השולח שאליו להשיב (חייב להתאים לשם שמופיע בהתראה), text תוכן התשובה המלאה. שולחת תשובה אמיתית בוואטסאפ בלי לפתוח את האפליקציה בכלל - עובד רק כל עוד ההתראה המקורית ממנו עדיין פעילה. תמיד דורש אישור (לא אוטומטי).
+screen_read: קוראת את כל הטקסט הגלוי על המסך הנוכחי (דורש הרשאת נגישות בהגדרות).
+screen_tap: query הטקסט/כפתור שעליו ללחוץ על המסך הנוכחי. תמיד דורש אישור.
+screen_type: text הטקסט להקליד לשדה הפעיל במסך הנוכחי. תמיד דורש אישור.
+screen_scroll: גוללת קדימה במסך הנוכחי. תמיד דורש אישור.
+screen_back: לוחצת "חזרה". screen_home: חוזרת למסך הבית. screen_recents: פותחת אפליקציות אחרונות. כל השלוש תמיד דורשות אישור.
+sms_recent: contact שם/מספר שממנו להציג הודעות SMS (אם ריק - מציגה הודעות אחרונות מכולם). קוראת לפי בקשה בלבד מתוך תיבת ה-SMS של המכשיר (דורש הרשאת קריאת SMS בזמן ריצה, לא מאזינה ברקע).
+clipboard_read: מציגה את התוכן הנוכחי שמועתק בלוח ההעתקה של המכשיר כרגע, לפי בקשה בלבד (לא עוקבת/שומרת היסטוריה).
+create_video: query נושא קצר לסרטון, text טקסט קריינות מלא שתרצי שיוקרא בסרטון (כתבי טקסט קריינות איכותי, לא תיאור). יוצרת סרטון קצר: תמונה אחת שמתאימה לנושא + קריינות מוקראת, מורכבים יחד לקובץ וידאו. זו לא יצירת וידאו AI אמיתי (אין תנועה אמיתית, זו תמונה קבועה עם קול) - אם המשתמש מבקש במפורש וידאו עם תנועה/AI אמיתי, הסבירי לו בבירור שזה דורש שירות חיצוני בתשלום ולא קיים עדיין במאמי.
+video_scene: query נושא קצר לסצנה הזו בסרטון, text קריינות מלאה לסצנה הזו. אפשר לשלוח כמה פעולות video_scene ברצף (סצנה-תמונה בכל אחת) ואז פעולת create_video אחת שמסיימת ומרכיבה את כל הסצנות (כולל שלה עצמה אם יש לה טקסט) לסרטון אחד עם כמה תמונות ברצף, כל תמונה עם הקריינות שלה. השתמשי בזה כשהמשתמש מבקשת סרטון עם "כמה תמונות"/"כמה סצנות" ולא רק תמונה אחת.
+translate: query שם השפה שאליה לתרגם (למשל "אנגלית", "ערבית", "רוסית"), text התרגום המלא שאת כתבת בעצמך (לא המקור) של הטקסט שהמשתמשת ביקשה לתרגם - תרגום איכותי ומדויק. אחרי שליחת הפעולה הזו, מאמי תקריא את ה-say בקול שמתאים לשפת היעד (אם יש כזה במכשיר) במקום בעברית, אז כדאי שה-say יכיל את התרגום עצמו.
+scan_code: פותחת את מצלמת הסריקה לקריאת קוד QR או ברקוד. השתמשי בזה כשהמשתמש מבקש "תסרקי" קוד/QR/ברקוד.
+build_site: query שם/כותרת לאתר, text קוד HTML מלא ותקין של דף אינטרנט שלם (כולל <!DOCTYPE html>, <meta charset="UTF-8">, עיצוב CSS מוטמע בתוך <style> ו-JavaScript מוטמע בתוך <script> אם צריך - הכל בקובץ אחד עצמאי, בלי קבצים חיצוניים כי אין שרת). כתבי קוד איכותי, מעוצב ורספונסיבי. השתמשי בזה כשהמשתמש מבקש לבנות אתר/דף נחיתה/עמוד אינטרנט. בונה קובץ HTML אמיתי ופותחת אותו מיד בדפדפן של מאמי כדי שהמשתמש יראה את התוצאה.
 image: query תיאור התמונה באנגלית, ליצירת תמונה.
 calc: חישוב מדויק (אל תחשבי בעצמך - תמיד השתמשי בפעולה הזו לחישובים, גם פשוטים). query הביטוי החשבוני (מספרים, + - * / % ^ סוגריים, ופונקציות sqrt sin cos tan log ln abs round floor ceil, למשל "sqrt(16)+3*2").
 flashlight: text on או off.
@@ -142,6 +175,9 @@ drive_search: חיפוש קבצים בגוגל דרייב של המשתמש. que
 drive_read: קריאת תוכן קובץ מגוגל דרייב. query שם הקובץ.
 calendar_list: הצגת אירועים קרובים ביומן גוגל (לא יומן הטלפון המקומי - זה calendar הרגיל).
 gmail_recent: הצגת מיילים אחרונים בגוגל מייל. query חיפוש אופציונלי (ריק = הכי אחרונים).
+gmail_send: contact כתובת המייל של הנמען (חובה), query נושא המייל, text גוף המייל המלא (כתבי אותו בעצמך, לא תיאור). שולחת מייל אמיתי מיד - אין שלב אישור נוסף, אז תהיי בטוחה שזה באמת מה שהמשתמשת רוצה לפני שמשתמשים בפעולה הזו.
+calendar_add: text כותרת האירוע, day תאריך בפורמט YYYY-MM-DD, time שעת התחלה בפורמט HH:mm (ברירת מחדל 09:00 אם ריק). מוסיפה אירוע אמיתי ליומן גוגל (לא יומן הטלפון המקומי) לשעה אחת, מיד וללא אישור נוסף.
+contacts_search_google: query שם לחיפוש באנשי הקשר של חשבון גוגל (לא אנשי הקשר המקומיים של הטלפון - שימושי בעיקר אם אין סנכרון בין החשבון למכשיר).
 אם המשתמש מבקשת אחת מהפעולות האלה (drive/calendar/gmail) ולא מחוברת לגוגל, אל תמציאי תשובה - הפעולה עצמה תחזיר הודעה מתאימה.
 אל תמציאי מספרי טלפון או מידע עדכני."""
 
@@ -291,7 +327,7 @@ fun askAI(
     facts: List<String>,
     device: String,
     skills: String = "",
-    engine: String = "groq",
+    engine: String = "claude",
     claudeKey: String = "",
     claudeModel: String = CLAUDE_HAIKU_MODEL,
     nvidiaKey: String = "",
@@ -652,6 +688,13 @@ fun describe(a: MamiAction): String = when (a.type) {
     "call" -> "להתקשר ל${a.contact}"
     "sms" -> "לשלוח SMS ל${a.contact}: \"${a.text}\""
     "whatsapp" -> "לשלוח בוואטסאפ ל${a.contact}: \"${a.text}\""
+    "whatsapp_reply" -> "להשיב בוואטסאפ ל${a.contact} (בשקט, בלי לפתוח את האפליקציה): \"${a.text}\""
+    "screen_tap" -> "ללחוץ על \"${a.query}\" על המסך"
+    "screen_type" -> "להקליד \"${a.text}\" בשדה הפעיל במסך"
+    "screen_scroll" -> "לגלול במסך הנוכחי"
+    "screen_back" -> "ללחוץ \"חזרה\""
+    "screen_home" -> "לחזור למסך הבית"
+    "screen_recents" -> "לפתוח את האפליקציות האחרונות"
     "email" -> "לשלוח מייל ל${a.contact}: \"${a.text}\""
     "open_app" -> "לפתוח את ${a.app}"
     "install_app" -> "לפתוח את גוגל פליי כדי להתקין " + a.app.ifBlank { a.query }
@@ -677,7 +720,11 @@ fun describe(a: MamiAction): String = when (a.type) {
 
 fun isSilent(a: MamiAction): Boolean =
     a.type == "alarm" || a.type == "timer" || a.type == "speedy_wait" || a.type == "speedy_web" ||
-        (a.type == "speedy_hold" && a.contact.isBlank())
+        (a.type == "speedy_hold" && a.contact.isBlank()) ||
+        // אלה לא פותחות שום אפליקציה חדשה על המסך - פועלות "בשקט" על המסך הנוכחי,
+        // אבל עדיין דורשות אישור (ראו autoKeyOf/isAuto - הן לא שם בכוונה).
+        a.type == "whatsapp_reply" || a.type == "screen_tap" || a.type == "screen_type" ||
+        a.type == "screen_scroll" || a.type == "screen_back" || a.type == "screen_home" || a.type == "screen_recents"
 
 fun planText(p: List<MamiAction>): String {
     if (p.size == 1) return describe(p[0]) + "?"
@@ -783,6 +830,45 @@ fun runAction(context: Context, a: MamiAction): String {
                 launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 "פתחתי וואטסאפ עם ההודעה ל${a.contact}. לחץ על שליחה"
             }
+            "whatsapp_reply" -> {
+                if (a.contact.isBlank() || a.text.isBlank()) {
+                    "לא קיבלתי למי ומה להשיב בוואטסאפ"
+                } else if (MamiNotificationListener.waReplyTo(a.contact, a.text)) {
+                    "השבתי בוואטסאפ ל${a.contact}"
+                } else {
+                    "לא מצאתי התראת וואטסאפ פעילה מ${a.contact} להשיב אליה (אולי כבר נפתחה/נסגרה, או שאין הרשאת גישה להתראות)"
+                }
+            }
+            "screen_tap" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                if (svc.tapText(a.query)) "לחצתי על \"${a.query}\"" else "לא מצאתי על המסך את \"${a.query}\""
+            }
+            "screen_type" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                if (svc.typeText(a.text)) "הקלדתי" else "לא מצאתי שדה טקסט פעיל להקליד בו"
+            }
+            "screen_scroll" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                if (svc.scrollForward()) "גללתי" else "לא מצאתי אזור לגלול בו"
+            }
+            "screen_back" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                svc.doBack(); "חזרה"
+            }
+            "screen_home" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                svc.doHome(); "חזרתי למסך הבית"
+            }
+            "screen_recents" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                svc.doRecents(); "פתחתי את האפליקציות האחרונות"
+            }
             "open_app" -> {
                 if (openApp(context, a.app)) "פתחתי את ${a.app}" else "לא מצאתי אפליקציה בשם ${a.app}"
             }
@@ -845,6 +931,21 @@ fun runAction(context: Context, a: MamiAction): String {
     } catch (e: Exception) {
         "לא הצלחתי לבצע: ${e.javaClass.simpleName}"
     }
+}
+
+fun loadNotes(p: SharedPreferences): List<String> {
+    return try {
+        val arr = JSONArray(p.getString("notes_list", "[]") ?: "[]")
+        (0 until arr.length()).map { arr.getString(it) }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+fun saveNotes(p: SharedPreferences, list: List<String>) {
+    val arr = JSONArray()
+    for (n in list.takeLast(300)) arr.put(n)
+    p.edit().putString("notes_list", arr.toString()).apply()
 }
 
 fun loadConvs(prefs: SharedPreferences): List<Conv> {
@@ -927,6 +1028,7 @@ class MainActivity : ComponentActivity() {
         MamiTheme.customLight = prefs.getFloat("theme_light", 0.6f)
         Direct.call = prefs.getBoolean("auto_call_direct", false)
         Direct.sms = prefs.getBoolean("auto_sms_direct", false)
+        rescheduleAllReminders(this, prefs)
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true)
         if (prefs.getBoolean("secure_screen", false)) {
             window.setFlags(
