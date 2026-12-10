@@ -141,7 +141,8 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
     "sms" -> "sms"
     "whatsapp" -> "whatsapp"
     "whatsapp_reply" -> "whatsapp_reply"
-    "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "screen_recents" -> "screen"
+    "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "screen_recents",
+    "screen_scroll_back", "screen_long_press", "screen_wait" -> "screen"
     "email" -> "email"
     "alarm", "timer" -> "alarm"
     "install_app" -> "install"
@@ -499,6 +500,26 @@ fun MamiScreen() {
     }
 
     fun runSequence(list: List<MamiAction>) {
+        // רצף אוטומציה: שליטה בתוך אפליקציה אחרת (פתיחת אפליקציה + לחיצות/הקלדות/גלילה
+        // על המסך שלה). כאן חשוב שהכול ירוץ *לפי הסדר* ועם השהיות בין הצעדים, אחרת
+        // לחיצה "תקדים" את טעינת המסך. לכן אם יש בבקשה פעולת מסך כלשהי - מריצים את כל
+        // הרשימה ברצף מתוזמן אחד, במקום לפצל לרקע/קדמה.
+        val isScreenSeq = list.size > 1 && list.any { it.type.startsWith("screen_") }
+        if (isScreenSeq) {
+            if (isLocked(context)) {
+                queueActions(dataPrefs, list)
+                addMsg(false, "הטלפון נעול. אבצע את זה ברגע שתפתח אותו.")
+                return
+            }
+            var delay = 0L
+            for (a in list) {
+                val d = delay
+                mainHandler.postDelayed({ runOne(a) }, d)
+                delay += stepDelayMs(a)
+            }
+            return
+        }
+
         val bg = list.filter { isBackground(it) }
         val fg = list.filter { !isBackground(it) }
         for (a in bg) runOne(a)
@@ -519,6 +540,16 @@ fun MamiScreen() {
         fg.forEachIndexed { idx, a ->
             mainHandler.postDelayed({ runOne(a) }, idx * 2500L)
         }
+    }
+
+    // כמה זמן להמתין *אחרי* צעד לפני הצעד הבא ברצף אוטומציה.
+    fun stepDelayMs(a: MamiAction): Long = when (a.type) {
+        "open_app", "open_url" -> 3200L           // לאפליקציה לוקח רגע להיפתח
+        "screen_wait" -> (a.query.toLongOrNull()?.times(1000) ?: 2500L).coerceIn(600L, 10000L)
+        "screen_type" -> 1500L
+        "screen_scroll", "screen_scroll_back" -> 1600L
+        "screen_long_press" -> 1500L
+        else -> 1800L                              // tap / back / home / recents
     }
 
     fun needsContacts(list: List<MamiAction>): Boolean = list.any {

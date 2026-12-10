@@ -81,6 +81,33 @@ class MamiAccessibilityService : AccessibilityService() {
     fun scrollForward(): Boolean =
         findScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
 
+    fun scrollBackward(): Boolean =
+        findScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) ?: false
+
+    // לחיצה ארוכה - שימושי לתפריטי הקשר, בחירת טקסט, סימון הודעה וכו'.
+    fun longPressText(text: String): Boolean {
+        val node = findByText(text) ?: return false
+        var n: AccessibilityNodeInfo? = node
+        while (n != null) {
+            if (n.isClickable || n.isLongClickable) {
+                if (n.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return true
+                break
+            }
+            n = n.parent
+        }
+        val r = Rect()
+        node.getBoundsInScreen(r)
+        return longPressAt(r.exactCenterX(), r.exactCenterY())
+    }
+
+    fun longPressAt(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 700))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
     // לוחץ על כפתור "שלח" של וואטסאפ אחרי שהצ'אט נפתח עם ההודעה כבר מוכנה.
     // מנסה קודם לפי מזהה-תצוגה (הכי אמין), ואם לא - לפי תיאור/טקסט בעברית/אנגלית.
     // כי האפליקציה נפתחת ברקע ולוקח לה רגע לטעון, הניסיון חוזר כמה פעמים.

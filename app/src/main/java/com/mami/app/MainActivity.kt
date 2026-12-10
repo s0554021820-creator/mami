@@ -146,10 +146,13 @@ whatsapp_recent: contact שם השולח שממנו להציג הודעות שנ
 whatsapp_export: contact שם השולח שממנו לייצא את ההודעות שנלכדו לקובץ CSV/אקסל.
 whatsapp_reply: contact שם השולח שאליו להשיב (חייב להתאים לשם שמופיע בהתראה), text תוכן התשובה המלאה. שולחת תשובה אמיתית בוואטסאפ בלי לפתוח את האפליקציה בכלל - עובד רק כל עוד ההתראה המקורית ממנו עדיין פעילה. תמיד דורש אישור (לא אוטומטי).
 screen_read: קוראת את כל הטקסט הגלוי על המסך הנוכחי (דורש הרשאת נגישות בהגדרות).
-screen_tap: query הטקסט/כפתור שעליו ללחוץ על המסך הנוכחי. תמיד דורש אישור.
+screen_tap: query הטקסט/כפתור/תיאור שעליו ללחוץ על המסך הנוכחי. תמיד דורש אישור.
 screen_type: text הטקסט להקליד לשדה הפעיל במסך הנוכחי. תמיד דורש אישור.
-screen_scroll: גוללת קדימה במסך הנוכחי. תמיד דורש אישור.
-screen_back: לוחצת "חזרה". screen_home: חוזרת למסך הבית. screen_recents: פותחת אפליקציות אחרונות. כל השלוש תמיד דורשות אישור.
+screen_scroll: גוללת קדימה. screen_scroll_back: גוללת אחורה.
+screen_long_press: query הטקסט/כפתור ללחיצה ארוכה (לתפריטי הקשר, בחירה, סימון).
+screen_wait: המתנה שהמסך ייטען לפני הצעד הבא. query מספר שניות (ברירת מחדל ~2.5). השתמשי בה בין פתיחת אפליקציה/גלילה לבין לחיצה.
+screen_back: לוחצת "חזרה". screen_home: חוזרת למסך הבית. screen_recents: פותחת אפליקציות אחרונות. כל פעולות המסך דורשות אישור.
+שליטה באפליקציה אחרת = רצף: החזירי מערך פעולות לפי הסדר, למשל open_app ואז screen_wait ואז screen_tap/screen_type/screen_tap. אני מריצה אותן בזו אחר זו עם השהיות אוטומטיות, כך שהמסך מספיק להיטען בין צעד לצעד. חלקי פעולה מורכבת לצעדים קטנים וברורים, והוסיפי screen_wait אחרי כל פתיחת אפליקציה או גלילה.
 sms_recent: contact שם/מספר שממנו להציג הודעות SMS (אם ריק - מציגה הודעות אחרונות מכולם). קוראת לפי בקשה בלבד מתוך תיבת ה-SMS של המכשיר (דורש הרשאת קריאת SMS בזמן ריצה, לא מאזינה ברקע).
 clipboard_read: מציגה את התוכן הנוכחי שמועתק בלוח ההעתקה של המכשיר כרגע, לפי בקשה בלבד (לא עוקבת/שומרת היסטוריה).
 create_video: query נושא קצר לסרטון, text טקסט קריינות מלא שתרצי שיוקרא בסרטון (כתבי טקסט קריינות איכותי, לא תיאור). יוצרת סרטון קצר: תמונה אחת שמתאימה לנושא + קריינות מוקראת, מורכבים יחד לקובץ וידאו. זו לא יצירת וידאו AI אמיתי (אין תנועה אמיתית, זו תמונה קבועה עם קול) - אם המשתמש מבקש במפורש וידאו עם תנועה/AI אמיתי, הסבירי לו בבירור שזה דורש שירות חיצוני בתשלום ולא קיים עדיין במאמי.
@@ -708,6 +711,9 @@ fun describe(a: MamiAction): String = when (a.type) {
     "screen_tap" -> "ללחוץ על \"${a.query}\" על המסך"
     "screen_type" -> "להקליד \"${a.text}\" בשדה הפעיל במסך"
     "screen_scroll" -> "לגלול במסך הנוכחי"
+    "screen_scroll_back" -> "לגלול אחורה במסך הנוכחי"
+    "screen_long_press" -> "ללחוץ לחיצה ארוכה על \"${a.query}\""
+    "screen_wait" -> "להמתין רגע שהמסך ייטען"
     "screen_back" -> "ללחוץ \"חזרה\""
     "screen_home" -> "לחזור למסך הבית"
     "screen_recents" -> "לפתוח את האפליקציות האחרונות"
@@ -740,7 +746,8 @@ fun isSilent(a: MamiAction): Boolean =
         // אלה לא פותחות שום אפליקציה חדשה על המסך - פועלות "בשקט" על המסך הנוכחי,
         // אבל עדיין דורשות אישור (ראו autoKeyOf/isAuto - הן לא שם בכוונה).
         a.type == "whatsapp_reply" || a.type == "screen_tap" || a.type == "screen_type" ||
-        a.type == "screen_scroll" || a.type == "screen_back" || a.type == "screen_home" || a.type == "screen_recents"
+        a.type == "screen_scroll" || a.type == "screen_back" || a.type == "screen_home" || a.type == "screen_recents" ||
+        a.type == "screen_scroll_back" || a.type == "screen_long_press" || a.type == "screen_wait"
 
 fun planText(p: List<MamiAction>): String {
     if (p.size == 1) return describe(p[0]) + "?"
@@ -890,6 +897,20 @@ fun runAction(context: Context, a: MamiAction): String {
                 val svc = MamiAccessibilityService.instance
                     ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
                 svc.doRecents(); "פתחתי את האפליקציות האחרונות"
+            }
+            "screen_scroll_back" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                if (svc.scrollBackward()) "גללתי אחורה" else "לא מצאתי אזור לגלול בו"
+            }
+            "screen_long_press" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                if (svc.longPressText(a.query)) "לחצתי לחיצה ארוכה על \"${a.query}\"" else "לא מצאתי על המסך את \"${a.query}\""
+            }
+            "screen_wait" -> {
+                // ההמתנה בפועל מתבצעת בתזמון הרצף (runSequence); כאן רק מדווחים.
+                "ממתינה רגע שהמסך ייטען"
             }
             "open_app" -> {
                 if (openApp(context, a.app)) "פתחתי את ${a.app}" else "לא מצאתי אפליקציה בשם ${a.app}"
