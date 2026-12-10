@@ -155,6 +155,32 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
 fun isBackground(a: MamiAction): Boolean =
     isSilent(a) || isAuto(a) || a.type == "create_button" || a.type == "add_skill"
 
+// פעולות "מחקר" (קריאה/חישוב בלבד, בלי תופעות לוואי): מריצות ומחזירות טקסט.
+// זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
+// ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
+fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
+    "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc"
+)
+
+fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = try {
+    when (a.type) {
+        "search" -> searchWeb(a.query.ifBlank { fallbackAsk }, key)
+        "read_url" -> if (a.url.isNotBlank()) (fetchUrlText(a.url) ?: "לא הצלחתי לקרוא את הדף") else "אין כתובת"
+        "wiki" -> wikiSummary(a.query.ifBlank { fallbackAsk }) ?: "לא נמצא מידע"
+        "weather" -> fetchWeather(a.city, a.day)
+        "currency" -> {
+            val p = parseCurrencyQuery(a.query.ifBlank { fallbackAsk })
+            if (p == null) "לא הבנתי את ההמרה" else (convertCurrency(p.first, p.second, p.third) ?: "אין שער כרגע")
+        }
+        "convert_units" -> UnitConverter.convert(a.query.ifBlank { fallbackAsk }) ?: "לא הבנתי את ההמרה"
+        "date_calc" -> dateCalc(a.query.ifBlank { fallbackAsk }) ?: "תאריך לא תקין"
+        "calc" -> CalcEngine.tryEval(a.query)?.let { "תוצאה: " + CalcEngine.format(it) } ?: "חישוב נכשל"
+        else -> null
+    }
+} catch (e: Exception) {
+    null
+}
+
 // כמה זמן להמתין *אחרי* צעד לפני הצעד הבא ברצף אוטומציה של שליטה באפליקציה.
 fun stepDelayMs(a: MamiAction): Long = when (a.type) {
     "open_app", "open_url" -> 3200L           // לאפליקציה לוקח רגע להיפתח
@@ -382,6 +408,7 @@ fun MamiScreen() {
     var directCall by remember { mutableStateOf(Direct.call) }
     var directSms by remember { mutableStateOf(Direct.sms) }
     var directWhatsapp by remember { mutableStateOf(Direct.whatsapp) }
+    var agentMode by remember { mutableStateOf(prefs.getBoolean("agent_mode", true)) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
     var attachedFile by remember { mutableStateOf<File?>(null) }
     var attachedName by remember { mutableStateOf("") }
@@ -649,6 +676,7 @@ fun MamiScreen() {
         val skillsNow = skillsFor(skills, ask)
         val deviceNow = deviceInfo(context)
         val engineNow = aiEngine
+        val agentModeNow = agentMode
         val claudeKeyNow = savedClaudeKey
         val claudeModelNow = claudeModelChoice
         val nvidiaKeyNow = savedNvidiaKey
@@ -667,7 +695,30 @@ fun MamiScreen() {
                     "$ask\n(לתשומת לבך: לא הצלחתי לקרוא את תוכן הקובץ המצורף \"$attName\")"
                 }
             } else ask
-            val raw = askAI(hist, askForAI, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+            var raw = askAI(hist, askForAI, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+            // מצב סוכן: אם מאמי השתמשה בכלי חיפוש/חישוב, מריצים אותו, מחזירים את
+            // התוצאה ל-AI, והוא ממשיך צעד-אחר-צעד עד שיש לו תשובה סופית - כמו קלוד.
+            if (agentModeNow) {
+                var step = 0
+                while (step < 4) {
+                    val p = parseReply(raw)
+                    val research = p.actions.filter { isResearchAction(it) }
+                    // אם יש גם פעולות עם תופעות לוואי (שליחה/פתיחה/מסך) - עוצרים ונותנים
+                    // לצינור הרגיל לטפל בהן דרך האישור. הסוכן הוא רק לאיסוף מידע.
+                    val hasSideEffect = p.actions.any { !isResearchAction(it) }
+                    if (research.isEmpty() || hasSideEffect) break
+                    val lines = research.mapNotNull { a ->
+                        researchResult(a, keyNow, ask)?.let { describe(a) + " ← " + it }
+                    }
+                    if (lines.isEmpty()) break
+                    val followup = "המשך לבקשה: \"" + ask + "\".\n" +
+                        "הרצתי בשבילך את הכלים והנה התוצאות:\n" + lines.joinToString("\n\n") + "\n\n" +
+                        "המשיכי לפי המידע הזה. אם יש מספיק מידע כדי לענות - החזירי say סופי ומלא בלי actions נוספים. " +
+                        "אם צריך עוד כלי - החזירי עוד action אחד."
+                    raw = askAI(hist, followup, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+                    step++
+                }
+            }
             val parsed = parseReply(raw)
             val extras = ArrayList<String>()
             val toRun = ArrayList<MamiAction>()
@@ -2227,6 +2278,14 @@ fun MamiScreen() {
                             keyInput = ""
                         }
                     }) { Text("שמור מפתח") }
+
+                    SectionTitle("מצב סוכן")
+                    Text("כשמופעל, מאמי עובדת כמו קלוד מאחורי הקלעים: היא מריצה כלי (חיפוש/קריאת דף/חישוב), מקבלת את התוצאה, וממשיכה צעד אחרי צעד עד שיש לה תשובה מלאה - במקום לענות מכלי אחד בלבד.", color = SubColor, fontSize = 12.sp)
+                    SettingsSwitch("מצב סוכן רב-שלבי", agentMode) {
+                        agentMode = it
+                        prefs.edit().putBoolean("agent_mode", it).apply()
+                    }
+                    Spacer(Modifier.height(8.dp))
 
                     SectionTitle("מנוע AI")
                     Text("בחרי איזה מנוע עונה על השאלות שלך, או \"אוטומטי\" כדי שמאמי תעבור בעצמה למנוע הבא אם הראשון נכשל.", color = SubColor, fontSize = 12.sp)
