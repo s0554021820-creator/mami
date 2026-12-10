@@ -174,6 +174,7 @@ dnd: הפעלה/כיבוי של "נא לא להפריע" בפועל. query on א
 lock_device: נעילת מסך המכשיר מיד. בפעם הראשונה צריך אישור חד-פעמי של המשתמש (הפעלת מנהל מכשיר) במסך שנפתח.
 create_button: כפתור אישי למסך הראשי. query שם הכפתור, text הפקודה שמאמי תבצע בלחיצה (משפט כמו שהמשתמש היה אומר), contact ביטוי קולי אופציונלי שמפעיל אותו, app צבע (violet, rose, aqua, green, amber, red, blue, gray).
 add_skill: query כותרת, text הוראות שיעזרו לך בנושא הזה בעתיד.
+run_skill: הפעלת מחבר חיצוני שהמשתמש חיבר (שירות/סקיל מהאינטרנט עם כתובת). query שם המחבר בדיוק כפי שמופיע ברשימת המחברים הזמינים, text הקלט לשלוח אליו. אני שולחת את הקלט למחבר, מקבלת תוצאה, ואת ממשיכה לפיה (במצב סוכן). השתמשי בזה כשיש מחבר זמין שמתאים לבקשה, או כשהמשתמש מבקש במפורש להפעיל מחבר/סקיל מסוים.
 speedy_wait: seconds או time HH:MM, text מה להודיע. מאמי מחכה בקול ברקע.
 speedy_web: url, text מילה שמחכים שתופיע או תיעלם, day appear, disappear או change, query תיאור, seconds כל כמה לבדוק (ברירת מחדל 60).
 speedy_hold: ניסיוני, contact מספר, text מוקד, seconds מקסימום. מאזין לרמקול ומתריע כשנציג עונה. הזכירי לשים על רמקול ואמרי שזה לא מושלם.
@@ -733,6 +734,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "search_content" -> "לחפש בתוך קבצים: ${a.query}"
     "create_button" -> "ליצור כפתור: ${a.query}"
     "add_skill" -> "להוסיף סקיל: ${a.query}"
+    "run_skill" -> "להפעיל את המחבר \"${a.query}\""
     "speedy_wait" -> "מאמי מחכה: להתריע לך \"${a.text}\""
     "speedy_web" -> "מאמי מחכה: לעקוב ברקע אחרי ${a.query.ifBlank { a.url }}"
     "speedy_hold" -> "מאמי מחכה: לחכות בשבילך בהמתנה" + (if (a.contact.isNotBlank()) " (חיוג ל${a.contact})" else "")

@@ -365,6 +365,7 @@ fun MamiScreen() {
     var skills by remember(accountEmail) { mutableStateOf(loadSkills(dataPrefs)) }
     var skillTitle by remember { mutableStateOf("") }
     var skillText by remember { mutableStateOf("") }
+    var skillUrl by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var indexMsg by remember { mutableStateOf("") }
@@ -674,6 +675,7 @@ fun MamiScreen() {
         val keyNow = savedKey
         val factsNow = facts
         val skillsNow = skillsFor(skills, ask)
+        val skillObjsNow = skills
         val deviceNow = deviceInfo(context)
         val engineNow = aiEngine
         val agentModeNow = agentMode
@@ -699,16 +701,30 @@ fun MamiScreen() {
             // מצב סוכן: אם מאמי השתמשה בכלי חיפוש/חישוב, מריצים אותו, מחזירים את
             // התוצאה ל-AI, והוא ממשיך צעד-אחר-צעד עד שיש לו תשובה סופית - כמו קלוד.
             if (agentModeNow) {
+                // מריץ פעולת מחקר/מחבר ומחזיר טקסט תוצאה, או null אם אינה כזו.
+                fun runResearch(a: MamiAction): String? = when {
+                    a.type == "run_skill" -> {
+                        val sk = skillObjsNow.firstOrNull {
+                            it.url.isNotBlank() && it.title.trim().equals(a.query.trim(), ignoreCase = true)
+                        } ?: skillObjsNow.firstOrNull {
+                            it.url.isNotBlank() && a.query.isNotBlank() && it.title.contains(a.query.trim(), ignoreCase = true)
+                        }
+                        if (sk == null) "לא מצאתי מחבר בשם \"" + a.query + "\""
+                        else callSkillEndpoint(sk.url, a.text.ifBlank { ask }) ?: "המחבר \"" + sk.title + "\" לא הגיב"
+                    }
+                    isResearchAction(a) -> researchResult(a, keyNow, ask)
+                    else -> null
+                }
                 var step = 0
                 while (step < 4) {
                     val p = parseReply(raw)
-                    val research = p.actions.filter { isResearchAction(it) }
+                    val research = p.actions.filter { isResearchAction(it) || it.type == "run_skill" }
                     // אם יש גם פעולות עם תופעות לוואי (שליחה/פתיחה/מסך) - עוצרים ונותנים
                     // לצינור הרגיל לטפל בהן דרך האישור. הסוכן הוא רק לאיסוף מידע.
-                    val hasSideEffect = p.actions.any { !isResearchAction(it) }
+                    val hasSideEffect = p.actions.any { !isResearchAction(it) && it.type != "run_skill" }
                     if (research.isEmpty() || hasSideEffect) break
                     val lines = research.mapNotNull { a ->
-                        researchResult(a, keyNow, ask)?.let { describe(a) + " ← " + it }
+                        runResearch(a)?.let { describe(a) + " ← " + it }
                     }
                     if (lines.isEmpty()) break
                     val followup = "המשך לבקשה: \"" + ask + "\".\n" +
@@ -878,6 +894,18 @@ fun MamiScreen() {
                     "read_url" -> {
                         val txt = if (act.url.isNotBlank()) fetchUrlText(act.url) else null
                         extras.add(txt ?: "לא הצלחתי לקרוא את הדף הזה")
+                    }
+                    "run_skill" -> {
+                        val sk = skillObjsNow.firstOrNull {
+                            it.url.isNotBlank() && it.title.trim().equals(act.query.trim(), ignoreCase = true)
+                        } ?: skillObjsNow.firstOrNull {
+                            it.url.isNotBlank() && act.query.isNotBlank() && it.title.contains(act.query.trim(), ignoreCase = true)
+                        }
+                        extras.add(
+                            if (sk == null) "לא מצאתי מחבר בשם \"" + act.query + "\". אפשר להוסיף אותו בהגדרות ← סקילים."
+                            else callSkillEndpoint(sk.url, act.text.ifBlank { ask })?.let { "המחבר \"" + sk.title + "\": " + it }
+                                ?: "המחבר \"" + sk.title + "\" לא הגיב כרגע"
+                        )
                     }
                     "currency" -> {
                         val parsed2 = parseCurrencyQuery(act.query.ifBlank { ask })
@@ -2792,9 +2820,14 @@ fun MamiScreen() {
                         Text("ייבוא סקיל מקובץ (טקסט / Word / ZIP)")
                     }
                     Spacer(Modifier.height(6.dp))
+                    Text("אפשר גם לחבר מחבר חי מהאינטרנט: הוסיפי כתובת (URL). מאמי תשלח אליו את הקלט ותשתמש בתשובה - כמו מחבר בקלוד.", color = SubColor, fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
                     for (sk in skills) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(sk.title, color = TextColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(sk.title + (if (sk.url.isNotBlank()) "  🔗" else ""), color = TextColor, fontSize = 14.sp)
+                                if (sk.url.isNotBlank()) Text(sk.url, color = SubColor, fontSize = 11.sp, maxLines = 1)
+                            }
                             Text(
                                 "✕",
                                 color = SubColor,
@@ -2811,25 +2844,33 @@ fun MamiScreen() {
                     OutlinedTextField(
                         value = skillTitle,
                         onValueChange = { skillTitle = it },
-                        label = { Text("כותרת (למשל: מתכונים, עבודה)") },
+                        label = { Text("כותרת / שם המחבר (למשל: מתכונים, התרגום שלי)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = skillText,
                         onValueChange = { skillText = it },
-                        label = { Text("ההוראות") },
+                        label = { Text("הוראות, או תיאור קצר של המחבר") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = skillUrl,
+                        onValueChange = { skillUrl = it },
+                        label = { Text("כתובת מחבר (URL) - לא חובה") },
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(onClick = {
-                        if (skillTitle.isNotBlank() && skillText.isNotBlank()) {
-                            skills = skills + Skill(System.currentTimeMillis(), skillTitle.trim(), skillText.trim())
+                        if (skillTitle.isNotBlank() && (skillText.isNotBlank() || skillUrl.isNotBlank())) {
+                            skills = skills + Skill(System.currentTimeMillis(), skillTitle.trim(), skillText.trim(), skillUrl.trim())
                             saveSkills(dataPrefs, skills)
                             skillTitle = ""
                             skillText = ""
+                            skillUrl = ""
                         }
-                    }) { Text("הוסף סקיל") }
+                    }) { Text(if (skillUrl.isNotBlank()) "הוסף מחבר" else "הוסף סקיל") }
 
                     }
 

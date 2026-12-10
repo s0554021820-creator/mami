@@ -135,7 +135,10 @@ data class MacroButton(
     val color: Long
 )
 
-data class Skill(val id: Long, val title: String, val text: String)
+// סקיל = מיומנות. אם url ריק - זו מיומנות טקסטואלית (הוראות שמאמי קוראת).
+// אם url מלא - זה "מחבר" חי מהאינטרנט: מאמי שולחת אליו את הקלט ב-POST ומקבלת
+// תוצאה, בדיוק כמו מחבר/כלי בקלוד. ככה אפשר לחבר כל שירות/סקיל חיצוני למאמי.
+data class Skill(val id: Long, val title: String, val text: String, val url: String = "")
 
 // גוונים מעודנים ומאופקים (לא צבעי "סוכריות") לכפתורים האישיים.
 val ButtonPalette = listOf<Long>(
@@ -204,7 +207,7 @@ fun loadSkills(p: SharedPreferences): List<Skill> {
     val out = ArrayList<Skill>()
     for (i in 0 until arr.length()) {
         val o = arr.optJSONObject(i) ?: continue
-        out.add(Skill(o.optLong("id"), o.optString("t"), o.optString("x")))
+        out.add(Skill(o.optLong("id"), o.optString("t"), o.optString("x"), o.optString("u")))
     }
     return out
 }
@@ -212,7 +215,7 @@ fun loadSkills(p: SharedPreferences): List<Skill> {
 fun saveSkills(p: SharedPreferences, list: List<Skill>) {
     val arr = JSONArray()
     for (s in list) {
-        arr.put(JSONObject().put("id", s.id).put("t", s.title).put("x", s.text))
+        arr.put(JSONObject().put("id", s.id).put("t", s.title).put("x", s.text).put("u", s.url))
     }
     p.edit().putString("skills", arr.toString()).apply()
 }
@@ -222,8 +225,18 @@ fun skillsFor(skills: List<Skill>, question: String): String {
     val hits = skills.filter { s ->
         s.title.lowercase().split(" ", ",", "-").any { w -> w.length >= 3 && q.contains(w) }
     }.take(2)
-    if (hits.isEmpty()) return ""
-    return hits.joinToString("\n") { "מיומנות \"" + it.title + "\": " + it.text.take(1200) }
+    val sb = StringBuilder()
+    for (s in hits) sb.append("מיומנות \"" + s.title + "\": " + s.text.take(1200) + "\n")
+    // מחברים חיים: תמיד מציגים את כולם כדי שה-AI ידע שאפשר לקרוא להם ב-run_skill.
+    val connectors = skills.filter { it.url.isNotBlank() }
+    if (connectors.isNotEmpty()) {
+        sb.append("מחברים חיצוניים זמינים (אפשר להפעיל עם run_skill, query=שם המחבר, text=הקלט לשליחה):\n")
+        for (c in connectors) {
+            val desc = if (c.text.isNotBlank()) " - " + c.text.take(200) else ""
+            sb.append("• " + c.title + desc + "\n")
+        }
+    }
+    return sb.toString().trim()
 }
 
 fun logAction(p: SharedPreferences, text: String) {

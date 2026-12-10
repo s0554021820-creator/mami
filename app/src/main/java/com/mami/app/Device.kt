@@ -387,6 +387,50 @@ fun fetchUrlText(url: String, maxChars: Int = 6000): String? {
     }
 }
 
+// קורא למחבר/סקיל חיצוני: שולח את הקלט ב-POST (JSON) לכתובת שהמשתמש הגדיר,
+// ומחזיר את גוף התשובה (טקסט או JSON) חתוך לאורך סביר. זה מה שמאפשר לחבר
+// שירותים/סקילים מהאינטרנט למאמי - בדיוק כמו מחבר בקלוד.
+fun callSkillEndpoint(url: String, input: String, maxChars: Int = 6000): String? {
+    return try {
+        val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
+        val conn = java.net.URL(fixed).openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        conn.setRequestProperty("Accept", "application/json, text/plain, */*")
+        val body = org.json.JSONObject().put("input", input).put("query", input).toString()
+        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val resp = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        conn.disconnect()
+        if (resp.isBlank()) return if (code in 200..299) "(המחבר החזיר תשובה ריקה)" else "המחבר החזיר שגיאה $code"
+        // אם זה JSON עם שדה טקסט מוכר - מחזירים אותו, אחרת את הגוף כמו שהוא.
+        val trimmed = resp.trim()
+        val pretty = try {
+            if (trimmed.startsWith("{")) {
+                val o = org.json.JSONObject(trimmed)
+                o.optString("output").ifBlank {
+                    o.optString("result").ifBlank {
+                        o.optString("text").ifBlank {
+                            o.optString("say").ifBlank {
+                                o.optString("message").ifBlank { trimmed }
+                            }
+                        }
+                    }
+                }
+            } else trimmed
+        } catch (e: Exception) {
+            trimmed
+        }
+        pretty.take(maxChars)
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun createWebsiteFile(title: String, htmlContent: String): File? {
     return try {
         if (htmlContent.isBlank()) return null
