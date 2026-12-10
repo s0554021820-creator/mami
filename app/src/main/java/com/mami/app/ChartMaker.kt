@@ -108,7 +108,7 @@ fun createChart(context: Context, kind: String, title: String, content: String):
                     box.color = CHART_COLORS[i % CHART_COLORS.size]
                     c.drawRect(lx, ly - 22f, lx + 30f, ly + 8f, box)
                     val pct = (max(0.0, d.second) / total * 100.0)
-                    c.drawText(d.first + "  " + fmt(d.second) + " (" + fmt(pct) + "%)", lx + 44f, ly + 4f, legend.also { it.textAlign = Paint.Align.LEFT })
+                    c.drawText(d.first + "  " + chartFmt(d.second) + " (" + chartFmt(pct) + "%)", lx + 44f, ly + 4f, legend.also { it.textAlign = Paint.Align.LEFT })
                     ly += 48f
                 }
             }
@@ -133,7 +133,7 @@ fun createChart(context: Context, kind: String, title: String, content: String):
                     val x = left + stepX * i
                     val y = bottom - ((d.second / maxV) * (bottom - top)).toFloat()
                     c.drawCircle(x, y, 8f, dot)
-                    c.drawText(fmt(d.second), x, y - 18f, valPaint)
+                    c.drawText(chartFmt(d.second), x, y - 18f, valPaint)
                     c.drawText(d.first, x, bottom + 40f, labelPaint)
                 }
             }
@@ -151,7 +151,7 @@ fun createChart(context: Context, kind: String, title: String, content: String):
                     val r = RectF(cx - barW / 2f, bottom - bh, cx + barW / 2f, bottom)
                     bar.color = CHART_COLORS[i % CHART_COLORS.size]
                     c.drawRoundRect(r, 8f, 8f, bar)
-                    c.drawText(fmt(d.second), cx, bottom - bh - 14f, valPaint)
+                    c.drawText(chartFmt(d.second), cx, bottom - bh - 14f, valPaint)
                     c.drawText(ellipsize(d.first, labelPaint, slot - 8f), cx, bottom + 40f, labelPaint)
                 }
             }
@@ -173,7 +173,7 @@ fun createChart(context: Context, kind: String, title: String, content: String):
     }
 }
 
-private fun fmt(v: Double): String {
+private fun chartFmt(v: Double): String {
     return if (v == v.toLong().toDouble()) v.toLong().toString()
     else String.format("%.1f", v)
 }

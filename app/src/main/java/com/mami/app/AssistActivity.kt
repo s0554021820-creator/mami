@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -427,6 +428,4 @@ private fun lerpColor(a: Color, b: Color, t: Float): Color =
     androidx.compose.ui.graphics.lerp(a, b, t)
 
 // מגביל גובה אזור התשובה כדי שהחלונית לא תתפוס את כל המסך.
-private fun Modifier.heightInSafe(): Modifier = this.then(
-    androidx.compose.foundation.layout.heightIn(min = 28.dp, max = 220.dp)
-)
+private fun Modifier.heightInSafe(): Modifier = this.heightIn(min = 28.dp, max = 220.dp)

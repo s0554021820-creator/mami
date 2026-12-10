@@ -50,7 +50,7 @@ private fun parseRows(content: String): List<List<String>> {
     return rows
 }
 
-private fun isNumber(s: String): Boolean {
+private fun xlsxIsNumber(s: String): Boolean {
     if (s.isBlank()) return false
     val t = s.replace(",", "")
     return t.toDoubleOrNull() != null && t.matches(Regex("^-?[0-9]+(\\.[0-9]+)?$"))
@@ -77,7 +77,7 @@ fun createXlsx(context: Context, title: String, content: String): File? {
             for ((ci, cellRaw) in row.withIndex()) {
                 val ref = colLetter(ci) + rNum
                 val cell = cellRaw
-                if (isNumber(cell)) {
+                if (xlsxIsNumber(cell)) {
                     sheetData.append("<c r=\"$ref\"><v>" + cell.replace(",", "") + "</v></c>")
                 } else {
                     // כותרות (שורה ראשונה) מודגשות בעזרת style s=1
