@@ -123,6 +123,8 @@ val approvalItems = listOf(
     "call" to "שיחות טלפון",
     "sms" to "SMS",
     "whatsapp" to "וואטסאפ (עדיין צריך ללחוץ שליחה)",
+    "whatsapp_reply" to "תשובה שקטה בוואטסאפ (נשלחת בפועל בלי לפתוח את האפליקציה)",
+    "screen" to "פעולות על המסך (לחיצה/הקלדה/גלילה דרך הרשאת נגישות)",
     "email" to "מייל (עדיין צריך ללחוץ שליחה)",
     "alarm" to "שעון מעורר וטיימר",
     "install" to "התקנה מגוגל פליי (עדיין צריך ללחוץ התקן)",
@@ -138,6 +140,8 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
     "call" -> "call"
     "sms" -> "sms"
     "whatsapp" -> "whatsapp"
+    "whatsapp_reply" -> "whatsapp_reply"
+    "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "screen_recents" -> "screen"
     "email" -> "email"
     "alarm", "timer" -> "alarm"
     "install_app" -> "install"
@@ -276,7 +280,7 @@ fun MamiScreen() {
     var speedyTasks by remember { mutableStateOf(SpeedyStore.load(context)) }
     var savedKey by remember { mutableStateOf(loadApiKey(prefs)) }
     var keyInput by remember { mutableStateOf("") }
-    var aiEngine by remember { mutableStateOf(prefs.getString("ai_engine", "groq") ?: "groq") }
+    var aiEngine by remember { mutableStateOf(prefs.getString("ai_engine", "claude") ?: "claude") }
     var savedClaudeKey by remember { mutableStateOf(loadApiKey(prefs, "claude_api_key")) }
     var claudeKeyInput by remember { mutableStateOf("") }
     var claudeModelChoice by remember { mutableStateOf(prefs.getString("claude_model", CLAUDE_HAIKU_MODEL) ?: CLAUDE_HAIKU_MODEL) }
@@ -296,6 +300,8 @@ fun MamiScreen() {
     var greetingText by remember { mutableStateOf(prefs.getString("greeting_override", "") ?: "") }
     var greetingInput by remember { mutableStateOf(greetingText) }
     var browserUrl by remember { mutableStateOf<String?>(null) }
+    var cloudSyncBusy by remember { mutableStateOf(false) }
+    var cloudSyncStatus by remember { mutableStateOf("") }
     var wakeEnabled by remember { mutableStateOf(prefs.getBoolean("wake_enabled", false)) }
     var wakePhraseInput by remember { mutableStateOf(prefs.getString("wake_phrase", DEFAULT_WAKE_PHRASE) ?: DEFAULT_WAKE_PHRASE) }
     var logLines by remember { mutableStateOf(listOf<String>()) }
@@ -308,9 +314,17 @@ fun MamiScreen() {
     var nowPlaying by remember { mutableStateOf("") }
     var fileView by remember { mutableStateOf<File?>(null) }
     var genImage by remember { mutableStateOf<File?>(null) }
+    var genDoc by remember { mutableStateOf<File?>(null) }
+    var genSheet by remember { mutableStateOf<File?>(null) }
+    var genSite by remember { mutableStateOf<File?>(null) }
     var imgHq by remember { mutableStateOf(prefs.getBoolean("img_hq", false)) }
     var extractedText by remember { mutableStateOf("") }
+    var pendingSmsQuery by remember { mutableStateOf<String?>(null) } // שאילתת SMS שממתינה להרשאה
     var presentations by remember(accountEmail) { mutableStateOf(loadPresentations(dataPrefs)) }
+    var notes by remember(accountEmail) { mutableStateOf(loadNotes(dataPrefs)) }
+    var reminders by remember { mutableStateOf(loadReminders(prefs)) }
+    var expenses by remember(accountEmail) { mutableStateOf(loadExpenses(dataPrefs)) }
+    var waMessages by remember { mutableStateOf(loadWaMessages(prefs)) }
     var openPresentation by remember { mutableStateOf<Presentation?>(null) }
     var status by remember { mutableStateOf("") }
     var heard by remember { mutableStateOf("") }
@@ -543,6 +557,10 @@ fun MamiScreen() {
         val nvidiaKeyNow = savedNvidiaKey
         val nvidiaModelNow = nvidiaModelInput
         val engineOrderNow = engineOrder
+        val notesNow = notes
+        val remindersNow = reminders
+        val expensesNow = expenses
+        val waMessagesNow = loadWaMessages(prefs) // נטען מחדש כאן (לא מה-state) כי ה-listener כותב ברקע
         Thread {
             val askForAI = if (attFile != null) {
                 val ctx = attachmentContext(context, attFile, keyNow)
@@ -561,10 +579,24 @@ fun MamiScreen() {
             val openQueue = ArrayList<File>()
             var openFolder: File? = null
             var imagePrompt: String? = null
+            var qrPrompt: String? = null
+            var qrWantBarcode = false
             var extractPrompt: File? = null
             var slidesRequest: Pair<String, String>? = null
+            var docRequest: Pair<String, String>? = null
+            var sheetRequest: Pair<String, String>? = null
+            var noteOp: Pair<String, String>? = null // (op, value) op in "add","remove"
+            var scanRequested = false
+            var siteRequest: Pair<String, String>? = null
+            var reminderOp: Pair<String, String>? = null // (op, value) op in "add" (value=time|text), "add_briefing" (value=time|city), "remove" (value=query)
+            var expenseOp: Triple<Double, String, String>? = null // (amount, category, note)
+            var videoRequest: Pair<String, String>? = null // (topic, narration) - הסצנה האחרונה/בודדת
+            var videoScenes: ArrayList<Pair<String, String>>? = null // סצנות נוספות לפני ה-create_video (וידאו רב-תמונות)
+            var translateLocale: java.util.Locale? = null
             var videoTrimReq: Triple<File, Double, Double>? = null
             var videoMergeReq: List<File>? = null
+            var smsReadRequest: String? = null // מי לחפש (שם/טלפון), ריק = הודעות אחרונות מכולם
+            var clipboardRequested = false
             for (act in parsed.actions.take(8)) {
                 when (act.type) {
                     "calc" -> {
@@ -633,9 +665,196 @@ fun MamiScreen() {
                             }
                         }
                     }
+                    "gmail_send" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת לגוגל מייל לשליחה. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else if (act.contact.isBlank()) {
+                            extras.add("לא קיבלתי כתובת מייל לשלוח אליה")
+                        } else {
+                            val token = googleAccessToken(context, acc, GMAIL_SEND_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר לגוגל מייל כרגע לשליחה (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת שליחה)")
+                            } else {
+                                val ok = gmailSendMessage(token, act.contact, act.query.ifBlank { "הודעה ממאמי" }, act.text)
+                                extras.add(if (ok) "שלחתי מייל אל " + act.contact else "לא הצלחתי לשלוח את המייל")
+                            }
+                        }
+                    }
+                    "calendar_add" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת ליומן גוגל להוספת אירוע. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, CALENDAR_EVENTS_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר ליומן גוגל כרגע (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת כתיבה ביומן)")
+                            } else {
+                                val startIso = try {
+                                    val datePart = if (act.day.isNotBlank()) java.time.LocalDate.parse(act.day) else java.time.LocalDate.now()
+                                    val timePart = if (act.time.isNotBlank()) java.time.LocalTime.parse(act.time) else java.time.LocalTime.of(9, 0)
+                                    java.time.LocalDateTime.of(datePart, timePart).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime().toString()
+                                } catch (e: Exception) {
+                                    null
+                                }
+                                if (startIso == null) {
+                                    extras.add("לא הצלחתי להבין את התאריך/שעה של האירוע (צריך תאריך כמו 2026-12-15 ושעה כמו 10:00)")
+                                } else {
+                                    val ok = calendarCreateEvent(token, act.text.ifBlank { act.query.ifBlank { "אירוע" } }, startIso)
+                                    extras.add(if (ok) "הוספתי אירוע ביומן גוגל" else "לא הצלחתי להוסיף את האירוע ליומן")
+                                }
+                            }
+                        }
+                    }
+                    "contacts_search_google" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת לאנשי הקשר של גוגל. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, CONTACTS_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר לאנשי הקשר של גוגל כרגע (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאה)")
+                            } else {
+                                val results = googleContactsSearch(token, act.query.ifBlank { ask })
+                                extras.add(
+                                    if (results.isEmpty()) "לא מצאתי איש קשר כזה בגוגל"
+                                    else "מצאתי:\n" + results.joinToString("\n") { "• " + it.name + (if (it.phone.isNotBlank()) " - " + it.phone else "") }
+                                )
+                            }
+                        }
+                    }
                     "weather" -> extras.add(fetchWeather(act.city, act.day))
                     "search" -> extras.add(searchWeb(act.query.ifBlank { ask }, keyNow))
+                    "read_url" -> {
+                        val txt = if (act.url.isNotBlank()) fetchUrlText(act.url) else null
+                        extras.add(txt ?: "לא הצלחתי לקרוא את הדף הזה")
+                    }
+                    "currency" -> {
+                        val parsed2 = parseCurrencyQuery(act.query.ifBlank { ask })
+                        extras.add(
+                            if (parsed2 == null) "לא הצלחתי להבין איזה סכום ואיזה מטבעות להמיר"
+                            else convertCurrency(parsed2.first, parsed2.second, parsed2.third)
+                                ?: "לא הצלחתי להביא שער מטבע כרגע"
+                        )
+                    }
+                    "wiki" -> {
+                        val w = wikiSummary(act.query.ifBlank { ask })
+                        extras.add(w ?: "לא מצאתי על זה מידע בוויקיפדיה")
+                    }
+                    "generate_password" -> {
+                        val len = if (act.seconds in 8..64) act.seconds else 16
+                        val syms = !(act.query.contains("בלי סימנים") || act.text.contains("בלי סימנים"))
+                        extras.add("הסיסמה שלך: " + generatePassword(len, syms))
+                    }
+                    "qr_code" -> {
+                        qrPrompt = act.query.ifBlank { ask }
+                        qrWantBarcode = act.text.contains("ברקוד") || act.text.contains("barcode") ||
+                            act.query.contains("ברקוד") || act.query.contains("barcode")
+                    }
+                    "scan_code" -> scanRequested = true
+                    "build_site" -> siteRequest = Pair(act.query.ifBlank { "אתר" }, act.text)
+                    "create_video" -> videoRequest = Pair(act.query.ifBlank { ask }, act.text)
+                    "video_scene" -> {
+                        if (videoScenes == null) videoScenes = ArrayList()
+                        videoScenes!!.add(Pair(act.query.ifBlank { ask }, act.text))
+                    }
+                    "translate" -> {
+                        translateLocale = translateLocaleFor(act.query)
+                        if (act.text.isNotBlank()) extras.add(act.text)
+                    }
+                    "date_calc" -> {
+                        val d = dateCalc(act.query.ifBlank { ask })
+                        extras.add(d ?: "לא מצאתי תאריך תקין בפורמט יום/חודש/שנה")
+                    }
+                    "convert_units" -> {
+                        val u = UnitConverter.convert(act.query.ifBlank { ask })
+                        extras.add(u ?: "לא הצלחתי להבין איזה יחידות להמיר")
+                    }
+                    "note_add" -> {
+                        val v = act.text.ifBlank { act.query }.trim()
+                        if (v.isNotBlank()) noteOp = Pair("add", v)
+                    }
+                    "note_remove" -> {
+                        val v = act.query.ifBlank { act.text }.trim()
+                        if (v.isNotBlank()) noteOp = Pair("remove", v)
+                    }
+                    "note_list" -> {
+                        extras.add(
+                            if (notesNow.isEmpty()) "הרשימה שלך ריקה כרגע"
+                            else "ברשימה שלך:\n" + notesNow.mapIndexed { i, n -> (i + 1).toString() + ". " + n }.joinToString("\n")
+                        )
+                    }
+                    "reminder_add" -> {
+                        if (act.time.isNotBlank() && act.text.isNotBlank()) {
+                            reminderOp = Pair("add", act.time.trim() + "|" + act.text.trim())
+                        }
+                    }
+                    "reminder_remove" -> {
+                        val v = act.query.ifBlank { act.text }.trim()
+                        if (v.isNotBlank()) reminderOp = Pair("remove", v)
+                    }
+                    "briefing_add" -> {
+                        if (act.time.isNotBlank()) {
+                            reminderOp = Pair("add_briefing", act.time.trim() + "|" + act.city.trim())
+                        }
+                    }
+                    "expense_add" -> {
+                        val amt = act.query.trim().replace(",", ".").toDoubleOrNull()
+                        if (amt == null) {
+                            extras.add("לא הבנתי את הסכום של ההוצאה")
+                        } else {
+                            expenseOp = Triple(amt, act.city.ifBlank { "כללי" }, act.text)
+                        }
+                    }
+                    "expense_summary" -> extras.add(summarizeExpensesThisMonth(expensesNow))
+                    "whatsapp_recent" -> {
+                        val who = act.contact.ifBlank { act.query }
+                        val matches = waMessagesNow.filter { it.sender.contains(who, ignoreCase = true) }.takeLast(10)
+                        extras.add(
+                            if (who.isBlank()) "ממי להציג את ההודעות?"
+                            else if (matches.isEmpty()) "אין לי הודעות שמורות מ" + who + " (צריך גם הרשאת גישה להתראות בהגדרות)"
+                            else "הודעות אחרונות מ" + who + ":\n" + matches.joinToString("\n") { "• [" + it.app + "] " + it.text }
+                        )
+                    }
+                    "whatsapp_export" -> {
+                        val who = act.contact.ifBlank { act.query }
+                        val matches = waMessagesNow.filter { it.sender.contains(who, ignoreCase = true) }
+                        if (who.isBlank()) {
+                            extras.add("ממי לייצא את ההודעות?")
+                        } else if (matches.isEmpty()) {
+                            extras.add("אין לי הודעות שמורות מ" + who + " לייצא")
+                        } else {
+                            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale("he"))
+                            val csv = StringBuilder("אפליקציה,שולח,תאריך,הודעה\n")
+                            for (m in matches) {
+                                val t = m.text.replace("\"", "\"\"")
+                                csv.append("\"" + m.app + "\",\"" + m.sender + "\",\"" + fmt.format(java.util.Date(m.timestamp)) + "\",\"" + t + "\"\n")
+                            }
+                            sheetRequest = Pair("הודעות_" + who, csv.toString())
+                        }
+                    }
+                    "screen_read" -> {
+                        val svc = MamiAccessibilityService.instance
+                        extras.add(
+                            if (svc == null) "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                            else svc.readScreen().joinToString("\n").ifBlank { "לא מצאתי טקסט גלוי על המסך" }
+                        )
+                    }
+                    "sms_recent" -> {
+                        smsReadRequest = act.contact.ifBlank { act.query }
+                    }
+                    "clipboard_read" -> {
+                        clipboardRequested = true
+                    }
+                    "reminder_list" -> {
+                        extras.add(
+                            if (remindersNow.isEmpty()) "אין לך תזכורות קבועות כרגע"
+                            else "התזכורות הקבועות שלך:\n" + remindersNow.joinToString("\n") { it.time + " - " + it.text }
+                        )
+                    }
                     "image" -> imagePrompt = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "export_pdf" -> docRequest = Pair(act.query.ifBlank { "מסמך" }, act.text.ifBlank { ask })
+                    "export_csv" -> sheetRequest = Pair(act.query.ifBlank { "טבלה" }, act.text)
                     "play_youtube" -> {
                         val q = act.query.ifBlank { ask }
                         val r = findYoutubeId(q)
@@ -801,6 +1020,9 @@ fun MamiScreen() {
             mainHandler.post {
                 addMsg(false, finalText.trim())
                 if (speak) {
+                    // אם היה תרגום בתור הזה - מדברים בשפת היעד (אם יש קול מותקן למכשיר),
+                    // ואם לא - חוזרים לעברית כברירת מחדל כדי שזה לא "ידלוף" לתורות הבאות.
+                    tts?.setLanguage(translateLocale ?: java.util.Locale("he", "IL"))
                     tts?.speak(finalText.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
                 }
                 if (parsed.remember.isNotEmpty()) addFacts(parsed.remember)
@@ -847,6 +1069,23 @@ fun MamiScreen() {
                 } else {
                     status = ""
                 }
+                val qp = qrPrompt
+                if (qp != null) {
+                    status = if (qrWantBarcode) "יוצרת ברקוד..." else "יוצרת קוד QR..."
+                    val wantBarcodeNow = qrWantBarcode
+                    Thread {
+                        val f = generateQrCode(qp, wantBarcode = wantBarcodeNow)
+                        mainHandler.post {
+                            status = ""
+                            if (f == null) {
+                                addMsg(false, "לא הצלחתי ליצור את קוד ה-QR כרגע")
+                            } else {
+                                genImage = f
+                                addMsg(false, "קוד ה-QR מוכן ונשמר בתיקיית Pictures/Mami")
+                            }
+                        }
+                    }.start()
+                }
                 val ep = extractPrompt
                 if (ep != null) {
                     status = "קוראת את התמונה..."
@@ -872,6 +1111,157 @@ fun MamiScreen() {
                     presentations = list
                     savePresentations(dataPrefs, list)
                     addMsg(false, "המצגת \"" + pres.title + "\" מוכנה עם " + pres.slides.size + " שקפים. אפשר לחזור אליה דרך התפריט.")
+                }
+                val dr = docRequest
+                if (dr != null) {
+                    val f = createTextPdf(dr.first, dr.second)
+                    if (f == null) {
+                        addMsg(false, "לא הצלחתי ליצור את המסמך כרגע")
+                    } else {
+                        genDoc = f
+                        addMsg(false, "המסמך \"" + dr.first + "\" מוכן ונשמר בתיקיית Documents/Mami")
+                    }
+                }
+                if (scanRequested) {
+                    scanLauncher.launch(com.journeyapps.barcodescanner.ScanOptions().setBeepEnabled(true).setOrientationLocked(false))
+                }
+                val site = siteRequest
+                if (site != null) {
+                    if (site.second.isBlank()) {
+                        addMsg(false, "לא קיבלתי תוכן לבניית האתר")
+                    } else {
+                        val f = createWebsiteFile(site.first, site.second)
+                        if (f == null) {
+                            addMsg(false, "לא הצלחתי לבנות את האתר כרגע")
+                        } else {
+                            genSite = f
+                            browserUrl = "file://" + f.absolutePath
+                            addMsg(false, "האתר \"" + site.first + "\" מוכן ונפתח בדפדפן של מאמי. הקובץ נשמר בתיקיית Documents/Mami/Websites")
+                        }
+                    }
+                }
+                val ro = reminderOp
+                if (ro != null) {
+                    if (ro.first == "add") {
+                        val parts = ro.second.split("|", limit = 2)
+                        val time = parts.getOrElse(0) { "" }
+                        val text = parts.getOrElse(1) { "" }
+                        val valid = nextDailyTrigger(time) != null
+                        if (!valid) {
+                            addMsg(false, "לא הבנתי את השעה לתזכורת - צריך פורמט כמו 08:00")
+                        } else {
+                            val item = ReminderItem(System.currentTimeMillis(), time, text)
+                            val list = reminders + item
+                            reminders = list
+                            saveReminders(prefs, list)
+                            scheduleReminder(context, item)
+                            addMsg(false, "קבעתי תזכורת יומית בשעה " + time + ": " + text)
+                        }
+                    } else if (ro.first == "add_briefing") {
+                        val parts = ro.second.split("|", limit = 2)
+                        val time = parts.getOrElse(0) { "" }
+                        val city = parts.getOrElse(1) { "" }
+                        val valid = nextDailyTrigger(time) != null
+                        if (!valid) {
+                            addMsg(false, "לא הבנתי את השעה לתדרוך הבוקר - צריך פורמט כמו 07:00")
+                        } else {
+                            val item = ReminderItem(System.currentTimeMillis(), time, "תדרוך בוקר", true, city)
+                            val list = reminders + item
+                            reminders = list
+                            saveReminders(prefs, list)
+                            scheduleReminder(context, item)
+                            addMsg(
+                                false,
+                                "קבעתי תדרוך בוקר יומי בשעה " + time +
+                                    (if (city.isNotBlank()) " (כולל מזג אוויר ל" + city + ")" else "")
+                            )
+                        }
+                    } else {
+                        val match = reminders.firstOrNull { it.text.contains(ro.second, ignoreCase = true) }
+                        if (match == null) {
+                            addMsg(false, "לא מצאתי תזכורת שמתאימה ל-\"" + ro.second + "\"")
+                        } else {
+                            cancelReminder(context, match.id)
+                            val list = reminders.toMutableList().also { it.remove(match) }
+                            reminders = list
+                            saveReminders(prefs, list)
+                            addMsg(false, "ביטלתי את התזכורת: " + match.time + " - " + match.text)
+                        }
+                    }
+                }
+                val vreq = videoRequest
+                if (vreq != null) {
+                    status = "יוצרת וידאו (זה יכול לקחת כמה דקות)..."
+                    val ttsNow = tts
+                    val scenesNow = ArrayList<Pair<String, String>>()
+                    videoScenes?.let { scenesNow.addAll(it) }
+                    if (vreq.second.isNotBlank() || scenesNow.isEmpty()) scenesNow.add(vreq)
+                    Thread {
+                        val assets = if (ttsNow != null) prepareNarratedVideoScenes(ttsNow, scenesNow) else null
+                        mainHandler.post {
+                            if (assets == null) {
+                                status = ""
+                                addMsg(false, "לא הצלחתי להכין את חומרי הווידאו (תמונה או קריינות)")
+                            } else {
+                                composeNarratedVideoMulti(context, assets) { out ->
+                                    mainHandler.post {
+                                        status = ""
+                                        if (out == null) {
+                                            addMsg(false, "הכנתי את התמונות והקריינות אבל לא הצלחתי להרכיב אותן לווידאו")
+                                        } else {
+                                            holder.play(listOf(out), 0)
+                                            val msg = if (assets.size > 1)
+                                                "יצרתי סרטון עם " + assets.size + " תמונות ברצף + קריינות, ושמרתי בתיקיית Movies/Mami"
+                                            else
+                                                "יצרתי סרטון קצר (תמונה + קריינות) ושמרתי בתיקיית Movies/Mami"
+                                            addMsg(false, msg)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }.start()
+                }
+                val no = noteOp
+                if (no != null) {
+                    if (no.first == "add") {
+                        val list = notes + no.second
+                        notes = list
+                        saveNotes(dataPrefs, list)
+                        addMsg(false, "הוספתי לרשימה: " + no.second)
+                    } else {
+                        val match = notes.firstOrNull { it.contains(no.second, ignoreCase = true) }
+                        if (match == null) {
+                            addMsg(false, "לא מצאתי ברשימה פריט שמתאים ל-\"" + no.second + "\"")
+                        } else {
+                            val list = notes.toMutableList().also { it.remove(match) }
+                            notes = list
+                            saveNotes(dataPrefs, list)
+                            addMsg(false, "הסרתי מהרשימה: " + match)
+                        }
+                    }
+                }
+                val eo = expenseOp
+                if (eo != null) {
+                    val item = ExpenseItem(eo.first, eo.second, eo.third, System.currentTimeMillis())
+                    val list = expenses + item
+                    expenses = list
+                    saveExpenses(dataPrefs, list)
+                    addMsg(false, "רשמתי הוצאה: " + eo.first + " (" + eo.second + ")" + (if (eo.third.isNotBlank()) " - " + eo.third else ""))
+                }
+                val shr = sheetRequest
+                if (shr != null) {
+                    if (shr.second.isBlank()) {
+                        addMsg(false, "לא קיבלתי תוכן ליצירת הטבלה")
+                    } else {
+                        val f = createCsvFile(shr.first, shr.second)
+                        if (f == null) {
+                            addMsg(false, "לא הצלחתי ליצור את הטבלה כרגע")
+                        } else {
+                            genSheet = f
+                            addMsg(false, "הטבלה \"" + shr.first + "\" מוכנה ונשמרה בתיקיית Documents/Mami")
+                        }
+                    }
                 }
                 val vt = videoTrimReq
                 if (vt != null) {
@@ -902,6 +1292,25 @@ fun MamiScreen() {
                             }
                         }
                     }
+                }
+                val smsq = smsReadRequest
+                if (smsq != null) {
+                    if (context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+                        val list = readRecentSms(context, smsq, 10)
+                        addMsg(
+                            false,
+                            if (list.isEmpty()) "לא מצאתי הודעות SMS" + (if (smsq.isNotBlank()) " מ" + smsq else "") + " (אולי אין התאמה למספר/שם)"
+                            else "הודעות SMS אחרונות" + (if (smsq.isNotBlank()) " מ" + smsq else "") + ":\n" +
+                                list.joinToString("\n") { "• " + it.address + ": " + it.body }
+                        )
+                    } else {
+                        pendingSmsQuery = smsq
+                        smsLauncher.launch(Manifest.permission.READ_SMS)
+                    }
+                }
+                if (clipboardRequested) {
+                    val clip = readClipboard(context)
+                    addMsg(false, if (clip.isNullOrBlank()) "אין כרגע כלום בלוח ההעתקה" else "זה מה שיש בלוח ההעתקה:\n" + clip)
                 }
                 if (toRun.isNotEmpty()) {
                     if (toRun.all { autoApproved(it) }) {
@@ -986,6 +1395,37 @@ fun MamiScreen() {
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
+
+    val smsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val who = pendingSmsQuery
+        pendingSmsQuery = null
+        if (who != null) {
+            if (granted) {
+                val list = readRecentSms(context, who, 10)
+                addMsg(
+                    false,
+                    if (list.isEmpty()) "לא מצאתי הודעות SMS" + (if (who.isNotBlank()) " מ" + who else "") + " (אולי אין התאמה למספר/שם)"
+                    else "הודעות SMS אחרונות" + (if (who.isNotBlank()) " מ" + who else "") + ":\n" +
+                        list.joinToString("\n") { "• " + it.address + ": " + it.body }
+                )
+            } else {
+                addMsg(false, "בלי הרשאת קריאת SMS אני לא יכולה להציג הודעות טקסט")
+            }
+        }
+    }
+
+    val scanLauncher = rememberLauncherForActivityResult(
+        com.journeyapps.barcodescanner.ScanContract()
+    ) { result ->
+        val content = result?.contents
+        if (content.isNullOrBlank()) {
+            addMsg(false, "לא נסרק כלום")
+        } else {
+            addMsg(false, "סרקתי: " + content)
+        }
+    }
 
     val attachLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -1313,6 +1753,60 @@ fun MamiScreen() {
                                 TextButton(onClick = { fileView = gi }) { Text("ערוך", color = AccentColor) }
                                 TextButton(onClick = { shareFile(context, gi) }) { Text("שתף", color = AccentColor) }
                                 TextButton(onClick = { genImage = null }) { Text("סגור", color = SubColor) }
+                            }
+                        }
+                    }
+
+                    val gd = genDoc
+                    if (gd != null) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(SurfaceColor)
+                                .padding(10.dp)
+                        ) {
+                            Text("📄 " + gd.name, color = TextColor, fontSize = 14.sp)
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                TextButton(onClick = { fileView = gd }) { Text("פתח", color = AccentColor) }
+                                TextButton(onClick = { shareFile(context, gd) }) { Text("שתף", color = AccentColor) }
+                                TextButton(onClick = { genDoc = null }) { Text("סגור", color = SubColor) }
+                            }
+                        }
+                    }
+
+                    val gsh = genSheet
+                    if (gsh != null) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(SurfaceColor)
+                                .padding(10.dp)
+                        ) {
+                            Text("📊 " + gsh.name, color = TextColor, fontSize = 14.sp)
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                TextButton(onClick = { fileView = gsh }) { Text("פתח", color = AccentColor) }
+                                TextButton(onClick = { shareFile(context, gsh) }) { Text("שתף", color = AccentColor) }
+                                TextButton(onClick = { genSheet = null }) { Text("סגור", color = SubColor) }
+                            }
+                        }
+                    }
+
+                    val gst = genSite
+                    if (gst != null) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(SurfaceColor)
+                                .padding(10.dp)
+                        ) {
+                            Text("🌐 " + gst.name, color = TextColor, fontSize = 14.sp)
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                TextButton(onClick = { browserUrl = "file://" + gst.absolutePath }) { Text("פתח", color = AccentColor) }
+                                TextButton(onClick = { shareFile(context, gst) }) { Text("שתף", color = AccentColor) }
+                                TextButton(onClick = { genSite = null }) { Text("סגור", color = SubColor) }
                             }
                         }
                     }
@@ -1765,6 +2259,56 @@ fun MamiScreen() {
                             googleSignOut(context)
                             googleAccount = null
                         }) { Text("התנתקות") }
+
+                        Spacer(Modifier.height(14.dp))
+                        Text("גיבוי ושחזור בענן", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            "ההגדרות, הכפתורים, מה שמאמי זוכרת והשיחות נשמרים בתיקייה פרטית ונסתרת בדרייב של חשבון הגוגל הזה - לא בשרת שלנו, ולא גלוי בדרייב הרגיל שלך. פעולה ידנית, לא אוטומטית.",
+                            color = SubColor,
+                            fontSize = 11.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        if (cloudSyncBusy) {
+                            Text("עובד...", color = SubColor, fontSize = 13.sp)
+                        } else if (cloudSyncStatus.isNotBlank()) {
+                            Text(cloudSyncStatus, color = SubColor, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = {
+                                val acc = googleAccount
+                                if (acc != null) {
+                                    cloudSyncBusy = true
+                                    cloudSyncStatus = ""
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) {
+                                            val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
+                                            if (token == null) false
+                                            else driveAppDataSave(token, buildCloudBackup(prefs, dataPrefs))
+                                        }
+                                        cloudSyncBusy = false
+                                        cloudSyncStatus = if (ok) "הגיבוי נשמר בהצלחה" else "הגיבוי נכשל - בדקי חיבור לאינטרנט ונסי שוב"
+                                    }
+                                }
+                            }) { Text("גיבוי לענן") }
+                            OutlinedButton(onClick = {
+                                val acc = googleAccount
+                                if (acc != null) {
+                                    cloudSyncBusy = true
+                                    cloudSyncStatus = ""
+                                    scope.launch {
+                                        val json = withContext(Dispatchers.IO) {
+                                            val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
+                                            if (token == null) null else driveAppDataLoad(token)
+                                        }
+                                        val ok = json != null && restoreCloudBackup(prefs, dataPrefs, json)
+                                        cloudSyncBusy = false
+                                        cloudSyncStatus = if (ok) "השחזור הצליח - סגרי ופתחי מחדש את מאמי כדי לראות את הכל"
+                                            else "לא נמצא גיבוי קודם, או שהשחזור נכשל"
+                                    }
+                                }
+                            }) { Text("שחזור מהענן") }
+                        }
                     } else {
                         Text(
                             "כדי שזה יעבוד, צריך קודם ליצור פרויקט ב-Google Cloud Console עם מזהה OAuth מסוג Android (שם חבילה com.mami.app). זה תהליך חד-פעמי מורכב קצת, מעבר למה שאפשר להסביר כאן בקצרה.",
