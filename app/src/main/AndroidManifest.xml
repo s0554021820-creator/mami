@@ -76,6 +76,16 @@
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
         <service
+            android:name=".MamiRecognitionService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/recognition_service" />
+        </service>
+        <service
             android:name=".SpeedyService"
             android:exported="false"
             android:foregroundServiceType="dataSync|microphone" />

@@ -2697,10 +2697,37 @@ fun MamiScreen() {
                     SettingsFolder("קול ומילת הפעלה") {
 
                     SectionTitle("עוזרת ברירת מחדל")
-                    Text("אפשר להפעיל את מאמי בלחיצה ארוכה על כפתור הבית או במחוות העוזרת של הטלפון, גם כשהטלפון נעול.", color = TextColor, fontSize = 13.sp)
+                    Text("כדי להפעיל את מאמי בלחיצה ארוכה על כפתור הבית (בדיוק כמו Gemini), צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
+                    Text(
+                        "איך: לוחצים על הכפתור למטה ← נפתח מסך \"עוזר דיגיטלי\" ← לוחצים על \"עוזר דיגיטלי כברירת מחדל\" ← בוחרים \"מאמי\". מרגע זה לחיצה ארוכה על כפתור הבית תפתח את מאמי, גם כשהטלפון נעול.",
+                        color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+                    )
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(onClick = {
-                        launchIntent(context, Intent("android.settings.VOICE_INPUT_SETTINGS"))
+                        // קודם מנסים את מסך בחירת העוזר ישירות; אם אין כזה במכשיר, נופלים
+                        // חזרה למסך הקלט הקולי/עוזר, ואם גם זה לא - להגדרות הכלליות. ככה
+                        // המשתמש אף פעם לא נתקע בלי הסבר.
+                        val tries = listOf(
+                            "android.settings.VOICE_INPUT_SETTINGS",
+                            "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"
+                        )
+                        var opened = false
+                        for (act in tries) {
+                            try {
+                                context.startActivity(Intent(act).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                opened = true
+                                break
+                            } catch (e: Exception) {
+                            }
+                        }
+                        if (!opened) {
+                            try {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                addMsg(false, "לא הצלחתי לפתוח ישירות את מסך העוזר. נכנס להגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← עוזר דיגיטלי, ובחר שם \"מאמי\".")
+                            } catch (e: Exception) {
+                                addMsg(false, "המכשיר הזה לא נותן לפתוח את מסך בחירת העוזר מתוך אפליקציה. אפשר להגיע אליו ידנית: הגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← עוזר דיגיטלי ← מאמי.")
+                            }
+                        }
                     }) { Text("בחירת מאמי כעוזרת") }
 
                     SectionTitle("מילת הפעלה")
