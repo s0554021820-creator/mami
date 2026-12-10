@@ -229,12 +229,12 @@ fun ConfirmCard(text: String, onYes: () -> Unit, onNo: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(SurfaceColor)
             .border(
                 1.dp,
-                Brush.linearGradient(listOf(OrbViolet, OrbRose)),
-                RoundedCornerShape(24.dp)
+                AccentColor.copy(alpha = 0.5f),
+                RoundedCornerShape(16.dp)
             )
             .padding(18.dp)
     ) {
@@ -399,7 +399,7 @@ fun MicBox(listening: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
+            .background(AccentColor)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -409,7 +409,7 @@ fun MicBox(listening: Boolean, onClick: () -> Unit) {
                     .size(38.dp)
                     .scale(pulse)
                     .clip(CircleShape)
-                    .background(Color(0x66E8453C))
+                    .background(AccentColor.copy(alpha = 0.30f))
             )
         }
         MicIcon(Color.White)
@@ -448,9 +448,9 @@ fun OrbDot(dp: Dp) {
 fun MamiOrb(dp: Dp, mode: Int) {
     val t = rememberInfiniteTransition(label = "orb")
     val spin = when (mode) {
-        1 -> 2500
-        2 -> 1800
-        else -> 9000
+        1 -> 3600
+        2 -> 2600
+        else -> 16000
     }
     val rot by t.animateFloat(
         0f,
@@ -469,7 +469,7 @@ fun MamiOrb(dp: Dp, mode: Int) {
         val c = center
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(OrbViolet.copy(alpha = 0.40f), Color.Transparent),
+                listOf(OrbViolet.copy(alpha = 0.18f), Color.Transparent),
                 center = c,
                 radius = r
             ),
@@ -506,8 +506,8 @@ fun MamiOrb(dp: Dp, mode: Int) {
             )
         }
         drawCircle(
-            color = Color.White.copy(alpha = 0.85f),
-            radius = r * 0.07f,
+            color = Color.White.copy(alpha = 0.40f),
+            radius = r * 0.05f,
             center = Offset(c.x - r * 0.2f, c.y - r * 0.28f)
         )
     }

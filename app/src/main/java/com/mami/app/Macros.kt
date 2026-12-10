@@ -137,9 +137,10 @@ data class MacroButton(
 
 data class Skill(val id: Long, val title: String, val text: String)
 
+// גוונים מעודנים ומאופקים (לא צבעי "סוכריות") לכפתורים האישיים.
 val ButtonPalette = listOf<Long>(
-    0xFF8B5CF6, 0xFFF472B6, 0xFF67E8F9, 0xFF34D399,
-    0xFFFBBF24, 0xFFF87171, 0xFF60A5FA, 0xFF9CA3AF
+    0xFF3F4A63, 0xFF6F675B, 0xFF4A5A4E, 0xFF5B6680,
+    0xFF8C7250, 0xFF7D5A5A, 0xFF4E6273, 0xFF8A8F99
 )
 
 fun colorFromName(n: String): Long = when (n.trim().lowercase()) {
@@ -155,12 +156,12 @@ fun colorFromName(n: String): Long = when (n.trim().lowercase()) {
 }
 
 fun defaultButtons(): List<MacroButton> = listOf(
-    MacroButton(1, "☀ מזג אוויר", "מה מזג האוויר היום?", "", ButtonPalette[4]),
-    MacroButton(2, "🔦 פנס", "תדליקי פנס", "", ButtonPalette[2]),
-    MacroButton(3, "⏱ טיימר 10 דקות", "תגדירי טיימר ל-10 דקות", "", ButtonPalette[3]),
-    MacroButton(4, "📱 המכשיר שלי", "איזה מכשיר יש לי ומה מצב הסוללה?", "", ButtonPalette[6]),
-    MacroButton(5, "📁 הורדות", "מה יש בתיקיית ההורדות?", "", ButtonPalette[1]),
-    MacroButton(6, "🌅 תדרוך בוקר", "תני לי תדרוך בוקר קצר: מה מזג האוויר, אילו תזכורות יש לי, ומה יש לי קרוב ביומן", "", ButtonPalette[0])
+    MacroButton(1, "מזג אוויר", "מה מזג האוויר היום?", "", ButtonPalette[4]),
+    MacroButton(2, "פנס", "תדליקי פנס", "", ButtonPalette[2]),
+    MacroButton(3, "טיימר 10 דקות", "תגדירי טיימר ל-10 דקות", "", ButtonPalette[3]),
+    MacroButton(4, "המכשיר שלי", "איזה מכשיר יש לי ומה מצב הסוללה?", "", ButtonPalette[6]),
+    MacroButton(5, "הורדות", "מה יש בתיקיית ההורדות?", "", ButtonPalette[1]),
+    MacroButton(6, "תדרוך בוקר", "תני לי תדרוך בוקר קצר: מה מזג האוויר, אילו תזכורות יש לי, ומה יש לי קרוב ביומן", "", ButtonPalette[0])
 )
 
 fun loadButtons(p: SharedPreferences): List<MacroButton> {
@@ -285,18 +286,18 @@ fun takeQueued(p: SharedPreferences): List<MamiAction> {
 class ThemePreset(val name: String, val a: Color, val b: Color, val c: Color)
 
 object MamiTheme {
-    // פלטת האורב - הגיבור של מאמי. כל גרדיאנט נבחר ביד להרמוניה: צבע ראשי (a),
-    // משני חם/קריר (b), ונקודת אור שלישית (c). רוויה ובהירות מאוזנות כדי שהאורב
-    // ייראה עמוק וקורן, ולא כמו ברירת מחדל של ספריית צבעים.
+    // פלטה מונוכרומטית ומעודנת (פרמיום): שלושת הגוונים בכל ערכה הם אותו גוון
+    // בשלוש מדרגות בהירות - כך ה"סימן" של מאמי נראה כמו חומר יוקרתי שקט, ולא
+    // כמו גרדיאנט רב-צבעוני שמזוהה מיד עם אפליקציות AI. ברירת המחדל: דיו (סלייט).
     val presets = listOf(
-        // "שחר" - ברירת המחדל. איריס → ורד → אפרסק. חם, קורן, זהות ייחודית למאמי.
-        ThemePreset("שחר", Color(0xFF6D5EF0), Color(0xFFF26BA6), Color(0xFFFFC27A)),
-        // "לגונה" - טורקיז עמוק → אקווה → מנטה. רוגע נקי.
-        ThemePreset("לגונה", Color(0xFF0EA5A6), Color(0xFF34D8C6), Color(0xFFA7F3C8)),
-        // "ערפילית" - אינדיגו → סגול → פריוונקל. פרימיום קריר ושקט.
-        ThemePreset("ערפילית", Color(0xFF5B4FE0), Color(0xFF9B6CF0), Color(0xFFC9B8FF)),
-        // "גחלים" - ענבר → אלמוג → מגנטה. שקיעה חמה ומעודנת.
-        ThemePreset("גחלים", Color(0xFFF59E0B), Color(0xFFF2607C), Color(0xFFD6509E))
+        // "דיו" - סלייט כהה ומאופק. רשמי, נקי, חסר-גיל.
+        ThemePreset("דיו", Color(0xFF3F4A63), Color(0xFF5B6680), Color(0xFF8893A8)),
+        // "ברונזה" - מתכתי חם ויוקרתי.
+        ThemePreset("ברונזה", Color(0xFF8C7250), Color(0xFFA98E66), Color(0xFFCBB68E)),
+        // "אבן" - ניטרלי חם (טאופ), רגוע ובוגר.
+        ThemePreset("אבן", Color(0xFF6F675B), Color(0xFF8C8477), Color(0xFFB2A998)),
+        // "אזוב" - ירוק-מרווה עמום, טבעי ושקט.
+        ThemePreset("אזוב", Color(0xFF4A5A4E), Color(0xFF66786A), Color(0xFF93A48F))
     )
     var preset by mutableStateOf(0)
     var compact by mutableStateOf(false)
