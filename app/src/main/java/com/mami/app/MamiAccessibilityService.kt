@@ -1,0 +1,121 @@
+package com.mami.app
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Bundle
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
+// ============================================================
+// שירות נגישות (Accessibility) - בלי רוט ובלי Shizuku, בדיוק כמו שביקשת.
+// מאפשר למאמי לקרוא מה כתוב על המסך, ללחוץ על טקסט/כפתור, להקליד לשדה פעיל,
+// לגלול ולבצע פעולות גלובליות (חזרה/בית/אחרונים) - בכל אפליקציה שפתוחה כרגע,
+// בדיוק כמו אפליקציות אוטומציה מוכרות (למשל Tasker).
+//
+// חששות שחשוב שתדעי:
+// 1. זו הרשאה רחבה - היא מאפשרת למאמי "לראות" ו"ללחוץ" בתוך כל אפליקציה, לא רק
+//    במאמי עצמה. בגלל זה כל פעולה כזו (screen_tap/screen_type/screen_scroll)
+//    עוברת דרך אותו מנגנון אישור שכבר קיים במאמי (לא אוטומטי כברירת מחדל).
+// 2. בניגוד לפרויקט שהראית לי - אין כאן שום "מסך וירטואלי נסתר" או רוט. הפעולות
+//    קורות על המסך האמיתי שפתוח כרגע ותוכלי לראות אותן (או לראות את התוצאה שלהן).
+// 3. דורש אישור ידני חד-פעמי שלך ב-Settings → Accessibility.
+// 4. קריאת מסך (screen_read) לא תמיד מדויקת ב-100% - תלוי איך כל אפליקציה בנויה.
+// ============================================================
+
+class MamiAccessibilityService : AccessibilityService() {
+
+    companion object {
+        @Volatile var instance: MamiAccessibilityService? = null
+    }
+
+    override fun onServiceConnected() { instance = this }
+    override fun onDestroy() { instance = null; super.onDestroy() }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onInterrupt() {}
+
+    fun readScreen(): List<String> {
+        val out = mutableListOf<String>()
+        collect(rootInActiveWindow) { n ->
+            n.text?.let { if (it.isNotBlank()) out.add(it.toString()) }
+            n.contentDescription?.let { if (it.isNotBlank()) out.add(it.toString()) }
+        }
+        return out.distinct()
+    }
+
+    fun tapText(text: String): Boolean {
+        val node = findByText(text) ?: return false
+        return tapNode(node)
+    }
+
+    fun tapNode(node: AccessibilityNodeInfo): Boolean {
+        var n: AccessibilityNodeInfo? = node
+        while (n != null) {
+            if (n.isClickable) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            n = n.parent
+        }
+        val r = Rect()
+        node.getBoundsInScreen(r)
+        return tapAt(r.exactCenterX(), r.exactCenterY())
+    }
+
+    fun tapAt(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun typeText(text: String): Boolean {
+        val field = findFocusedEditable() ?: findFirstEditable() ?: return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    fun scrollForward(): Boolean =
+        findScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
+
+    fun doBack() = performGlobalAction(GLOBAL_ACTION_BACK)
+    fun doHome() = performGlobalAction(GLOBAL_ACTION_HOME)
+    fun doRecents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
+
+    private fun findByText(text: String): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        root.findAccessibilityNodeInfosByText(text)?.firstOrNull()?.let { return it }
+        var found: AccessibilityNodeInfo? = null
+        collect(root) { n ->
+            if (found == null) {
+                val t = (n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")
+                if (t.contains(text, ignoreCase = true)) found = n
+            }
+        }
+        return found
+    }
+
+    private fun findFocusedEditable(): AccessibilityNodeInfo? {
+        val f = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        return if (f != null && f.isEditable) f else null
+    }
+
+    private fun findFirstEditable(): AccessibilityNodeInfo? {
+        var r: AccessibilityNodeInfo? = null
+        collect(rootInActiveWindow) { n -> if (r == null && n.isEditable) r = n }
+        return r
+    }
+
+    private fun findScrollable(): AccessibilityNodeInfo? {
+        var r: AccessibilityNodeInfo? = null
+        collect(rootInActiveWindow) { n -> if (r == null && n.isScrollable) r = n }
+        return r
+    }
+
+    private fun collect(node: AccessibilityNodeInfo?, visit: (AccessibilityNodeInfo) -> Unit) {
+        node ?: return
+        visit(node)
+        for (i in 0 until node.childCount) collect(node.getChild(i), visit)
+    }
+}

@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -142,6 +143,7 @@ fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
     "data" -> Settings.ACTION_WIRELESS_SETTINGS
     "accessibility" -> Settings.ACTION_ACCESSIBILITY_SETTINGS
+    "notifications" -> Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
     "date" -> Settings.ACTION_DATE_SETTINGS
     "airplane" -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
     else -> Settings.ACTION_SETTINGS
@@ -366,14 +368,236 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
     }
 }
 
+// קוראת דף אינטרנט אמיתי (לא חיפוש) ומחזירה טקסט נקי ממנו, בלי שרת משלנו -
+// ישירות מהטלפון, בדיוק כמו שחיפוש האינטרנט כבר עובד.
+fun fetchUrlText(url: String, maxChars: Int = 6000): String? {
+    return try {
+        val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
+        val doc = org.jsoup.Jsoup.connect(fixed)
+            .userAgent(BROWSER_UA)
+            .timeout(15000)
+            .followRedirects(true)
+            .get()
+        val title = doc.title()
+        val text = doc.body()?.text() ?: ""
+        if (text.isBlank()) null
+        else ((if (title.isNotBlank()) "כותרת: $title\n\n" else "") + text).take(maxChars)
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun createWebsiteFile(title: String, htmlContent: String): File? {
+    return try {
+        if (htmlContent.isBlank()) return null
+        val looksFull = htmlContent.contains("<html", ignoreCase = true)
+        val finalHtml = if (looksFull) {
+            htmlContent
+        } else {
+            "<!DOCTYPE html>\n<html lang=\"he\" dir=\"rtl\"><head><meta charset=\"UTF-8\">" +
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+                "<title>" + title.ifBlank { "האתר שלי" } + "</title></head><body>" +
+                htmlContent + "</body></html>"
+        }
+        val safeTitle = title.ifBlank { "אתר" }
+            .filter { it.isLetterOrDigit() || it == ' ' || it == '-' }
+            .trim()
+            .take(40)
+            .ifBlank { "אתר" }
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Mami/Websites")
+        dir.mkdirs()
+        val f = File(dir, safeTitle.replace(' ', '_') + "_" + System.currentTimeMillis() + ".html")
+        f.writeText(finalHtml, Charsets.UTF_8)
+        if (f.length() < 10) null else f
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun createCsvFile(title: String, csvContent: String): File? {
+    return try {
+        val safeTitle = title.ifBlank { "טבלה" }
+            .filter { it.isLetterOrDigit() || it == ' ' || it == '-' }
+            .trim()
+            .take(40)
+            .ifBlank { "טבלה" }
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Mami")
+        dir.mkdirs()
+        val f = File(dir, safeTitle.replace(' ', '_') + "_" + System.currentTimeMillis() + ".csv")
+        // תו BOM בתחילת הקובץ כדי שאקסל יזהה נכון UTF-8 (כולל עברית) וירינדר RTL תקין
+        val normalized = csvContent.replace("\r\n", "\n").replace("\r", "\n")
+        f.writeText("﻿" + normalized, Charsets.UTF_8)
+        if (f.length() < 2) null else f
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private val CURRENCY_WORDS = mapOf(
+    "דולר" to "USD", "דולרים" to "USD", "usd" to "USD",
+    "שקל" to "ILS", "שקלים" to "ILS", "ils" to "ILS", "nis" to "ILS",
+    "יורו" to "EUR", "אירו" to "EUR", "eur" to "EUR",
+    "לירה" to "GBP", "פאונד" to "GBP", "gbp" to "GBP",
+    "ין" to "JPY", "jpy" to "JPY",
+    "פרנק" to "CHF", "chf" to "CHF",
+    "דולר קנדי" to "CAD", "cad" to "CAD",
+    "דולר אוסטרלי" to "AUD", "aud" to "AUD"
+)
+
+fun parseCurrencyQuery(query: String): Triple<Double, String, String>? {
+    val q = query.trim()
+    val amountMatch = Regex("[0-9]+([.,][0-9]+)?").find(q) ?: return null
+    val amount = amountMatch.value.replace(",", ".").toDoubleOrNull() ?: return null
+    val isoCodes = Regex("\\b[A-Za-z]{3}\\b").findAll(q).map { it.value.uppercase() }.toList()
+    val found = ArrayList<String>()
+    for (code in isoCodes) found.add(code)
+    if (found.size < 2) {
+        val lower = q.lowercase()
+        for ((word, code) in CURRENCY_WORDS.entries.sortedByDescending { it.key.length }) {
+            if (lower.contains(word.lowercase()) && code !in found) {
+                found.add(code)
+            }
+        }
+    }
+    if (found.size < 2) return null
+    return Triple(amount, found[0], found[1])
+}
+
+fun convertCurrency(amount: Double, from: String, to: String): String? {
+    return try {
+        val f = from.uppercase().trim()
+        val t = to.uppercase().trim()
+        val conn = java.net.URL("https://open.er-api.com/v6/latest/" + Uri.encode(f))
+            .openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 10000
+        conn.readTimeout = 10000
+        conn.setRequestProperty("User-Agent", "MamiApp/0.2")
+        try {
+            if (conn.responseCode !in 200..299) return null
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            val obj = JSONObject(text)
+            val rates = obj.optJSONObject("rates") ?: return null
+            if (!rates.has(t)) return null
+            val rate = rates.getDouble(t)
+            val result = amount * rate
+            String.format(Locale("he"), "%.2f %s = %.2f %s (שער: 1 %s = %.4f %s)", amount, f, result, t, f, rate, t)
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun wikiSummary(query: String): String? {
+    return try {
+        val enc = Uri.encode(query.trim().replace(' ', '_'))
+        val conn = java.net.URL("https://he.wikipedia.org/api/rest_v1/page/summary/$enc")
+            .openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 10000
+        conn.readTimeout = 10000
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("User-Agent", "MamiApp/0.2")
+        try {
+            if (conn.responseCode !in 200..299) return null
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            val obj = JSONObject(text)
+            val title = obj.optString("title", query)
+            val extract = obj.optString("extract", "")
+            if (extract.isBlank()) null else title + ":\n" + extract
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun dateCalc(query: String): String? {
+    return try {
+        val found = Regex("([0-9]{1,2})[./]([0-9]{1,2})[./]([0-9]{2,4})").findAll(query).mapNotNull {
+            val d = it.groupValues[1].toInt()
+            val m = it.groupValues[2].toInt()
+            var y = it.groupValues[3].toInt()
+            if (y < 100) y += 2000
+            try {
+                java.time.LocalDate.of(y, m, d)
+            } catch (e: Exception) {
+                null
+            }
+        }.toList()
+        if (found.isEmpty()) return null
+        val today = java.time.LocalDate.now()
+        val hebrewDays = listOf("שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון")
+        fun dayName(d: java.time.LocalDate) = hebrewDays[d.dayOfWeek.value - 1]
+        fun fmt(d: java.time.LocalDate) = "" + d.dayOfMonth + "/" + d.monthValue + "/" + d.year
+        if (found.size == 1) {
+            val d = found[0]
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, d)
+            val desc = when {
+                days == 0L -> "היום"
+                days > 0 -> "בעוד " + days + " ימים"
+                else -> "לפני " + (-days) + " ימים"
+            }
+            fmt(d) + " הוא יום " + dayName(d) + ", " + desc
+        } else {
+            val a = found[0]
+            val b = found[1]
+            val days = kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(a, b))
+            "ההפרש בין " + fmt(a) + " ל-" + fmt(b) + " הוא " + days + " ימים"
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun generatePassword(length: Int = 16, includeSymbols: Boolean = true): String {
+    val lower = "abcdefghijklmnopqrstuvwxyz"
+    val upper = lower.uppercase()
+    val digits = "0123456789"
+    val symbols = "!@#$%^&*-_=+?"
+    var pool = lower + upper + digits
+    if (includeSymbols) pool += symbols
+    val rnd = java.security.SecureRandom()
+    val len = length.coerceIn(8, 64)
+    return (1..len).map { pool[rnd.nextInt(pool.length)] }.joinToString("")
+}
+
+fun generateQrCode(content: String, size: Int = 700, wantBarcode: Boolean = false): File? {
+    return try {
+        if (content.isBlank()) return null
+        val format = if (wantBarcode) com.google.zxing.BarcodeFormat.CODE_128 else com.google.zxing.BarcodeFormat.QR_CODE
+        val w = if (wantBarcode) size else size
+        val h = if (wantBarcode) (size / 3).coerceAtLeast(150) else size
+        val writer = com.google.zxing.MultiFormatWriter()
+        val matrix = writer.encode(content, format, w, h)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        for (x in 0 until w) {
+            for (y in 0 until h) {
+                bmp.setPixel(x, y, if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+            }
+        }
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Mami")
+        dir.mkdirs()
+        val prefix = if (wantBarcode) "barcode_" else "qr_"
+        val f = File(dir, prefix + System.currentTimeMillis() + ".png")
+        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (f.length() < 50) null else f
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun fetchImage(prompt: String, highQuality: Boolean = false): File? {
     return try {
         val enc = Uri.encode(prompt)
         val side = if (highQuality) 1536 else 1024
         val seed = (0..999999).random()
+        // ציון מודל מפורש (flux) במקום ברירת המחדל הבסיסית של השירות - עדיין חינמי
+        // וללא מפתח, רק משפר משמעותית את איכות התוצאה.
         val conn = java.net.URL(
             "https://image.pollinations.ai/prompt/" + enc + "?width=" + side + "&height=" + side +
-                "&seed=" + seed + "&nologo=true"
+                "&seed=" + seed + "&nologo=true&model=flux"
         ).openConnection() as java.net.HttpURLConnection
         conn.connectTimeout = 20000
         conn.readTimeout = if (highQuality) 180000 else 120000
@@ -461,4 +685,88 @@ fun findRecentFile(hint: String): File? {
         if (best == null || newest.lastModified() > best!!.lastModified()) best = newest
     }
     return best
+}
+
+// ממפה שם שפה (בעברית או באנגלית, כמו שהמשתמשת או ה-AI יכתבו) לקוד שפה שה-TTS של אנדרואיד
+// מכיר, כדי שקריאה של תרגום תישמע במבטא/קול של שפת היעד ולא תמיד בעברית.
+// אם המכשיר לא מתקין מראש את חבילת הקול של אותה שפה, Android עדיין ינסה (לפעמים בקול חלופי),
+// וב-sendUserText יש חזרה אוטומטית לעברית בתור הבא כך שזה אף פעם לא "נתקע" בשפה אחרת.
+private val TRANSLATE_LANG_WORDS: Map<String, java.util.Locale> = mapOf(
+    "אנגלית" to java.util.Locale("en", "US"),
+    "english" to java.util.Locale("en", "US"),
+    "ערבית" to java.util.Locale("ar"),
+    "arabic" to java.util.Locale("ar"),
+    "רוסית" to java.util.Locale("ru"),
+    "russian" to java.util.Locale("ru"),
+    "צרפתית" to java.util.Locale("fr"),
+    "french" to java.util.Locale("fr"),
+    "ספרדית" to java.util.Locale("es"),
+    "spanish" to java.util.Locale("es"),
+    "גרמנית" to java.util.Locale("de"),
+    "german" to java.util.Locale("de"),
+    "איטלקית" to java.util.Locale("it"),
+    "italian" to java.util.Locale("it"),
+    "פורטוגזית" to java.util.Locale("pt"),
+    "portuguese" to java.util.Locale("pt"),
+    "סינית" to java.util.Locale("zh"),
+    "chinese" to java.util.Locale("zh"),
+    "יפנית" to java.util.Locale("ja"),
+    "japanese" to java.util.Locale("ja"),
+    "עברית" to java.util.Locale("he", "IL"),
+    "hebrew" to java.util.Locale("he", "IL")
+)
+
+fun translateLocaleFor(targetLangName: String): java.util.Locale? {
+    val q = targetLangName.trim().lowercase()
+    if (q.isBlank()) return null
+    for ((word, locale) in TRANSLATE_LANG_WORDS) {
+        if (q.contains(word.lowercase())) return locale
+    }
+    return null
+}
+
+// קריאת תוכן לוח ההעתקה, לפי בקשה בלבד - בלי לפקוח/לנטר אותו ברקע
+// (בכוונה "חד-פעמי" ולא ניטור מתמשך, כדי לא לסכן חשיפת סיסמאות/קודי אימות שמעתיקים אנשים)
+fun readClipboard(context: Context): String? {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = cm.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    val item = clip.getItemAt(0)
+    val text = item.coerceToText(context)?.toString()
+    return if (text.isNullOrBlank()) null else text
+}
+
+data class SmsEntry(val address: String, val body: String, val timestamp: Long)
+
+// קריאת SMS לפי בקשה (on-demand) דרך ה-ContentResolver, לא Receiver מתמיד -
+// כדי לא לנטר כל הודעה נכנסת ברקע, אלא רק לענות כששואלים.
+// דורש הרשאת android.permission.READ_SMS (מסוכנת, נשאלת בזמן ריצה).
+fun readRecentSms(context: Context, who: String, maxResults: Int = 10): List<SmsEntry> {
+    val result = ArrayList<SmsEntry>()
+    try {
+        val uri = android.provider.Telephony.Sms.CONTENT_URI
+        val projection = arrayOf(
+            android.provider.Telephony.Sms.ADDRESS,
+            android.provider.Telephony.Sms.BODY,
+            android.provider.Telephony.Sms.DATE
+        )
+        val phone = if (who.isNotBlank()) resolvePhone(context, who) else null
+        val cursor = context.contentResolver.query(uri, projection, null, null, "date DESC")
+        cursor?.use { c ->
+            val addrIdx = c.getColumnIndex(android.provider.Telephony.Sms.ADDRESS)
+            val bodyIdx = c.getColumnIndex(android.provider.Telephony.Sms.BODY)
+            val dateIdx = c.getColumnIndex(android.provider.Telephony.Sms.DATE)
+            while (c.moveToNext() && result.size < maxResults) {
+                val addr = c.getString(addrIdx) ?: ""
+                val body = c.getString(bodyIdx) ?: ""
+                val date = if (dateIdx >= 0) c.getLong(dateIdx) else 0L
+                val matches = who.isBlank() ||
+                    addr.contains(who, ignoreCase = true) ||
+                    (phone != null && addr.filter { it.isDigit() }.endsWith(phone.filter { it.isDigit() }.takeLast(7)))
+                if (matches) result.add(SmsEntry(addr, body, date))
+            }
+        }
+    } catch (_: Exception) {
+    }
+    return result
 }

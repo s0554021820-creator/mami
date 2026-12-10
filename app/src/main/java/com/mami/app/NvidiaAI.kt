@@ -64,8 +64,9 @@ fun nvidiaOnce(apiKey: String, model: String, messages: JSONArray): Pair<Int, St
 
 // גרסה "רגילה" - תמיד מחזירה טקסט (גם הודעת שגיאה בעברית), לבחירה ידנית מפורשת של NVIDIA.
 fun nvidiaChat(apiKey: String, model: String, messages: JSONArray): String {
-    if (apiKey.isBlank()) return "חסר מפתח API של NVIDIA. פתחי את התפריט, הגדרות, ושם תחת \"מנוע AI\" הדביקי אותו."
-    val r = nvidiaOnce(apiKey, model, messages)
+    val key = apiKey.ifBlank { BuildConfig.NVIDIA_API_KEY }
+    if (key.isBlank()) return "חסר מפתח API של NVIDIA. פתחי את התפריט, הגדרות, ושם תחת \"מנוע AI\" הדביקי אותו."
+    val r = nvidiaOnce(key, model, messages)
     if (r.first == 200) return r.second.ifEmpty { "לא קיבלתי תשובה" }
     if (r.first == -1) return "שגיאת רשת: " + r.second
     if (r.first == 401) return "המפתח של NVIDIA לא תקין. בדקי אותו בהגדרות"
@@ -76,8 +77,9 @@ fun nvidiaChat(apiKey: String, model: String, messages: JSONArray): String {
 // גרסה ל"שרשרת גיבוי" אוטומטית - מחזירה null בכישלון (כדי שהקוד הקורא יוכל
 // לעבור למנוע הבא בשקט, בלי להציג למשתמש הודעת שגיאה טכנית).
 fun nvidiaTry(apiKey: String, model: String, messages: JSONArray): String? {
-    if (apiKey.isBlank()) return null
-    val r = nvidiaOnce(apiKey, model, messages)
+    val key = apiKey.ifBlank { BuildConfig.NVIDIA_API_KEY }
+    if (key.isBlank()) return null
+    val r = nvidiaOnce(key, model, messages)
     if (r.first == 200 && r.second.isNotBlank()) return r.second
     return null
 }

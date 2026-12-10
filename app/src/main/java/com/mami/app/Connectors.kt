@@ -27,11 +27,29 @@ import org.json.JSONObject
 const val DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 const val GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 const val CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
+// הרשאה צרה וממוקדת - רק לתיקייה הנסתרת והפרטית של מאמי עצמה בדרייב של המשתמשת
+// (appDataFolder), לא לכל הקבצים שלה. זה מה שמאפשר גיבוי/שחזור הגדרות ושיחות
+// בלי לבקש גישה רחבה יותר ממה שבאמת צריך.
+const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+// הרשאות חדשות: שליחת מייל (לא רק קריאה), הוספת אירועים ליומן (לא רק קריאה),
+// וקריאת אנשי קשר של גוגל. חשוב: כל שינוי ברשימת ההרשאות האלה אומר שמשתמשת שכבר
+// התחברה בעבר תצטרך להתחבר מחדש פעם אחת כדי לאשר את ההרשאות הנוספות.
+const val GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+const val CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+const val CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts.readonly"
 
 fun googleSignInClient(context: Context): GoogleSignInClient {
     val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
         .requestEmail()
-        .requestScopes(Scope(DRIVE_SCOPE), Scope(GMAIL_SCOPE), Scope(CALENDAR_SCOPE))
+        .requestScopes(
+            Scope(DRIVE_SCOPE),
+            Scope(GMAIL_SCOPE),
+            Scope(CALENDAR_SCOPE),
+            Scope(DRIVE_APPDATA_SCOPE),
+            Scope(GMAIL_SEND_SCOPE),
+            Scope(CALENDAR_EVENTS_SCOPE),
+            Scope(CONTACTS_SCOPE)
+        )
         .build()
     return GoogleSignIn.getClient(context, gso)
 }
@@ -204,4 +222,254 @@ fun gmailRecentMessages(token: String, query: String = "", maxResults: Int = 8):
         }
     }
     return out
+}
+
+// שליחת מייל אמיתי דרך Gmail API (לא רק קריאה). בונה הודעת MIME פשוטה ומקודדת
+// Base64url כמו שגוגל דורשת. זו פעולה בלתי הפיכה - נשלח בפועל ברגע שמאמי מחליטה
+// לקרוא לפעולה הזו, בלי אישור נוסף במסך - חשוב לדעת את זה.
+fun gmailSendMessage(token: String, to: String, subject: String, body: String): Boolean {
+    val raw = buildString {
+        append("To: ").append(to).append("\r\n")
+        append("Subject: ").append(subject).append("\r\n")
+        append("Content-Type: text/plain; charset=UTF-8\r\n\r\n")
+        append(body)
+    }
+    val encoded = android.util.Base64.encodeToString(
+        raw.toByteArray(Charsets.UTF_8),
+        android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+    )
+    val json = JSONObject().put("raw", encoded).toString()
+    val conn = URL("https://www.googleapis.com/gmail/v1/users/me/messages/send").openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        conn.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+        conn.responseCode in 200..299
+    } catch (e: Exception) {
+        false
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// יצירת אירוע אמיתי ביומן גוגל (לא רק קריאה). startIso חייב להיות תאריך+שעה מלאים
+// (כמו "2026-12-15T10:00:00+02:00"); אם לא מועברת שעת סיום, נקבעת שעה אחת אוטומטית.
+fun calendarCreateEvent(token: String, summary: String, startIso: String, endIso: String? = null): Boolean {
+    val end = endIso ?: try {
+        java.time.OffsetDateTime.parse(startIso).plusHours(1).toString()
+    } catch (e: Exception) {
+        startIso
+    }
+    val json = JSONObject()
+        .put("summary", summary)
+        .put("start", JSONObject().put("dateTime", startIso))
+        .put("end", JSONObject().put("dateTime", end))
+        .toString()
+    val conn = URL("https://www.googleapis.com/calendar/v3/calendars/primary/events").openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        conn.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+        conn.responseCode in 200..299
+    } catch (e: Exception) {
+        false
+    } finally {
+        conn.disconnect()
+    }
+}
+
+data class GoogleContactEntry(val name: String, val phone: String, val email: String)
+
+// מחפשת באנשי הקשר של חשבון גוגל (People API) לפי התאמת שם חלקית. טוענת עד 200
+// אנשי קשר ומסננת בצד הלקוח - פשוט ואמין יותר מ"searchContacts" של גוגל, שדורש
+// שלב "חימום" נפרד לפני שהוא מחזיר תוצאות טובות. שימו לב: אם חשבון הגוגל הזה כבר
+// מסונכרן כברירת מחדל במכשיר, אנשי הקשר האלה כנראה כבר מופיעים גם באנשי הקשר
+// הרגילים של הטלפון - זו תוספת שימושית בעיקר כשאין סנכרון כזה.
+fun googleContactsSearch(token: String, query: String): List<GoogleContactEntry> {
+    val url = "https://people.googleapis.com/v1/people/me/connections?personFields=" +
+        Uri.encode("names,phoneNumbers,emailAddresses") + "&pageSize=200"
+    val conn = URL(url).openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        if (conn.responseCode !in 200..299) return emptyList()
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        val arr = JSONObject(body).optJSONArray("connections") ?: JSONArray()
+        val q = query.trim()
+        val out = ArrayList<GoogleContactEntry>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val name = o.optJSONArray("names")?.optJSONObject(0)?.optString("displayName", "") ?: ""
+            if (q.isNotBlank() && !name.contains(q, ignoreCase = true)) continue
+            val phone = o.optJSONArray("phoneNumbers")?.optJSONObject(0)?.optString("value", "") ?: ""
+            val email = o.optJSONArray("emailAddresses")?.optJSONObject(0)?.optString("value", "") ?: ""
+            if (name.isNotBlank()) out.add(GoogleContactEntry(name, phone, email))
+        }
+        out.take(10)
+    } catch (e: Exception) {
+        emptyList()
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// ============================================================
+// גיבוי/שחזור הגדרות ושיחות דרך התיקייה הנסתרת של מאמי בדרייב (appDataFolder) -
+// בלי שרת משלנו: כל חשבון גוגל מקבל עותק פרטי משלו, נסתר, שרק מאמי יכולה לגעת
+// בו. הפעולה יזומה (כפתור "גיבוי"/"שחזור" בהגדרות) ולא אוטומטית, כדי שלא
+// יידרס בטעות משהו חדש יותר בלי שהמשתמשת ביקשה.
+// ============================================================
+
+private const val BACKUP_FILE_NAME = "mami_backup.json"
+
+private fun driveAppDataFindFileId(token: String, name: String): String? {
+    val q = "name = '" + name.replace("'", " ") + "' and trashed = false"
+    val url = "https://www.googleapis.com/drive/v3/files?q=" + Uri.encode(q) +
+        "&spaces=appDataFolder&fields=" + Uri.encode("files(id,name)")
+    val conn = URL(url).openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        if (conn.responseCode !in 200..299) return null
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        val arr = JSONObject(body).optJSONArray("files") ?: JSONArray()
+        if (arr.length() == 0) null else arr.getJSONObject(0).getString("id")
+    } catch (e: Exception) {
+        null
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// שומרת (יוצרת או מעדכנת) קובץ גיבוי אחד בתיקייה הנסתרת. מחזירה true בהצלחה.
+fun driveAppDataSave(token: String, content: String, name: String = BACKUP_FILE_NAME): Boolean {
+    val existingId = driveAppDataFindFileId(token, name)
+    val boundary = "mami" + System.currentTimeMillis()
+    val metaJson = if (existingId == null) {
+        JSONObject().put("name", name).put("parents", JSONArray().put("appDataFolder")).toString()
+    } else {
+        JSONObject().put("name", name).toString()
+    }
+    val body = buildString {
+        append("--").append(boundary).append("\r\n")
+        append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+        append(metaJson).append("\r\n")
+        append("--").append(boundary).append("\r\n")
+        append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+        append(content).append("\r\n")
+        append("--").append(boundary).append("--")
+    }
+    val url = if (existingId == null) {
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart"
+    } else {
+        "https://www.googleapis.com/upload/drive/v3/files/" + existingId + "?uploadType=multipart"
+    }
+    val conn = URL(url).openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = if (existingId == null) "POST" else "PATCH"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.doOutput = true
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        conn.responseCode in 200..299
+    } catch (e: Exception) {
+        false
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// טוענת את תוכן קובץ הגיבוי מהתיקייה הנסתרת, או null אם אין גיבוי קודם / נכשל.
+fun driveAppDataLoad(token: String, name: String = BACKUP_FILE_NAME): String? {
+    val id = driveAppDataFindFileId(token, name) ?: return null
+    val conn = URL("https://www.googleapis.com/drive/v3/files/" + id + "?alt=media").openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        if (conn.responseCode !in 200..299) return null
+        conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+    } catch (e: Exception) {
+        null
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// הופך SharedPreferences ל-JSON (מצד הגיבוי) וחזרה (מצד השחזור). keyFilter מאפשר
+// להחריג דברים רגישים (כמו מפתחות API מוצפנים) מהגיבוי בענן.
+fun prefsToJson(p: android.content.SharedPreferences, keyFilter: (String) -> Boolean = { true }): JSONObject {
+    val o = JSONObject()
+    for ((k, v) in p.all) {
+        if (!keyFilter(k)) continue
+        when (v) {
+            is String -> o.put(k, v)
+            is Boolean -> o.put(k, v)
+            is Int -> o.put(k, v)
+            is Long -> o.put(k, v)
+            is Float -> o.put(k, v.toDouble())
+            else -> {}
+        }
+    }
+    return o
+}
+
+fun jsonToPrefs(p: android.content.SharedPreferences, o: JSONObject) {
+    val editor = p.edit()
+    val keys = o.keys()
+    while (keys.hasNext()) {
+        val k = keys.next()
+        when (val v = o.get(k)) {
+            is String -> editor.putString(k, v)
+            is Boolean -> editor.putBoolean(k, v)
+            is Int -> editor.putInt(k, v)
+            is Long -> editor.putLong(k, v)
+            is Double -> editor.putFloat(k, v.toFloat())
+            else -> {}
+        }
+    }
+    editor.apply()
+}
+
+// מסננת מפתחות רגישים (מפתחות API, גם מוצפנים) כדי שלא יעלו לענן בטעות.
+private val SAFE_PREF_KEY: (String) -> Boolean = { k ->
+    !k.contains("key", ignoreCase = true) && !k.endsWith("_enc")
+}
+
+fun buildCloudBackup(prefs: android.content.SharedPreferences, dataPrefs: android.content.SharedPreferences): String {
+    val root = JSONObject()
+        .put("settings", prefsToJson(prefs, SAFE_PREF_KEY))
+        .put("data", prefsToJson(dataPrefs, SAFE_PREF_KEY))
+        .put("saved_at", System.currentTimeMillis())
+    return root.toString()
+}
+
+fun restoreCloudBackup(
+    prefs: android.content.SharedPreferences,
+    dataPrefs: android.content.SharedPreferences,
+    json: String
+): Boolean {
+    return try {
+        val root = JSONObject(json)
+        root.optJSONObject("settings")?.let { jsonToPrefs(prefs, it) }
+        root.optJSONObject("data")?.let { jsonToPrefs(dataPrefs, it) }
+        true
+    } catch (e: Exception) {
+        false
+    }
 }

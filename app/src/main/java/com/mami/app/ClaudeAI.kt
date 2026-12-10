@@ -79,8 +79,11 @@ fun claudeOnce(apiKey: String, model: String, system: String, messages: JSONArra
 }
 
 fun claudeChat(apiKey: String, model: String, system: String, messages: JSONArray): String {
-    if (apiKey.isBlank()) return "חסר מפתח API של קלוד. פתחי את התפריט, הגדרות, ושם תחת \"מנוע AI\" הדביקי אותו."
-    val r = claudeOnce(apiKey, model, system, messages)
+    // אם המשתמשת לא הדביקה מפתח משלה בהגדרות, נופלים למפתח שמוזרק בבנייה
+    // (GitHub Secrets) - בדיוק כמו שכבר עובד עם Groq.
+    val key = apiKey.ifBlank { BuildConfig.CLAUDE_API_KEY }
+    if (key.isBlank()) return "חסר מפתח API של קלוד. פתחי את התפריט, הגדרות, ושם תחת \"מנוע AI\" הדביקי אותו."
+    val r = claudeOnce(key, model, system, messages)
     if (r.first == 200) return r.second.ifEmpty { "לא קיבלתי תשובה" }
     if (r.first == -1) return "שגיאת רשת: " + r.second
     if (r.first == 401) return "המפתח של קלוד לא תקין. בדקי אותו בהגדרות"
@@ -94,8 +97,9 @@ fun claudeChat(apiKey: String, model: String, system: String, messages: JSONArra
 
 // גרסה ל"שרשרת גיבוי" אוטומטית - מחזירה null בכישלון כדי לעבור בשקט למנוע הבא.
 fun claudeTry(apiKey: String, model: String, system: String, messages: JSONArray): String? {
-    if (apiKey.isBlank()) return null
-    val r = claudeOnce(apiKey, model, system, messages)
+    val key = apiKey.ifBlank { BuildConfig.CLAUDE_API_KEY }
+    if (key.isBlank()) return null
+    val r = claudeOnce(key, model, system, messages)
     if (r.first == 200 && r.second.isNotBlank()) return r.second
     return null
 }

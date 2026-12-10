@@ -74,11 +74,19 @@ fun loadApiKey(prefs: SharedPreferences, prefKey: String = "api_key"): String {
     return ""
 }
 
+// מנקה תווים בלתי-נראים שלפעמים נדבקים יחד עם טקסט לטיני (כמו מפתח API) כשמעתיקים
+// אותו דרך מקלדת/ממשק בעברית - סימוני כיווניות (RTL/LTR), רווח ברוחב אפס, ו-BOM.
+// בלי זה, מפתח "תקין לכאורה" יכול להיכשל כל פעם באימות מול השרת בלי שרואים למה.
+private val INVISIBLE_CHARS = Regex("[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF]")
+
+fun sanitizeKey(raw: String): String = raw.replace(INVISIBLE_CHARS, "").trim()
+
 fun saveApiKey(prefs: SharedPreferences, key: String, prefKey: String = "api_key") {
+    val clean = sanitizeKey(key)
     try {
-        prefs.edit().putString(prefKey + "_enc", SecureStore.encrypt(key)).remove(prefKey).apply()
+        prefs.edit().putString(prefKey + "_enc", SecureStore.encrypt(clean)).remove(prefKey).apply()
     } catch (e: Exception) {
-        prefs.edit().putString(prefKey, key).apply()
+        prefs.edit().putString(prefKey, clean).apply()
     }
 }
 

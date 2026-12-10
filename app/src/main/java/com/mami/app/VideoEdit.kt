@@ -5,11 +5,13 @@ import android.net.Uri
 import android.os.Environment
 import androidx.media3.common.MediaItem
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
 
 fun videoOutputFile(prefix: String): File {
@@ -17,6 +19,17 @@ fun videoOutputFile(prefix: String): File {
     dir.mkdirs()
     return File(dir, "mami_" + prefix + "_" + System.currentTimeMillis() + ".mp4")
 }
+
+// קודן עם סיביות גבוהות יותר, כדי שהפלט לא ייצא מטושטש/באיכות ירודה
+// (ברירת המחדל של Transformer בוחרת סיביות נמוכות מדי להרבה מכשירים).
+private fun hqEncoderFactory(context: Context): DefaultEncoderFactory =
+    DefaultEncoderFactory.Builder(context)
+        .setRequestedVideoEncoderSettings(
+            VideoEncoderSettings.Builder()
+                .setBitrate(12_000_000) // 12 Mbps - איכות גבוהה גם לווידאו Full HD
+                .build()
+        )
+        .build()
 
 // חותכת סרטון קיים לפי טווח שניות (startSec עד endSec). יש להריץ על ה-thread הראשי (יש לו Looper).
 fun trimVideo(context: Context, input: File, startSec: Double, endSec: Double, onDone: (File?) -> Unit) {
@@ -35,6 +48,7 @@ fun trimVideo(context: Context, input: File, startSec: Double, endSec: Double, o
         val edited = EditedMediaItem.Builder(clipped).build()
         val out = videoOutputFile("trim")
         val transformer = Transformer.Builder(context)
+            .setEncoderFactory(hqEncoderFactory(context))
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, result: ExportResult) {
                     onDone(out)
@@ -62,6 +76,7 @@ fun mergeVideos(context: Context, inputs: List<File>, onDone: (File?) -> Unit) {
         val composition = Composition.Builder(sequence).build()
         val out = videoOutputFile("merge")
         val transformer = Transformer.Builder(context)
+            .setEncoderFactory(hqEncoderFactory(context))
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, result: ExportResult) {
                     onDone(out)

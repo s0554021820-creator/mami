@@ -28,6 +28,10 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.webkit.MimeTypeMap
@@ -802,6 +806,94 @@ fun pdfTextByOcr(file: File, key: String, maxPages: Int = 15): String {
     } finally {
         try { renderer?.close() } catch (e: Exception) {
         }
+    }
+}
+
+fun createTextPdf(title: String, body: String): File? {
+    return try {
+        val pageW = 1240
+        val pageH = 1754
+        val margin = 90
+        val contentW = pageW - margin * 2
+        val titlePaint = TextPaint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.BLACK
+            textSize = 42f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val bodyPaint = TextPaint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.DKGRAY
+            textSize = 28f
+        }
+        fun layoutFor(text: String, paint: TextPaint): StaticLayout {
+            val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, contentW)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                .setLineSpacing(1.08f, 1.08f)
+                .setIncludePad(false)
+            return builder.build()
+        }
+        val titleLayout = if (title.isNotBlank()) layoutFor(title, titlePaint) else null
+        val bodyLayout = layoutFor(body.ifBlank { " " }, bodyPaint)
+
+        val doc = PdfDocument()
+        var pageIndex = 0
+        var cursorLine = 0
+        var firstPage = true
+        while (firstPage || cursorLine < bodyLayout.lineCount) {
+            firstPage = false
+            pageIndex++
+            val info = PdfDocument.PageInfo.Builder(pageW, pageH, pageIndex).create()
+            val page = doc.startPage(info)
+            val canvas = page.canvas
+            canvas.drawColor(android.graphics.Color.WHITE)
+            var y = margin.toFloat()
+            if (pageIndex == 1 && titleLayout != null) {
+                canvas.save()
+                canvas.translate(margin.toFloat(), y)
+                titleLayout.draw(canvas)
+                canvas.restore()
+                y += titleLayout.height + 40
+            }
+            val maxY = pageH - margin
+            var linesOnPage = 0
+            var lineStartIdx = cursorLine
+            while (cursorLine < bodyLayout.lineCount) {
+                val lineBottom = bodyLayout.getLineBottom(cursorLine)
+                val lineTop = if (lineStartIdx == cursorLine) bodyLayout.getLineTop(cursorLine) else bodyLayout.getLineTop(lineStartIdx)
+                if (y + (lineBottom - lineTop) > maxY && linesOnPage > 0) break
+                cursorLine++
+                linesOnPage++
+            }
+            if (linesOnPage > 0) {
+                val charStart = bodyLayout.getLineStart(lineStartIdx)
+                val charEnd = bodyLayout.getLineEnd(cursorLine - 1)
+                if (charEnd > charStart) {
+                    val segment = body.ifBlank { " " }.substring(charStart, charEnd)
+                    val segLayout = layoutFor(segment, bodyPaint)
+                    canvas.save()
+                    canvas.translate(margin.toFloat(), y)
+                    segLayout.draw(canvas)
+                    canvas.restore()
+                }
+            }
+            doc.finishPage(page)
+            if (pageIndex > 200) break
+        }
+        val safeTitle = title.ifBlank { "מסמך" }
+            .filter { it.isLetterOrDigit() || it == ' ' || it == '-' }
+            .trim()
+            .take(40)
+            .ifBlank { "מסמך" }
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Mami")
+        dir.mkdirs()
+        val f = File(dir, safeTitle.replace(' ', '_') + "_" + System.currentTimeMillis() + ".pdf")
+        FileOutputStream(f).use { doc.writeTo(it) }
+        doc.close()
+        f
+    } catch (e: Exception) {
+        null
     }
 }
 

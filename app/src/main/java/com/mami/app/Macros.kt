@@ -159,7 +159,8 @@ fun defaultButtons(): List<MacroButton> = listOf(
     MacroButton(2, "🔦 פנס", "תדליקי פנס", "", ButtonPalette[2]),
     MacroButton(3, "⏱ טיימר 10 דקות", "תגדירי טיימר ל-10 דקות", "", ButtonPalette[3]),
     MacroButton(4, "📱 המכשיר שלי", "איזה מכשיר יש לי ומה מצב הסוללה?", "", ButtonPalette[6]),
-    MacroButton(5, "📁 הורדות", "מה יש בתיקיית ההורדות?", "", ButtonPalette[1])
+    MacroButton(5, "📁 הורדות", "מה יש בתיקיית ההורדות?", "", ButtonPalette[1]),
+    MacroButton(6, "🌅 תדרוך בוקר", "תני לי תדרוך בוקר קצר: מה מזג האוויר, אילו תזכורות יש לי, ומה יש לי קרוב ביומן", "", ButtonPalette[0])
 )
 
 fun loadButtons(p: SharedPreferences): List<MacroButton> {
