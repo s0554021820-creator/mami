@@ -142,7 +142,7 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
     "whatsapp" -> "whatsapp"
     "whatsapp_reply" -> "whatsapp_reply"
     "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "screen_recents",
-    "screen_scroll_back", "screen_long_press", "screen_wait" -> "screen"
+    "screen_scroll_back", "screen_long_press", "screen_wait", "highlight", "last_tap" -> "screen"
     "email" -> "email"
     "alarm", "timer" -> "alarm"
     "install_app" -> "install"

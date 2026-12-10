@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ערכת נושא שקופה לחלונית העוזר התחתונה (כמו Gemini Live): הרקע שקוף
+         כך שרואים את האפליקציה שמתחת, עם החשכה עדינה, וסגירה בלחיצה על הרקע. -->
+    <style name="MamiAssistTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.35</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+</resources>

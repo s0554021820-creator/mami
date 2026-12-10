@@ -60,6 +60,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".AssistActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:theme="@style/MamiAssistTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
             android:name=".MamiInteractionService"
             android:exported="true"

@@ -30,12 +30,55 @@ class MamiAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile var instance: MamiAccessibilityService? = null
+
+        // הלחיצה האחרונה שהמשתמש עשה (מה שמאמי "ראתה"): טקסט/תיאור, זמן, ומיקום.
+        @Volatile var lastTapText: String = ""
+        @Volatile var lastTapTime: Long = 0L
+        @Volatile var lastTapX: Int = -1
+        @Volatile var lastTapY: Int = -1
+        @Volatile var lastTapLong: Boolean = false
     }
 
     override fun onServiceConnected() { instance = this }
     override fun onDestroy() { instance = null; super.onDestroy() }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+
+    // מאזין לאירועי לחיצה - כך מאמי יודעת *על מה* המשתמש לחץ (זה מה שאפשר
+    // לראות דרך הנגישות; מעקב רציף אחרי האצבע עצמה מוגבל באנדרואיד ולא נתמך
+    // בלי לחסום את המסך).
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        event ?: return
+        val t = event.eventType
+        if (t == AccessibilityEvent.TYPE_VIEW_CLICKED || t == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
+            try {
+                val src = event.source
+                val label = (event.text?.joinToString(" ")?.ifBlank { null })
+                    ?: src?.text?.toString()
+                    ?: src?.contentDescription?.toString()
+                    ?: ""
+                lastTapText = label
+                lastTapTime = System.currentTimeMillis()
+                lastTapLong = (t == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED)
+                if (src != null) {
+                    val r = Rect()
+                    src.getBoundsInScreen(r)
+                    lastTapX = r.centerX()
+                    lastTapY = r.centerY()
+                }
+            } catch (e: Exception) {
+            }
+        }
+    }
+
     override fun onInterrupt() {}
+
+    // מצייר עיגול + חץ על הכפתור/טקסט המבוקש, כדי להראות למשתמש איפה ללחוץ.
+    fun highlightText(text: String, label: String = text): Boolean {
+        val node = findByText(text) ?: return false
+        val r = Rect()
+        node.getBoundsInScreen(r)
+        ScreenOverlay.circleAround(this, r, label)
+        return true
+    }
 
     fun readScreen(): List<String> {
         val out = mutableListOf<String>()

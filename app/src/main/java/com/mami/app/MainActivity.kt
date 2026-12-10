@@ -153,6 +153,8 @@ screen_scroll: גוללת קדימה. screen_scroll_back: גוללת אחורה.
 screen_long_press: query הטקסט/כפתור ללחיצה ארוכה (לתפריטי הקשר, בחירה, סימון).
 screen_wait: המתנה שהמסך ייטען לפני הצעד הבא. query מספר שניות (ברירת מחדל ~2.5). השתמשי בה בין פתיחת אפליקציה/גלילה לבין לחיצה.
 screen_back: לוחצת "חזרה". screen_home: חוזרת למסך הבית. screen_recents: פותחת אפליקציות אחרונות. כל פעולות המסך דורשות אישור.
+highlight: query הטקסט/כפתור שיש לסמן עליו עיגול וחץ על המסך כדי *להראות* למשתמש איפה ללחוץ (בלי ללחוץ בעצמך). text תווית קצרה להצגה (אופציונלי). השתמשי בזה כשהמשתמש מבקש "תראי לי איפה ללחוץ" או כשמדריכים אותו צעד-צעד.
+last_tap: מחזירה על מה המשתמש לחץ לאחרונה (מה שמאמי "ראתה" דרך הנגישות). שימושי כדי לדעת מה המשתמש עשה. הערה: אפשר לראות על *מה* לוחצים, לא את תנועת האצבע עצמה.
 שליטה באפליקציה אחרת = רצף: החזירי מערך פעולות לפי הסדר, למשל open_app ואז screen_wait ואז screen_tap/screen_type/screen_tap. אני מריצה אותן בזו אחר זו עם השהיות אוטומטיות, כך שהמסך מספיק להיטען בין צעד לצעד. חלקי פעולה מורכבת לצעדים קטנים וברורים, והוסיפי screen_wait אחרי כל פתיחת אפליקציה או גלילה.
 sms_recent: contact שם/מספר שממנו להציג הודעות SMS (אם ריק - מציגה הודעות אחרונות מכולם). קוראת לפי בקשה בלבד מתוך תיבת ה-SMS של המכשיר (דורש הרשאת קריאת SMS בזמן ריצה, לא מאזינה ברקע).
 clipboard_read: מציגה את התוכן הנוכחי שמועתק בלוח ההעתקה של המכשיר כרגע, לפי בקשה בלבד (לא עוקבת/שומרת היסטוריה).
@@ -716,6 +718,8 @@ fun describe(a: MamiAction): String = when (a.type) {
     "screen_scroll_back" -> "לגלול אחורה במסך הנוכחי"
     "screen_long_press" -> "ללחוץ לחיצה ארוכה על \"${a.query}\""
     "screen_wait" -> "להמתין רגע שהמסך ייטען"
+    "highlight" -> "לסמן על המסך איפה ללחוץ: \"${a.query}\""
+    "last_tap" -> "לבדוק על מה לחצת לאחרונה"
     "screen_back" -> "ללחוץ \"חזרה\""
     "screen_home" -> "לחזור למסך הבית"
     "screen_recents" -> "לפתוח את האפליקציות האחרונות"
@@ -750,7 +754,8 @@ fun isSilent(a: MamiAction): Boolean =
         // אבל עדיין דורשות אישור (ראו autoKeyOf/isAuto - הן לא שם בכוונה).
         a.type == "whatsapp_reply" || a.type == "screen_tap" || a.type == "screen_type" ||
         a.type == "screen_scroll" || a.type == "screen_back" || a.type == "screen_home" || a.type == "screen_recents" ||
-        a.type == "screen_scroll_back" || a.type == "screen_long_press" || a.type == "screen_wait"
+        a.type == "screen_scroll_back" || a.type == "screen_long_press" || a.type == "screen_wait" ||
+        a.type == "highlight" || a.type == "last_tap"
 
 fun planText(p: List<MamiAction>): String {
     if (p.size == 1) return describe(p[0]) + "?"
@@ -874,6 +879,8 @@ fun runAction(context: Context, a: MamiAction): String {
             "screen_tap" -> {
                 val svc = MamiAccessibilityService.instance
                     ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                // מהבהבים עיגול על היעד כדי שהמשתמש יראה איפה נלחץ
+                if (Settings.canDrawOverlays(context)) svc.highlightText(a.query)
                 if (svc.tapText(a.query)) "לחצתי על \"${a.query}\"" else "לא מצאתי על המסך את \"${a.query}\""
             }
             "screen_type" -> {
@@ -914,6 +921,29 @@ fun runAction(context: Context, a: MamiAction): String {
             "screen_wait" -> {
                 // ההמתנה בפועל מתבצעת בתזמון הרצף (runSequence); כאן רק מדווחים.
                 "ממתינה רגע שהמסך ייטען"
+            }
+            "highlight" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                if (!Settings.canDrawOverlays(context)) {
+                    return "כדי לצייר על המסך איפה ללחוץ אני צריכה הרשאת \"הצגה מעל אפליקציות אחרות\". אפשר להפעיל אותה בהגדרות."
+                }
+                if (svc.highlightText(a.query, a.text.ifBlank { a.query }))
+                    "סימנתי על המסך איפה ללחוץ: \"${a.query}\""
+                else
+                    "לא מצאתי על המסך את \"${a.query}\" כדי לסמן אותו"
+            }
+            "last_tap" -> {
+                val txt = MamiAccessibilityService.lastTapText
+                val t = MamiAccessibilityService.lastTapTime
+                if (t == 0L) {
+                    "עדיין לא ראיתי לחיצות. (צריך שהרשאת הנגישות תהיה פעילה; אני רואה על מה לוחצים, לא את תנועת האצבע עצמה.)"
+                } else {
+                    val agoSec = ((System.currentTimeMillis() - t) / 1000).toInt()
+                    val kind = if (MamiAccessibilityService.lastTapLong) "לחיצה ארוכה" else "לחיצה"
+                    val what = if (txt.isBlank()) "אלמנט ללא טקסט" else "\"$txt\""
+                    "הלחיצה האחרונה שראיתי: $kind על $what, לפני $agoSec שניות"
+                }
             }
             "open_app" -> {
                 if (openApp(context, a.app)) "פתחתי את ${a.app}" else "לא מצאתי אפליקציה בשם ${a.app}"

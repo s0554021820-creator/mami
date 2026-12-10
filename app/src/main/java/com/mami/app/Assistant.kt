@@ -15,8 +15,9 @@ class MamiSessionService : VoiceInteractionSessionService() {
 class MamiSession(private val ctx: android.content.Context) : VoiceInteractionSession(ctx) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        val i = Intent(ctx, MainActivity::class.java)
-            .putExtra("listen", true)
+        // פותחים את חלונית העוזר הקטנה (כמו Gemini Live) מעל האפליקציה הנוכחית,
+        // במקום לפתוח את כל מסך מאמי.
+        val i = Intent(ctx, AssistActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         try {
             startAssistantActivity(i)
