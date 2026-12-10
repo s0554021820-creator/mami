@@ -68,6 +68,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -181,15 +183,26 @@ contacts_search_google: query שם לחיפוש באנשי הקשר של חשב�
 אם המשתמש מבקשת אחת מהפעולות האלה (drive/calendar/gmail) ולא מחוברת לגוגל, אל תמציאי תשובה - הפעולה עצמה תחזיר הודעה מתאימה.
 אל תמציאי מספרי טלפון או מידע עדכני."""
 
-// פלטה מרוסנת יותר - רקע ניטרלי שקט (לא כחול רווי), כדי שהצבע הבולט היחיד
-// יישאר הגרדיאנט הצבעוני של מאמי עצמה (האורב) ולא יתחרה בו שום דבר אחר.
-val BgColor: Color get() = if (MamiTheme.light) Color(0xFFF2F2F7) else Color(0xFF0D0C16)
-val BgColorBottom: Color get() = if (MamiTheme.light) Color.White else Color(0xFF0D0C16)
-val SurfaceColor: Color get() = if (MamiTheme.light) Color.White else Color(0xFF171629)
-// משטח "זכוכית" (glassSurface) - קצת יותר כהה/בהיר מ-SurfaceColor הרגיל כדי
-// שתהיה היררכיה ברורה בין שכבות מרחפות (סרגל עליון, שורת קלט) לתוכן שמתחתן.
-val SurfaceGlass: Color get() = if (MamiTheme.light) Color(0xFFFFFFFF) else Color(0xFF1C1A30)
-val BubbleColor: Color get() = if (MamiTheme.light) Color(0xFFECEDF2) else Color(0xFF2A2652)
+// הפונט של מאמי: Heebo - פונט עברי מעוצב (Google Fonts, רישיון OFL) שמוטמע
+// באפליקציה (res/font/heebo.ttf). פונט משתנה (variable) אחד שמכסה את כל
+// המשקלים - Compose בוחר את המשקל דרך ציר ה-wght לפי ה-FontWeight המבוקש.
+val MamiFontFamily = FontFamily(
+    Font(R.font.heebo, FontWeight.Normal),
+    Font(R.font.heebo, FontWeight.Medium),
+    Font(R.font.heebo, FontWeight.SemiBold),
+    Font(R.font.heebo, FontWeight.Bold)
+)
+
+// פלטה מרוסנת - רקע ניטרלי שקט כדי שהצבע הבולט היחיד יישאר האורב. במצב כהה
+// שכבות העומק מסודרות במונוטוניות עולה (רקע < משטח < זכוכית < בועה) כדי שכל
+// שכבה מרחפת תיקרא מעל זו שמתחתיה ותיתן תחושת עומק אמיתית.
+val BgColor: Color get() = if (MamiTheme.light) Color(0xFFF2F2F7) else Color(0xFF09080F)
+val BgColorBottom: Color get() = if (MamiTheme.light) Color.White else Color(0xFF0E0C1C)
+val SurfaceColor: Color get() = if (MamiTheme.light) Color.White else Color(0xFF16142C)
+// משטח "זכוכית" (glassSurface) - בהיר יותר מ-SurfaceColor הרגיל כדי שתהיה
+// היררכיה ברורה בין שכבות מרחפות (סרגל עליון, שורת קלט) לתוכן שמתחתן.
+val SurfaceGlass: Color get() = if (MamiTheme.light) Color(0xFFFFFFFF) else Color(0xFF211D40)
+val BubbleColor: Color get() = if (MamiTheme.light) Color(0xFFECEDF2) else Color(0xFF2A2658)
 val TextColor: Color get() = if (MamiTheme.light) Color(0xFF1C1C1E) else Color(0xFFEEEBFF)
 val SubColor: Color get() = if (MamiTheme.light) Color(0xFF6B6B70) else Color(0xFF8D8AAE)
 val AccentColor: Color get() = if (MamiTheme.light) MamiTheme.activePreset().a else lerp(MamiTheme.activePreset().a, Color.White, 0.38f)
@@ -204,7 +217,9 @@ fun mamiBackgroundBrush(): Brush {
     return if (MamiTheme.light) {
         Brush.verticalGradient(listOf(Color(0xFFF2F2F7), Color(0xFFF7F7FA), Color.White))
     } else {
-        Brush.verticalGradient(listOf(BgColor, BgColor))
+        // גרדיאנט עדין מאוד מלמעלה (כהה יותר) למטה (מעט בהיר יותר) - נותן עומק
+        // שקט למצב הכהה במקום רקע שטוח לגמרי.
+        Brush.verticalGradient(listOf(Color(0xFF09080F), Color(0xFF0E0C1C)))
     }
 }
 
@@ -1047,10 +1062,23 @@ class MainActivity : ComponentActivity() {
                     onSurface = TextColor
                 )
             } else {
-                darkColorScheme()
+                // מצב כהה תואם לטוקנים של מאמי, כדי שגם רכיבי Material (דיאלוגים,
+                // שדות טקסט) ישבו על אותה פלטה ולא יקפצו לסגול ברירת המחדל.
+                darkColorScheme(
+                    primary = OrbViolet,
+                    background = BgColor,
+                    surface = SurfaceColor,
+                    onBackground = TextColor,
+                    onSurface = TextColor
+                )
             }
+            // כל טקסט במאמי יורש את פונט Heebo אלא אם צוין אחרת.
             MaterialTheme(colorScheme = scheme) {
-                MamiScreen()
+                CompositionLocalProvider(
+                    LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = MamiFontFamily)
+                ) {
+                    MamiScreen()
+                }
             }
         }
     }

@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// מפתחות ה-AI נקראים מהסביבה (GitHub Secrets) בזמן בנייה. הערה: כל ערך שמוזרק
+// כאן מגיע בסוף לתוך ה-APK וניתן לחילוץ, לכן הדרך הבטוחה היא BYOK - שהמשתמש
+// מדביק מפתח משלו בהגדרות מאמי. ברירת מחדל ריקה כדי שלא יזלוג מפתח לכל מי שמחזיק APK.
 val groqKey: String = System.getenv("GROQ_API_KEY") ?: ""
 val claudeKey: String = System.getenv("CLAUDE_API_KEY") ?: ""
 val nvidiaKey: String = System.getenv("NVIDIA_API_KEY") ?: ""
@@ -16,25 +19,31 @@ android {
         applicationId = "com.mami.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
         buildConfigField("String", "GROQ_API_KEY", "\"$groqKey\"")
         buildConfigField("String", "CLAUDE_API_KEY", "\"$claudeKey\"")
         buildConfigField("String", "NVIDIA_API_KEY", "\"$nvidiaKey\"")
     }
 
+    // חתימה: הסיסמאות והמפתח נקראים מהסביבה (GitHub Secrets) ולא כתובים בקוד.
+    // ה-keystore עצמו לא נמצא במאגר - הוא מפוענח בזמן בנייה מתוך Secret.
     signingConfigs {
         create("mami") {
-            storeFile = rootProject.file("mami.keystore")
-            storePassword = "mamikey123"
-            keyAlias = "mami"
-            keyPassword = "mamikey123"
+            storeFile = rootProject.file(System.getenv("MAMI_KEYSTORE_FILE") ?: "mami.keystore")
+            storePassword = System.getenv("MAMI_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("MAMI_KEY_ALIAS") ?: "mami"
+            keyPassword = System.getenv("MAMI_KEY_PASSWORD") ?: ""
         }
     }
 
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("mami")
+            // משתמשים בחתימה המותאמת רק אם הוגדרו סיסמאות בסביבה; אחרת Gradle
+            // ישתמש ב-debug key הדיפולטי (לבנייה מקומית/בלי Secrets).
+            if (!System.getenv("MAMI_KEYSTORE_PASSWORD").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("mami")
+            }
         }
     }
 

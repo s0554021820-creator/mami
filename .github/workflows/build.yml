@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -16,22 +16,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Create signing key once
+      # ה-keystore לא נמצא במאגר יותר. אם הוגדר Secret בשם MAMI_KEYSTORE_B64
+      # (ה-keystore כ-base64) הוא מפוענח כאן; אחרת בונים עם debug key רגיל.
+      - name: Decode keystore
+        if: ${{ secrets.MAMI_KEYSTORE_B64 != '' }}
         run: |
-          if [ ! -f mami.keystore ]; then
-            keytool -genkeypair -keystore mami.keystore -storepass mamikey123 -keypass mamikey123 -alias mami -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mami, O=Mami, C=IL"
-            git config user.name "mami-bot"
-            git config user.email "mami-bot@users.noreply.github.com"
-            git add mami.keystore
-            git commit -m "Add signing key"
-            git push
-          fi
+          echo "${{ secrets.MAMI_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/mami.keystore"
+          echo "MAMI_KEYSTORE_FILE=$RUNNER_TEMP/mami.keystore" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
       - run: gradle assembleDebug --stacktrace --info
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          MAMI_KEYSTORE_PASSWORD: ${{ secrets.MAMI_KEYSTORE_PASSWORD }}
+          MAMI_KEY_ALIAS: ${{ secrets.MAMI_KEY_ALIAS }}
+          MAMI_KEY_PASSWORD: ${{ secrets.MAMI_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: mami-debug-apk

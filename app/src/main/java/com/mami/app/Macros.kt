@@ -357,10 +357,10 @@ fun Modifier.glassSurface(
 // סולם טיפוגרפיה עם מעקב (letter-spacing) ומרווח שורה (leading) ספציפיים לגודל:
 // טקסט גדול נדחס קצת כדי לא "להתפרק", טקסט קטן מתרווח כדי להישאר קריא.
 object MamiType {
-    val display = TextStyle(fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.SemiBold)
-    val title = TextStyle(fontSize = 19.sp, lineHeight = 25.sp, letterSpacing = (-0.2).sp, fontWeight = FontWeight.SemiBold)
-    val body = TextStyle(fontSize = 16.5.sp, lineHeight = 23.sp, letterSpacing = 0.sp)
-    val caption = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp, letterSpacing = 0.1.sp)
+    val display = TextStyle(fontFamily = MamiFontFamily, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.SemiBold)
+    val title = TextStyle(fontFamily = MamiFontFamily, fontSize = 19.sp, lineHeight = 25.sp, letterSpacing = (-0.2).sp, fontWeight = FontWeight.SemiBold)
+    val body = TextStyle(fontFamily = MamiFontFamily, fontSize = 16.5.sp, lineHeight = 23.sp, letterSpacing = 0.sp)
+    val caption = TextStyle(fontFamily = MamiFontFamily, fontSize = 12.5.sp, lineHeight = 17.sp, letterSpacing = 0.1.sp)
 }
 
 // לחיצה "חיה": מגיבה מיד על נגיעה (לא מחכה לשחרור), עם קפיץ שקט (critically
