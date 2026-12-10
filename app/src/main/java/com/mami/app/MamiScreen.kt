@@ -155,6 +155,16 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
 fun isBackground(a: MamiAction): Boolean =
     isSilent(a) || isAuto(a) || a.type == "create_button" || a.type == "add_skill"
 
+// כמה זמן להמתין *אחרי* צעד לפני הצעד הבא ברצף אוטומציה של שליטה באפליקציה.
+fun stepDelayMs(a: MamiAction): Long = when (a.type) {
+    "open_app", "open_url" -> 3200L           // לאפליקציה לוקח רגע להיפתח
+    "screen_wait" -> (a.query.toLongOrNull()?.times(1000) ?: 2500L).coerceIn(600L, 10000L)
+    "screen_type" -> 1500L
+    "screen_scroll", "screen_scroll_back" -> 1600L
+    "screen_long_press" -> 1500L
+    else -> 1800L                              // tap / back / home / recents
+}
+
 fun queryDisplayName(context: Context, uri: Uri): String? {
     return try {
         context.contentResolver.query(uri, null, null, null, null)?.use { c ->
@@ -540,16 +550,6 @@ fun MamiScreen() {
         fg.forEachIndexed { idx, a ->
             mainHandler.postDelayed({ runOne(a) }, idx * 2500L)
         }
-    }
-
-    // כמה זמן להמתין *אחרי* צעד לפני הצעד הבא ברצף אוטומציה.
-    fun stepDelayMs(a: MamiAction): Long = when (a.type) {
-        "open_app", "open_url" -> 3200L           // לאפליקציה לוקח רגע להיפתח
-        "screen_wait" -> (a.query.toLongOrNull()?.times(1000) ?: 2500L).coerceIn(600L, 10000L)
-        "screen_type" -> 1500L
-        "screen_scroll", "screen_scroll_back" -> 1600L
-        "screen_long_press" -> 1500L
-        else -> 1800L                              // tap / back / home / recents
     }
 
     fun needsContacts(list: List<MamiAction>): Boolean = list.any {
