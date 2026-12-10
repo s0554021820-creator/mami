@@ -91,7 +91,7 @@ class MamiNotificationListener : NotificationListenerService() {
             val intent = Intent()
             RemoteInput.addResultsToIntent(inputs, intent, bundle)
             return try {
-                pi.send(message.hashCode(), intent)
+                pi.send(null, message.hashCode(), intent)
                 true
             } catch (e: Exception) {
                 false

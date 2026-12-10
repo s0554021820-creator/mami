@@ -529,6 +529,37 @@ fun MamiScreen() {
         return k.isNotEmpty() && (autoState[k] ?: false)
     }
 
+    val smsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val who = pendingSmsQuery
+        pendingSmsQuery = null
+        if (who != null) {
+            if (granted) {
+                val list = readRecentSms(context, who, 10)
+                addMsg(
+                    false,
+                    if (list.isEmpty()) "לא מצאתי הודעות SMS" + (if (who.isNotBlank()) " מ" + who else "") + " (אולי אין התאמה למספר/שם)"
+                    else "הודעות SMS אחרונות" + (if (who.isNotBlank()) " מ" + who else "") + ":\n" +
+                        list.joinToString("\n") { "• " + it.address + ": " + it.body }
+                )
+            } else {
+                addMsg(false, "בלי הרשאת קריאת SMS אני לא יכולה להציג הודעות טקסט")
+            }
+        }
+    }
+
+    val scanLauncher = rememberLauncherForActivityResult(
+        com.journeyapps.barcodescanner.ScanContract()
+    ) { result ->
+        val content = result?.contents
+        if (content.isNullOrBlank()) {
+            addMsg(false, "לא נסרק כלום")
+        } else {
+            addMsg(false, "סרקתי: " + content)
+        }
+    }
+
     fun sendUserText(text: String, speak: Boolean) {
         val clean = text.trim()
         val attFile = attachedFile
@@ -1395,37 +1426,6 @@ fun MamiScreen() {
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
-
-    val smsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        val who = pendingSmsQuery
-        pendingSmsQuery = null
-        if (who != null) {
-            if (granted) {
-                val list = readRecentSms(context, who, 10)
-                addMsg(
-                    false,
-                    if (list.isEmpty()) "לא מצאתי הודעות SMS" + (if (who.isNotBlank()) " מ" + who else "") + " (אולי אין התאמה למספר/שם)"
-                    else "הודעות SMS אחרונות" + (if (who.isNotBlank()) " מ" + who else "") + ":\n" +
-                        list.joinToString("\n") { "• " + it.address + ": " + it.body }
-                )
-            } else {
-                addMsg(false, "בלי הרשאת קריאת SMS אני לא יכולה להציג הודעות טקסט")
-            }
-        }
-    }
-
-    val scanLauncher = rememberLauncherForActivityResult(
-        com.journeyapps.barcodescanner.ScanContract()
-    ) { result ->
-        val content = result?.contents
-        if (content.isNullOrBlank()) {
-            addMsg(false, "לא נסרק כלום")
-        } else {
-            addMsg(false, "סרקתי: " + content)
-        }
-    }
 
     val attachLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
