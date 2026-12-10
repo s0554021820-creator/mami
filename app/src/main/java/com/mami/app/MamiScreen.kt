@@ -150,6 +150,88 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
 fun isBackground(a: MamiAction): Boolean =
     isSilent(a) || isAuto(a) || a.type == "create_button" || a.type == "add_skill"
 
+fun queryDisplayName(context: Context, uri: Uri): String? {
+    return try {
+        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun copyUriToCache(context: Context, uri: Uri, suggestedName: String): File? {
+    return try {
+        val dir = File(context.cacheDir, "attach").also { it.mkdirs() }
+        val safe = suggestedName.ifBlank { "attachment" }.replace(Regex("[^A-Za-z0-9א-ת._ -]"), "_")
+        val out = File(dir, System.currentTimeMillis().toString() + "_" + safe)
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            out.outputStream().use { output -> input.copyTo(output) }
+        } ?: return null
+        out
+    } catch (e: Exception) {
+        null
+    }
+}
+
+// Builds Hebrew-language text describing the content of an attached file (image description/OCR
+// for pictures, extracted text for documents), to be folded into the user's question before
+// it's sent to askAI. Returns null if nothing useful could be read.
+fun attachmentContext(context: Context, file: File, keyNow: String): String? {
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: ""
+    return try {
+        if (mime.startsWith("image/")) {
+            val bmp = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+            val desc = describeImage(keyNow, bmp)
+            val ocr = extractTextFromImage(keyNow, bmp)
+            val parts = ArrayList<String>()
+            if (!desc.isNullOrBlank()) parts.add("תיאור התמונה: " + desc)
+            if (!ocr.isNullOrBlank() && !ocr.contains("אין טקסט בתמונה")) parts.add("טקסט שזוהה בתמונה:\n" + ocr)
+            if (parts.isEmpty()) null else parts.joinToString("\n\n")
+        } else {
+            val ext = file.extension.lowercase()
+            val text = if (ext == "pdf") {
+                pdfTextByOcr(file, keyNow)
+            } else if (ext in listOf("doc", "docx", "ppt", "pptx", "xls", "xlsx")) {
+                officeText(file)
+            } else {
+                readTextSafe(file, 20000)
+            }
+            if (text.isBlank()) null else text.take(20000)
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+// קורא קובץ שהמשתמש בחר (טקסט רגיל, Word/PowerPoint/Excel, או ZIP/.skill שמכיל
+// קובץ טקסט בפנים) ומחזיר את התוכן כדי להפוך אותו לסקיל חדש, בלי להקליד הכל ידנית.
+fun extractSkillTextFromFile(file: File): String {
+    val ext = file.extension.lowercase()
+    return try {
+        if (ext == "zip" || ext == "skill") {
+            java.util.zip.ZipFile(file).use { zf ->
+                val entries = java.util.Collections.list(zf.entries())
+                val textEntry = entries.firstOrNull {
+                    !it.isDirectory && (it.name.endsWith(".md", true) || it.name.endsWith(".txt", true))
+                }
+                if (textEntry != null) {
+                    zf.getInputStream(textEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }.take(20000)
+                } else {
+                    ""
+                }
+            }
+        } else if (ext in listOf("doc", "docx", "ppt", "pptx", "xls", "xlsx")) {
+            officeText(file).take(20000)
+        } else {
+            readTextSafe(file, 20000)
+        }
+    } catch (e: Exception) {
+        ""
+    }
+}
+
 @Composable
 fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -194,6 +276,14 @@ fun MamiScreen() {
     var speedyTasks by remember { mutableStateOf(SpeedyStore.load(context)) }
     var savedKey by remember { mutableStateOf(loadApiKey(prefs)) }
     var keyInput by remember { mutableStateOf("") }
+    var aiEngine by remember { mutableStateOf(prefs.getString("ai_engine", "groq") ?: "groq") }
+    var savedClaudeKey by remember { mutableStateOf(loadApiKey(prefs, "claude_api_key")) }
+    var claudeKeyInput by remember { mutableStateOf("") }
+    var claudeModelChoice by remember { mutableStateOf(prefs.getString("claude_model", CLAUDE_HAIKU_MODEL) ?: CLAUDE_HAIKU_MODEL) }
+    var savedNvidiaKey by remember { mutableStateOf(loadApiKey(prefs, "nvidia_api_key")) }
+    var nvidiaKeyInput by remember { mutableStateOf("") }
+    var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
+    var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq") }
     var factInput by remember { mutableStateOf("") }
     var facts by remember(accountEmail) { mutableStateOf(loadFacts(dataPrefs)) }
     var buttons by remember(accountEmail) { mutableStateOf(loadButtons(dataPrefs)) }
@@ -233,6 +323,9 @@ fun MamiScreen() {
     var directCall by remember { mutableStateOf(Direct.call) }
     var directSms by remember { mutableStateOf(Direct.sms) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
+    var attachedFile by remember { mutableStateOf<File?>(null) }
+    var attachedName by remember { mutableStateOf("") }
+    var attachBusy by remember { mutableStateOf(false) }
     val autoState = remember {
         mutableStateMapOf<String, Boolean>().also { m ->
             for (k in approvalItems) m[k.first] = prefs.getBoolean("auto_" + k.first, autoDefaults[k.first] ?: false)
@@ -424,21 +517,42 @@ fun MamiScreen() {
 
     fun sendUserText(text: String, speak: Boolean) {
         val clean = text.trim()
-        if (clean.isEmpty()) return
+        val attFile = attachedFile
+        val attName = attachedName
+        if (clean.isEmpty() && attFile == null) return
         val macro = buttons.firstOrNull {
             it.trigger.isNotBlank() && clean.contains(it.trigger.trim(), ignoreCase = true)
         }
-        val ask = macro?.command ?: clean
+        val ask = macro?.command ?: clean.ifBlank { "מה יש בקובץ הזה?" }
+        val displayText = if (attFile != null) {
+            (if (clean.isBlank()) "📎 $attName" else "$clean\n📎 $attName")
+        } else clean
         val hist = messages.takeLast(8)
-        addMsg(true, clean)
+        addMsg(true, displayText)
+        attachedFile = null
+        attachedName = ""
         pending = emptyList()
-        status = "חושבת..."
+        status = if (attFile != null) "קוראת את הקובץ המצורף..." else "חושבת..."
         val keyNow = savedKey
         val factsNow = facts
         val skillsNow = skillsFor(skills, ask)
         val deviceNow = deviceInfo(context)
+        val engineNow = aiEngine
+        val claudeKeyNow = savedClaudeKey
+        val claudeModelNow = claudeModelChoice
+        val nvidiaKeyNow = savedNvidiaKey
+        val nvidiaModelNow = nvidiaModelInput
+        val engineOrderNow = engineOrder
         Thread {
-            val raw = askAI(hist, ask, keyNow, factsNow, deviceNow, skillsNow)
+            val askForAI = if (attFile != null) {
+                val ctx = attachmentContext(context, attFile, keyNow)
+                if (ctx != null) {
+                    "המשתמש צירף קובץ בשם \"$attName\". זה תוכן הקובץ:\n$ctx\n\nבקשת המשתמש לגבי הקובץ: $ask"
+                } else {
+                    "$ask\n(לתשומת לבך: לא הצלחתי לקרוא את תוכן הקובץ המצורף \"$attName\")"
+                }
+            } else ask
+            val raw = askAI(hist, askForAI, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
             val parsed = parseReply(raw)
             val extras = ArrayList<String>()
             val toRun = ArrayList<MamiAction>()
@@ -453,6 +567,72 @@ fun MamiScreen() {
             var videoMergeReq: List<File>? = null
             for (act in parsed.actions.take(8)) {
                 when (act.type) {
+                    "calc" -> {
+                        val v = CalcEngine.tryEval(act.query)
+                        extras.add(
+                            if (v != null) "תוצאה מדויקת: " + CalcEngine.format(v)
+                            else "לא הצלחתי לחשב את הביטוי \"" + act.query + "\""
+                        )
+                    }
+                    "drive_search", "drive_read" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת לגוגל דרייב. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, DRIVE_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר לגוגל דרייב כרגע.")
+                            } else {
+                                val files = driveSearchFiles(token, act.query.ifBlank { ask })
+                                if (files.isEmpty()) {
+                                    extras.add("לא מצאתי קובץ מתאים בגוגל דרייב")
+                                } else if (act.type == "drive_search") {
+                                    extras.add("מצאתי בדרייב:\n" + files.joinToString("\n") { "• " + it.name })
+                                } else {
+                                    val f = files.first()
+                                    val content = driveReadFileText(token, f)
+                                    extras.add(
+                                        if (content.isBlank()) "מצאתי את \"" + f.name + "\" אבל לא הצלחתי לקרוא את התוכן שלו"
+                                        else "תוכן \"" + f.name + "\":\n" + content
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    "calendar_list" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת ליומן גוגל. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, CALENDAR_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר ליומן גוגל כרגע.")
+                            } else {
+                                val events = calendarUpcomingEvents(token)
+                                extras.add(
+                                    if (events.isEmpty()) "אין אירועים קרובים ביומן גוגל"
+                                    else "אירועים קרובים:\n" + events.joinToString("\n") { "• " + it.summary + " — " + it.start }
+                                )
+                            }
+                        }
+                    }
+                    "gmail_recent" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת לגוגל מייל. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, GMAIL_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר לגוגל מייל כרגע.")
+                            } else {
+                                val msgs = gmailRecentMessages(token, act.query)
+                                extras.add(
+                                    if (msgs.isEmpty()) "לא מצאתי מיילים מתאימים"
+                                    else "מיילים אחרונים:\n" + msgs.joinToString("\n\n") { "מאת: " + it.from + "\nנושא: " + it.subject + "\n" + it.snippet }
+                                )
+                            }
+                        }
+                    }
                     "weather" -> extras.add(fetchWeather(act.city, act.day))
                     "search" -> extras.add(searchWeb(act.query.ifBlank { ask }, keyNow))
                     "image" -> imagePrompt = act.query.ifBlank { act.text }.ifBlank { ask }
@@ -807,6 +987,48 @@ fun MamiScreen() {
         ActivityResultContracts.RequestPermission()
     ) { }
 
+    val attachLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            attachBusy = true
+            val name = queryDisplayName(context, uri) ?: uri.lastPathSegment ?: "קובץ מצורף"
+            Thread {
+                val f = copyUriToCache(context, uri, name)
+                mainHandler.post {
+                    attachBusy = false
+                    if (f != null) {
+                        attachedFile = f
+                        attachedName = name
+                    } else {
+                        status = "לא הצלחתי לצרף את הקובץ"
+                    }
+                }
+            }.start()
+        }
+    }
+
+    val skillImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val name = queryDisplayName(context, uri) ?: uri.lastPathSegment ?: "סקיל"
+            Thread {
+                val f = copyUriToCache(context, uri, name)
+                val content = if (f != null) extractSkillTextFromFile(f) else ""
+                mainHandler.post {
+                    if (content.isNotBlank()) {
+                        skillTitle = name.substringBeforeLast(".").take(40)
+                        skillText = content
+                        status = "הקובץ נטען - אפשר לערוך ולשמור למטה"
+                    } else {
+                        status = "לא מצאתי טקסט קריא בקובץ הזה"
+                    }
+                }
+            }.start()
+        }
+    }
+
     val authLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { r ->
@@ -901,7 +1123,7 @@ fun MamiScreen() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OrbDot(30.dp)
                                 Spacer(Modifier.width(10.dp))
-                                Text("מאמי", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Text("מאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.height(16.dp))
                             Row(
@@ -916,9 +1138,9 @@ fun MamiScreen() {
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                PlusIcon(Color.White)
+                                PlusIcon(TextColor)
                                 Spacer(Modifier.width(12.dp))
-                                Text("שיחה חדשה", color = Color.White, fontSize = 16.sp)
+                                Text("שיחה חדשה", color = TextColor, fontSize = 16.sp)
                             }
                             Spacer(Modifier.height(16.dp))
                             Text("היסטוריה", color = SubColor, fontSize = 13.sp)
@@ -978,35 +1200,53 @@ fun MamiScreen() {
                     }
                 }
             ) {
-                Column(modifier = Modifier.fillMaxSize().background(BgColor)) {
+                Column(modifier = Modifier.fillMaxSize().background(mamiBackgroundBrush())) {
                     val orbMode = if (listening) 1 else if (status.isNotBlank()) 2 else 0
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .clickable { scope.launch { drawerState.open() } },
+                                .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
+                                .clickable { showSettings = true },
                             contentAlignment = Alignment.Center
-                        ) { MenuIcon(Color.White) }
+                        ) {
+                            Text(
+                                (accountEmail.ifBlank { "מאמי" }).trim().take(1).uppercase(),
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         Column(
                             modifier = Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("מאמי", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("מאמי", color = TextColor, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                                Text(" ▾", color = SubColor, fontSize = 13.sp)
+                            }
                             if (accountEmail.isNotBlank()) {
                                 Text(accountEmail, color = SubColor, fontSize = 11.sp, maxLines = 1)
                             }
                         }
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
                                 .clickable { newChat() },
                             contentAlignment = Alignment.Center
-                        ) { PlusIcon(Color.White) }
+                        ) { PlusIcon(TextColor) }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { scope.launch { drawerState.open() } },
+                            contentAlignment = Alignment.Center
+                        ) { MenuIcon(TextColor) }
                     }
 
                     if (speedyTasks.isNotEmpty()) {
@@ -1112,6 +1352,26 @@ fun MamiScreen() {
                                 )
                             )
                             Text("מה עושים עכשיו?", color = SubColor, fontSize = 22.sp, fontWeight = FontWeight.Normal)
+                            Spacer(Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(BubbleColor)
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                ) {
+                                    Text("שיחה", color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .border(1.dp, SubColor.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
+                                        .clickable { addMsg(false, "מצב \"משימה\" עדיין לא זמין במאמי") }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                ) {
+                                    Text("משימה", color = SubColor, fontSize = 13.sp)
+                                }
+                            }
                             Spacer(Modifier.height(24.dp))
                             for (s2 in suggestions) {
                                 Box(
@@ -1181,6 +1441,41 @@ fun MamiScreen() {
                         }
                     )
 
+                    if (attachBusy || attachedFile != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(SurfaceColor)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("📎", fontSize = 16.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (attachBusy) "טוען קובץ..." else attachedName,
+                                color = TextColor,
+                                fontSize = 13.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (!attachBusy) {
+                                Text(
+                                    "✕",
+                                    color = SubColor,
+                                    fontSize = 15.sp,
+                                    modifier = Modifier
+                                        .clickable {
+                                            attachedFile = null
+                                            attachedName = ""
+                                        }
+                                        .padding(6.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1190,6 +1485,15 @@ fun MamiScreen() {
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { attachLauncher.launch("*/*") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("📎", fontSize = 18.sp, color = SubColor)
+                        }
                         TextField(
                             value = input,
                             onValueChange = { input = it },
@@ -1205,7 +1509,7 @@ fun MamiScreen() {
                                 disabledIndicatorColor = Color.Transparent
                             )
                         )
-                        if (input.isBlank()) {
+                        if (input.isBlank() && attachedFile == null) {
                             MicBox(listening = listening) { micStart() }
                         } else {
                             Box(
@@ -1240,11 +1544,11 @@ fun MamiScreen() {
                 ) {
                     Text(
                         "✕",
-                        color = Color.White,
+                        color = TextColor,
                         fontSize = 22.sp,
                         modifier = Modifier.clickable { showSettings = false }.padding(12.dp)
                     )
-                    Text("הגדרות", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text("הגדרות", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Column(
                     modifier = Modifier
@@ -1311,6 +1615,160 @@ fun MamiScreen() {
                         }
                     }) { Text("שמור מפתח") }
 
+                    SectionTitle("מנוע AI")
+                    Text("בחרי איזה מנוע עונה על השאלות שלך, או \"אוטומטי\" כדי שמאמי תעבור בעצמה למנוע הבא אם הראשון נכשל.", color = SubColor, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        for ((eng, label) in listOf("groq" to "Groq", "claude" to "Claude", "nvidia" to "NVIDIA", "auto" to "אוטומטי")) {
+                            Text(
+                                label,
+                                color = if (aiEngine == eng) AccentColor else TextColor,
+                                fontSize = 14.sp,
+                                fontWeight = if (aiEngine == eng) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.clickable {
+                                    aiEngine = eng
+                                    prefs.edit().putString("ai_engine", eng).apply()
+                                }
+                            )
+                        }
+                    }
+
+                    if (aiEngine == "claude" || aiEngine == "auto") {
+                        Spacer(Modifier.height(10.dp))
+                        Text("מפתח Claude:", color = TextColor, fontSize = 14.sp)
+                        Text(
+                            if (savedClaudeKey.isBlank()) "אין מפתח שמור" else "מפתח שמור ומוצפן: " + savedClaudeKey.take(10) + "...",
+                            color = SubColor,
+                            fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = claudeKeyInput,
+                            onValueChange = { claudeKeyInput = it },
+                            label = { Text("הדבק כאן מפתח Claude (sk-ant-...)") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = {
+                            val cleaned = claudeKeyInput.filter { !it.isWhitespace() }
+                            if (cleaned.isNotEmpty()) {
+                                saveApiKey(prefs, cleaned, "claude_api_key")
+                                savedClaudeKey = cleaned
+                                claudeKeyInput = ""
+                            }
+                        }) { Text("שמור מפתח Claude") }
+                        Spacer(Modifier.height(10.dp))
+                        Text("מודל Claude:", color = TextColor, fontSize = 14.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Haiku (זול ומהיר)",
+                                color = if (claudeModelChoice == CLAUDE_HAIKU_MODEL) AccentColor else TextColor,
+                                fontSize = 13.sp,
+                                modifier = Modifier
+                                    .padding(end = 10.dp)
+                                    .clickable {
+                                        claudeModelChoice = CLAUDE_HAIKU_MODEL
+                                        prefs.edit().putString("claude_model", CLAUDE_HAIKU_MODEL).apply()
+                                    }
+                            )
+                            Text(
+                                "Sonnet (חזק ויקר יותר)",
+                                color = if (claudeModelChoice == CLAUDE_SONNET_MODEL) AccentColor else TextColor,
+                                fontSize = 13.sp,
+                                modifier = Modifier.clickable {
+                                    claudeModelChoice = CLAUDE_SONNET_MODEL
+                                    prefs.edit().putString("claude_model", CLAUDE_SONNET_MODEL).apply()
+                                }
+                            )
+                        }
+                    }
+
+                    if (aiEngine == "nvidia" || aiEngine == "auto") {
+                        Spacer(Modifier.height(14.dp))
+                        Text("מפתח NVIDIA:", color = TextColor, fontSize = 14.sp)
+                        Text(
+                            if (savedNvidiaKey.isBlank()) "אין מפתח שמור" else "מפתח שמור ומוצפן: " + savedNvidiaKey.take(10) + "...",
+                            color = SubColor,
+                            fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = nvidiaKeyInput,
+                            onValueChange = { nvidiaKeyInput = it },
+                            label = { Text("הדבק כאן מפתח NVIDIA (nvapi-...)") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = {
+                            val cleaned = nvidiaKeyInput.filter { !it.isWhitespace() }
+                            if (cleaned.isNotEmpty()) {
+                                saveApiKey(prefs, cleaned, "nvidia_api_key")
+                                savedNvidiaKey = cleaned
+                                nvidiaKeyInput = ""
+                            }
+                        }) { Text("שמור מפתח NVIDIA") }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = nvidiaModelInput,
+                            onValueChange = {
+                                nvidiaModelInput = it
+                                prefs.edit().putString("nvidia_model", it.trim()).apply()
+                            },
+                            label = { Text("שם המודל ב-NVIDIA") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("ברירת מחדל: meta/llama-3.3-70b-instruct. אפשר להעתיק שם מודל אחר מהקטלוג שלהם.", color = SubColor, fontSize = 11.sp)
+                    }
+
+                    if (aiEngine == "auto") {
+                        Spacer(Modifier.height(14.dp))
+                        Text("סדר עדיפות (מופרד בפסיקים): claude,nvidia,groq", color = TextColor, fontSize = 14.sp)
+                        OutlinedTextField(
+                            value = engineOrder,
+                            onValueChange = {
+                                engineOrder = it
+                                prefs.edit().putString("engine_order", it.trim()).apply()
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("מאמי תנסה לפי הסדר הזה, ותעבור הלאה בשקט אם מנוע נכשל.", color = SubColor, fontSize = 11.sp)
+                    }
+
+                    SectionTitle("מחברים (גוגל דרייב, מייל, יומן)")
+                    var googleAccount by remember { mutableStateOf(googleSignedInAccount(context)) }
+                    val googleSignInLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        googleAccount = googleAccountFromResult(result.data) ?: googleAccount
+                    }
+                    if (googleAccount != null) {
+                        Text("מחוברת עם: " + (googleAccount?.email ?: ""), color = TextColor, fontSize = 14.sp)
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(onClick = {
+                            googleSignOut(context)
+                            googleAccount = null
+                        }) { Text("התנתקות") }
+                    } else {
+                        Text(
+                            "כדי שזה יעבוד, צריך קודם ליצור פרויקט ב-Google Cloud Console עם מזהה OAuth מסוג Android (שם חבילה com.mami.app). זה תהליך חד-פעמי מורכב קצת, מעבר למה שאפשר להסביר כאן בקצרה.",
+                            color = SubColor,
+                            fontSize = 11.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(onClick = {
+                            googleSignInLauncher.launch(googleSignInIntent(context))
+                        }) { Text("התחברות לחשבון גוגל") }
+                    }
+
                     SectionTitle("ברכה במסך הבית")
                     Text("ברירת מחדל: \"בוקר טוב\" / \"צהריים טובים\" וכו' לפי השעה. אפשר לקבוע טקסט קבוע משלך.", color = SubColor, fontSize = 12.sp)
                     OutlinedTextField(
@@ -1327,6 +1785,11 @@ fun MamiScreen() {
                     }) { Text("שמור ברכה") }
 
                     SectionTitle("מראה")
+                    SettingsSwitch("מסך בהיר (בסגנון Gemini)", MamiTheme.light) {
+                        MamiTheme.light = it
+                        prefs.edit().putBoolean("theme_light", it).apply()
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Text("בחר ערכת צבעים מוכנה, או \"מותאם אישית\" כדי לבחור כל צבע שתרצה.", color = SubColor, fontSize = 12.sp)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1570,6 +2033,11 @@ fun MamiScreen() {
 
                     SectionTitle("סקילים (הוראות אישיות)")
                     Text("טקסט שמאמי תקרא רק כשהכותרת שלו קשורה לשאלה, כדי לחסוך מכסה.", color = SubColor, fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = { skillImportLauncher.launch("*/*") }) {
+                        Text("ייבוא סקיל מקובץ (טקסט / Word / ZIP)")
+                    }
+                    Spacer(Modifier.height(6.dp))
                     for (sk in skills) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(sk.title, color = TextColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -1687,7 +2155,7 @@ fun MamiScreen() {
             ) {
                 MamiOrb(120.dp, 0)
                 Spacer(Modifier.height(16.dp))
-                Text("מאמי נעולה", color = Color.White, fontSize = 22.sp)
+                Text("מאמי נעולה", color = TextColor, fontSize = 22.sp)
                 Spacer(Modifier.height(6.dp))
                 Text("הקש כדי לפתוח", color = SubColor, fontSize = 14.sp)
             }
@@ -1722,7 +2190,7 @@ fun MamiScreen() {
     if (showSpeedy) {
         AlertDialog(
             containerColor = SurfaceColor,
-            titleContentColor = Color.White,
+            titleContentColor = TextColor,
             textContentColor = TextColor,
             onDismissRequest = { showSpeedy = false },
             confirmButton = {
