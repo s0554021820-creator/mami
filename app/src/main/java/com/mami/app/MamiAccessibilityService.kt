@@ -37,6 +37,12 @@ class MamiAccessibilityService : AccessibilityService() {
         @Volatile var lastTapX: Int = -1
         @Volatile var lastTapY: Int = -1
         @Volatile var lastTapLong: Boolean = false
+
+        // "מה מאמי רואה על המסך": טקסט המסך של האפליקציה האחרונה שהמשתמש היה בה
+        // (לפני שחלונית מאמי נפתחה מעליה), כדי שמאמי תוכל לעזור לגבי מה שמוצג.
+        @Volatile var lastAppPackage: String = ""
+        @Volatile var lastScreenText: String = ""
+        @Volatile var lastScreenTime: Long = 0L
     }
 
     override fun onServiceConnected() { instance = this }
@@ -67,9 +73,31 @@ class MamiAccessibilityService : AccessibilityService() {
             } catch (e: Exception) {
             }
         }
+        // מטמון תוכן המסך כשעוברים לאפליקציה אחרת (לא מאמי עצמה ולא המסך הבית/מערכת).
+        if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            try {
+                val pkg = event.packageName?.toString() ?: ""
+                if (pkg.isNotBlank() && pkg != packageName &&
+                    !pkg.contains("launcher") && pkg != "com.android.systemui") {
+                    val texts = readScreen()
+                    if (texts.isNotEmpty()) {
+                        lastAppPackage = pkg
+                        lastScreenText = texts.joinToString("\n").take(4000)
+                        lastScreenTime = System.currentTimeMillis()
+                    }
+                }
+            } catch (e: Exception) {
+            }
+        }
     }
 
     override fun onInterrupt() {}
+
+    // טקסט המסך הנוכחי אם זמין, אחרת האחרון שנקלט מאפליקציה אחרת.
+    fun snapshotScreenText(): String {
+        val now = try { readScreen().joinToString("\n").take(4000) } catch (e: Exception) { "" }
+        return if (now.isNotBlank()) now else lastScreenText
+    }
 
     // מצייר עיגול + חץ על הכפתור/טקסט המבוקש, כדי להראות למשתמש איפה ללחוץ.
     fun highlightText(text: String, label: String = text): Boolean {
