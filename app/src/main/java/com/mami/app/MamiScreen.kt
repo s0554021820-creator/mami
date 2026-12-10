@@ -122,7 +122,7 @@ val approvalItems = listOf(
     "open" to "פתיחת אפליקציות, אתרים וניווט",
     "call" to "שיחות טלפון",
     "sms" to "SMS",
-    "whatsapp" to "וואטסאפ (עדיין צריך ללחוץ שליחה)",
+    "whatsapp" to "וואטסאפ (נשלח אוטומטית אם מופעלת שליחה אוטומטית)",
     "whatsapp_reply" to "תשובה שקטה בוואטסאפ (נשלחת בפועל בלי לפתוח את האפליקציה)",
     "screen" to "פעולות על המסך (לחיצה/הקלדה/גלילה דרך הרשאת נגישות)",
     "email" to "מייל (עדיין צריך ללחוץ שליחה)",
@@ -370,6 +370,7 @@ fun MamiScreen() {
     var secureScreen by remember { mutableStateOf(prefs.getBoolean("secure_screen", false)) }
     var directCall by remember { mutableStateOf(Direct.call) }
     var directSms by remember { mutableStateOf(Direct.sms) }
+    var directWhatsapp by remember { mutableStateOf(Direct.whatsapp) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
     var attachedFile by remember { mutableStateOf<File?>(null) }
     var attachedName by remember { mutableStateOf("") }
@@ -2500,6 +2501,11 @@ fun MamiScreen() {
                         directSms = it
                         Direct.sms = it
                         prefs.edit().putBoolean("auto_sms_direct", it).apply()
+                    }
+                    SettingsSwitch("שליחת וואטסאפ אוטומטית בלי ללחוץ שליחה (דורש הרשאת נגישות)", directWhatsapp) {
+                        directWhatsapp = it
+                        Direct.whatsapp = it
+                        prefs.edit().putBoolean("auto_whatsapp_direct", it).apply()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {

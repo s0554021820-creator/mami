@@ -323,6 +323,7 @@ object MamiTheme {
 object Direct {
     var call = false
     var sms = false
+    var whatsapp = false
 }
 
 // ===== שפת עיצוב בהשראת אפל: חומר (material), טיפוגרפיה מדויקת, תנועה טבעית =====

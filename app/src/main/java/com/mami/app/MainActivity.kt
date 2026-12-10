@@ -843,7 +843,13 @@ fun runAction(context: Context, a: MamiAction): String {
                     ?: return "לא מצאתי את ${a.contact} באנשי הקשר"
                 val url = "https://wa.me/" + waNumber(phone) + "?text=" + Uri.encode(a.text)
                 launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                "פתחתי וואטסאפ עם ההודעה ל${a.contact}. לחץ על שליחה"
+                val svc = MamiAccessibilityService.instance
+                if (Direct.whatsapp && svc != null) {
+                    svc.tapWhatsAppSend { }
+                    "שולחת בוואטסאפ ל${a.contact}"
+                } else {
+                    "פתחתי וואטסאפ עם ההודעה ל${a.contact}. לחץ על שליחה"
+                }
             }
             "whatsapp_reply" -> {
                 if (a.contact.isBlank() || a.text.isBlank()) {
@@ -1043,6 +1049,7 @@ class MainActivity : ComponentActivity() {
         MamiTheme.customLight = prefs.getFloat("theme_light", 0.6f)
         Direct.call = prefs.getBoolean("auto_call_direct", false)
         Direct.sms = prefs.getBoolean("auto_sms_direct", false)
+        Direct.whatsapp = prefs.getBoolean("auto_whatsapp_direct", false)
         rescheduleAllReminders(this, prefs)
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true)
         if (prefs.getBoolean("secure_screen", false)) {

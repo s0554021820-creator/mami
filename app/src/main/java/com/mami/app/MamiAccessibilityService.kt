@@ -5,6 +5,8 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -78,6 +80,61 @@ class MamiAccessibilityService : AccessibilityService() {
 
     fun scrollForward(): Boolean =
         findScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
+
+    // לוחץ על כפתור "שלח" של וואטסאפ אחרי שהצ'אט נפתח עם ההודעה כבר מוכנה.
+    // מנסה קודם לפי מזהה-תצוגה (הכי אמין), ואם לא - לפי תיאור/טקסט בעברית/אנגלית.
+    // כי האפליקציה נפתחת ברקע ולוקח לה רגע לטעון, הניסיון חוזר כמה פעמים.
+    fun tapWhatsAppSend(onResult: (Boolean) -> Unit) {
+        val handler = Handler(Looper.getMainLooper())
+        val sendIds = listOf("com.whatsapp:id/send", "com.whatsapp.w4b:id/send")
+        val sendDescs = listOf("שלח", "שליחה", "Send", "send")
+        val maxTries = 8
+        var tries = 0
+        val runner = object : Runnable {
+            override fun run() {
+                tries++
+                var node: AccessibilityNodeInfo? = null
+                for (id in sendIds) {
+                    node = findByViewId(id)
+                    if (node != null) break
+                }
+                if (node == null) {
+                    for (d in sendDescs) {
+                        node = findSendByDesc(d)
+                        if (node != null) break
+                    }
+                }
+                if (node != null && tapNode(node)) {
+                    onResult(true)
+                } else if (tries < maxTries) {
+                    handler.postDelayed(this, 500)
+                } else {
+                    onResult(false)
+                }
+            }
+        }
+        // השהיה ראשונית כדי לתת לצ'אט להיטען
+        handler.postDelayed(runner, 1200)
+    }
+
+    private fun findByViewId(viewId: String): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        return root.findAccessibilityNodeInfosByViewId(viewId)?.firstOrNull { it.isVisibleToUser }
+            ?: root.findAccessibilityNodeInfosByViewId(viewId)?.firstOrNull()
+    }
+
+    // מחפש ספציפית כפתור שליחה: רק צומת לחיץ שהתיאור/טקסט שלו מתאים בדיוק,
+    // כדי לא ללחוץ בטעות על טקסט ההודעה עצמה שעשוי להכיל את המילה.
+    private fun findSendByDesc(desc: String): AccessibilityNodeInfo? {
+        var found: AccessibilityNodeInfo? = null
+        collect(rootInActiveWindow) { n ->
+            if (found == null && (n.isClickable || n.className?.contains("Button") == true)) {
+                val cd = n.contentDescription?.toString()?.trim()
+                if (cd != null && cd.equals(desc, ignoreCase = true)) found = n
+            }
+        }
+        return found
+    }
 
     fun doBack() = performGlobalAction(GLOBAL_ACTION_BACK)
     fun doHome() = performGlobalAction(GLOBAL_ACTION_HOME)
