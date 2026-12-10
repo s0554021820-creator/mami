@@ -6,4 +6,4 @@
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
     android:notificationTimeout="100"
-    android:description="מאמי משתמשת בהרשאה הזו כדי לקרוא, ללחוץ ולהקליד במסך לפי בקשה קולית שלך, עם אישור שלך לכל פעולה" />
+    android:description="@string/mami_accessibility_description" />
