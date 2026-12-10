@@ -754,6 +754,9 @@ fun MamiScreen() {
             var exportSlidesTitle = ""
             var docRequest: Pair<String, String>? = null
             var sheetRequest: Pair<String, String>? = null
+            var docxRequest: Pair<String, String>? = null // (title, content markdown-lite) -> Word
+            var xlsxRequest: Pair<String, String>? = null // (title, rows) -> Excel
+            var chartRequest: Triple<String, String, String>? = null // (kind, title, data)
             var noteOp: Pair<String, String>? = null // (op, value) op in "add","remove"
             var scanRequested = false
             var siteRequest: Pair<String, String>? = null
@@ -1036,6 +1039,9 @@ fun MamiScreen() {
                     "image" -> imagePrompt = act.query.ifBlank { act.text }.ifBlank { ask }
                     "export_pdf" -> docRequest = Pair(act.query.ifBlank { "מסמך" }, act.text.ifBlank { ask })
                     "export_csv" -> sheetRequest = Pair(act.query.ifBlank { "טבלה" }, act.text)
+                    "create_docx" -> docxRequest = Pair(act.query.ifBlank { "מסמך" }, act.text)
+                    "create_xlsx" -> xlsxRequest = Pair(act.query.ifBlank { "טבלה" }, act.text)
+                    "create_chart" -> chartRequest = Triple(act.app.ifBlank { "bar" }, act.query.ifBlank { "גרף" }, act.text)
                     "play_youtube" -> {
                         val q = act.query.ifBlank { ask }
                         val r = findYoutubeId(q)
@@ -1327,6 +1333,51 @@ fun MamiScreen() {
                     } else {
                         genDoc = f
                         addMsg(false, "המסמך \"" + dr.first + "\" מוכן ונשמר בתיקיית Documents/Mami")
+                    }
+                }
+                val dcx = docxRequest
+                if (dcx != null) {
+                    if (dcx.second.isBlank()) {
+                        addMsg(false, "לא קיבלתי תוכן ליצירת מסמך ה-Word")
+                    } else {
+                        val f = createDocx(context, dcx.first, dcx.second)
+                        if (f == null) {
+                            addMsg(false, "לא הצלחתי ליצור את מסמך ה-Word כרגע")
+                        } else {
+                            genDoc = f
+                            addMsg(false, "יצרתי מסמך Word: \"" + dcx.first + "\" (" + f.name + ") בתיקיית Documents/Mami.")
+                            shareFile(context, f)
+                        }
+                    }
+                }
+                val xls = xlsxRequest
+                if (xls != null) {
+                    if (xls.second.isBlank()) {
+                        addMsg(false, "לא קיבלתי נתונים ליצירת קובץ ה-Excel")
+                    } else {
+                        val f = createXlsx(context, xls.first, xls.second)
+                        if (f == null) {
+                            addMsg(false, "לא הצלחתי ליצור את קובץ ה-Excel כרגע (ודאי שיש שורות נתונים)")
+                        } else {
+                            genDoc = f
+                            addMsg(false, "יצרתי קובץ Excel: \"" + xls.first + "\" (" + f.name + ") בתיקיית Documents/Mami.")
+                            shareFile(context, f)
+                        }
+                    }
+                }
+                val ch = chartRequest
+                if (ch != null) {
+                    if (ch.third.isBlank()) {
+                        addMsg(false, "לא קיבלתי נתונים ליצירת הגרף")
+                    } else {
+                        val f = createChart(context, ch.first, ch.second, ch.third)
+                        if (f == null) {
+                            addMsg(false, "לא הצלחתי ליצור את הגרף כרגע (צריך שורות של \"תווית: ערך\")")
+                        } else {
+                            genDoc = f
+                            addMsg(false, "יצרתי גרף: \"" + ch.second + "\" (" + f.name + ") בתיקיית Documents/Mami.")
+                            shareFile(context, f)
+                        }
                     }
                 }
                 if (scanRequested) {
