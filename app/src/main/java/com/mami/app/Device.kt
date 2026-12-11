@@ -484,6 +484,51 @@ fun callSkillEndpoint(url: String, input: String, maxChars: Int = 6000): String?
     }
 }
 
+// כלי HTTP כללי - מאפשר למאמי לקרוא לכל API חיצוני באופן דינמי (GET/POST),
+// בלי צורך להגדיר מחבר מראש. מחזיר את גוף התשובה חתוך. חלק מיכולת ה"סוכן":
+// מאמי קוראת ל-API, מקבלת תוצאה וממשיכה.
+fun httpRequest(url: String, method: String, body: String, maxChars: Int = 6000): String {
+    return try {
+        val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
+        val m = method.trim().uppercase().ifBlank { if (body.isBlank()) "GET" else "POST" }
+        val conn = java.net.URL(fixed).openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = if (m in listOf("GET", "POST", "PUT", "DELETE", "PATCH")) m else "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("User-Agent", "MamiApp/0.2")
+        conn.setRequestProperty("Accept", "application/json, text/plain, */*")
+        if (body.isNotBlank() && conn.requestMethod != "GET") {
+            conn.doOutput = true
+            val isJson = body.trim().startsWith("{") || body.trim().startsWith("[")
+            conn.setRequestProperty("Content-Type", if (isJson) "application/json; charset=utf-8" else "text/plain; charset=utf-8")
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val resp = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        conn.disconnect()
+        if (resp.isBlank()) "קוד תשובה $code (גוף ריק)" else "קוד $code:\n" + resp.trim().take(maxChars)
+    } catch (e: Exception) {
+        "הקריאה ל-API נכשלה: " + (e.message ?: "שגיאה")
+    }
+}
+
+// שמירת קוד לקובץ אמיתי בתיקיית Documents/Mami, שאפשר לפתוח/לשתף/להמשיך לפתח.
+fun saveCodeFile(name: String, code: String): File? {
+    return try {
+        if (code.isBlank()) return null
+        val safe = name.trim().replace("/", "_").ifBlank { "code_" + System.currentTimeMillis() }
+        val finalName = if (safe.contains(".")) safe else "$safe.txt"
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Mami")
+        dir.mkdirs()
+        val f = File(dir, finalName)
+        f.writeText(code, Charsets.UTF_8)
+        if (f.length() < 1) null else f
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun createWebsiteFile(title: String, htmlContent: String): File? {
     return try {
         if (htmlContent.isBlank()) return null
@@ -685,7 +730,55 @@ fun generateQrCode(content: String, size: Int = 700, wantBarcode: Boolean = fals
     }
 }
 
-fun fetchImage(prompt: String, highQuality: Boolean = false): File? {
+// יצירת תמונה דרך NVIDIA (מודל FLUX) - איכות גבוהה כשיש מפתח NVIDIA.
+// מחזיר File או null (אז נופלים חזרה ל-pollinations).
+fun fetchImageNvidia(prompt: String, key: String, highQuality: Boolean = false): File? {
+    if (key.isBlank()) return null
+    return try {
+        val side = if (highQuality) 1024 else 768
+        val body = org.json.JSONObject().apply {
+            put("prompt", prompt)
+            put("width", side)
+            put("height", side)
+            put("steps", if (highQuality) 50 else 30)
+            put("seed", (0..999999).random())
+        }.toString()
+        val conn = java.net.URL("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev")
+            .openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 20000
+        conn.readTimeout = 180000
+        conn.doOutput = true
+        conn.setRequestProperty("Authorization", "Bearer " + key)
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Accept", "application/json")
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        try {
+            if (conn.responseCode !in 200..299) return null
+            val resp = conn.inputStream.bufferedReader().use { it.readText() }
+            val arts = org.json.JSONObject(resp).optJSONArray("artifacts") ?: return null
+            if (arts.length() == 0) return null
+            var b64 = arts.getJSONObject(0).optString("base64", "")
+            if (b64.isBlank()) return null
+            val comma = b64.indexOf(",")
+            if (b64.startsWith("data:") && comma > 0) b64 = b64.substring(comma + 1)
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Mami")
+            dir.mkdirs()
+            val f = File(dir, "mami_" + System.currentTimeMillis() + ".jpg")
+            f.outputStream().use { it.write(bytes) }
+            if (f.length() < 1000) null else f
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun fetchImage(prompt: String, highQuality: Boolean = false, nvidiaKey: String = ""): File? {
+    // קודם מנסים NVIDIA (איכות גבוהה) אם יש מפתח, אחרת / כגיבוי - pollinations החינמי.
+    fetchImageNvidia(prompt, nvidiaKey, highQuality)?.let { return it }
     return try {
         val enc = Uri.encode(prompt)
         val side = if (highQuality) 1536 else 1024

@@ -159,7 +159,7 @@ fun isBackground(a: MamiAction): Boolean =
 // זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
 fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
-    "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code"
+    "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request"
 )
 
 fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = try {
@@ -176,6 +176,7 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = t
         "date_calc" -> dateCalc(a.query.ifBlank { fallbackAsk }) ?: "תאריך לא תקין"
         "calc" -> CalcEngine.tryEval(a.query)?.let { "תוצאה: " + CalcEngine.format(it) } ?: "חישוב נכשל"
         "run_code" -> CodeRunner.run(a.text.ifBlank { a.query })
+        "http_request" -> httpRequest(a.url.ifBlank { a.query }, a.app, a.text)
         else -> null
     }
 } catch (e: Exception) {
@@ -819,6 +820,7 @@ fun MamiScreen() {
             var openFolder: File? = null
             var imagePrompt: String? = null
             var imageRefReq: String? = null
+            var shareReq: Pair<List<File>, String>? = null
             var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
             var qrWantBarcode = false
@@ -1201,6 +1203,13 @@ fun MamiScreen() {
                     }
                     "image" -> imagePrompt = act.query.ifBlank { act.text }.ifBlank { ask }
                     "image_ref" -> imageRefReq = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "save_code" -> {
+                        val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
+                        extras.add(
+                            if (f == null) "לא הצלחתי לשמור את הקוד"
+                            else "שמרתי את הקוד בקובץ \"" + f.name + "\" בתיקיית Documents/Mami ✅"
+                        )
+                    }
                     "set_wallpaper" -> wallpaperPrompt = act.query.ifBlank { act.text }
                     "export_pdf" -> docRequest = Pair(act.query.ifBlank { "מסמך" }, act.text.ifBlank { ask })
                     "export_csv" -> sheetRequest = Pair(act.query.ifBlank { "טבלה" }, act.text)
@@ -1307,13 +1316,24 @@ fun MamiScreen() {
                         }
                     }
                     "find_file", "list_folder", "open_file", "open_folder", "search_content", "play_folder",
-                    "rename_file", "copy_file", "move_file", "delete_file" -> {
+                    "rename_file", "copy_file", "move_file", "delete_file", "send_file" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
                             extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { ask }
-                            if (act.type == "rename_file") {
+                            if (act.type == "send_file") {
+                                var files = resolveFilesForOp(q)
+                                if (files.isEmpty()) {
+                                    // אין התאמה לפי שם - ננסה לפי מה שרואים בתמונה (אינדקס תמונות)
+                                    files = try { searchPhotoIndex(context, q).map { it.first } } catch (e: Exception) { emptyList() }
+                                }
+                                if (files.isEmpty()) {
+                                    extras.add("לא מצאתי קבצים מתאימים לשליחה עבור \"$q\"")
+                                } else {
+                                    shareReq = Pair(files, act.contact.ifBlank { act.app })
+                                }
+                            } else if (act.type == "rename_file") {
                                 extras.add(renameFileOp(q, act.text))
                             } else if (act.type == "copy_file") {
                                 extras.add(copyFilesOp(q, act.text.ifBlank { act.city }))
@@ -1420,7 +1440,7 @@ fun MamiScreen() {
                 if (ip != null) {
                     status = "יוצרת תמונה..."
                     Thread {
-                        val f = fetchImage(ip, imgHq)
+                        val f = fetchImage(ip, imgHq, nvidiaKeyNow)
                         mainHandler.post {
                             status = ""
                             if (f == null) {
@@ -1433,6 +1453,10 @@ fun MamiScreen() {
                     }.start()
                 } else {
                     status = ""
+                }
+                val sr = shareReq
+                if (sr != null) {
+                    addMsg(false, shareFilesTo(context, sr.first, sr.second))
                 }
                 val iref = imageRefReq
                 if (iref != null) {
@@ -1449,7 +1473,7 @@ fun MamiScreen() {
                         val prompt = if (!desc.isNullOrBlank())
                             iref + ". Reference subject appearance: " + desc + ". High quality, highly detailed, photographic."
                         else iref
-                        val f = fetchImage(prompt, true)
+                        val f = fetchImage(prompt, true, nvidiaKeyNow)
                         mainHandler.post {
                             status = ""
                             if (f == null) {
@@ -1473,7 +1497,7 @@ fun MamiScreen() {
                     val lastImg = genImage
                     Thread {
                         val f = if (useLast && lastImg != null) lastImg
-                            else fetchImage(wp.ifBlank { "beautiful abstract wallpaper" }, true)
+                            else fetchImage(wp.ifBlank { "beautiful abstract wallpaper" }, true, nvidiaKeyNow)
                         val ok = if (f != null) setWallpaperFromFile(context, f) else false
                         mainHandler.post {
                             status = ""

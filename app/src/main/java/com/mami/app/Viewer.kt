@@ -157,6 +157,50 @@ fun shareFile(context: Context, f: File) {
     }
 }
 
+// שיתוף קובץ אחד או כמה קבצים בבת אחת, עם אפשרות לכוון ליעד מסוים (וואטסאפ/מייל).
+// מחזיר הודעה בעברית לתצוגה. ה-target הוא טקסט חופשי (שם איש קשר/אפליקציה).
+fun shareFilesTo(context: Context, files: List<File>, target: String): String {
+    if (files.isEmpty()) return "לא מצאתי קבצים לשליחה"
+    val uris = ArrayList<android.net.Uri>()
+    for (f in files.take(30)) uriForFile(context, f)?.let { uris.add(it) }
+    if (uris.isEmpty()) return "לא הצלחתי להכין את הקבצים לשליחה (אולי הם לא בגלריה)"
+    val t = target.lowercase()
+    val pkg = when {
+        listOf("וואטסאפ", "ווצאפ", "whatsapp", "וואצאפ").any { t.contains(it) } -> "com.whatsapp"
+        listOf("טלגרם", "telegram").any { t.contains(it) } -> "org.telegram.messenger"
+        listOf("מייל", "אימייל", "gmail", "email", "ג'ימייל", "גימייל").any { t.contains(it) } -> "com.google.android.gm"
+        else -> null
+    }
+    val intent = if (uris.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]).setType(mimeOf(files[0]))
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE)
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            .setType("*/*")
+    }
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        if (pkg != null) {
+            intent.setPackage(pkg)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        } else {
+            context.startActivity(Intent.createChooser(intent, "שליחה").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        val names = files.take(30).joinToString(", ") { it.name }
+        return "פתחתי שליחה של " + uris.size + " קבצים" + (if (pkg != null) " ל" + target else "") + " — בחר את איש הקשר ולחץ שליחה. (" + names + ")"
+    } catch (e: Exception) {
+        // אם האפליקציה המבוקשת לא מותקנת - ננסה בורר כללי
+        return try {
+            intent.setPackage(null)
+            context.startActivity(Intent.createChooser(intent, "שליחה").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "פתחתי שליחה של " + uris.size + " קבצים — בחר לאן לשלוח."
+        } catch (e2: Exception) {
+            "לא הצלחתי לפתוח שליחה"
+        }
+    }
+}
+
 fun readTextSafe(f: File, maxBytes: Int = 600000): String {
     return try {
         val bytes = f.readBytes()
