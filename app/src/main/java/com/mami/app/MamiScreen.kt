@@ -159,7 +159,7 @@ fun isBackground(a: MamiAction): Boolean =
 // זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
 fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
-    "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc"
+    "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code"
 )
 
 fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = try {
@@ -175,6 +175,7 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = t
         "convert_units" -> UnitConverter.convert(a.query.ifBlank { fallbackAsk }) ?: "לא הבנתי את ההמרה"
         "date_calc" -> dateCalc(a.query.ifBlank { fallbackAsk }) ?: "תאריך לא תקין"
         "calc" -> CalcEngine.tryEval(a.query)?.let { "תוצאה: " + CalcEngine.format(it) } ?: "חישוב נכשל"
+        "run_code" -> CodeRunner.run(a.text.ifBlank { a.query })
         else -> null
     }
 } catch (e: Exception) {
@@ -937,6 +938,9 @@ fun MamiScreen() {
                     }
                     "scan_code" -> scanRequested = true
                     "build_site" -> siteRequest = Pair(act.query.ifBlank { "אתר" }, act.text)
+                    "make_game", "make_animation", "make_graphic" ->
+                        siteRequest = Pair(act.query.ifBlank { "יצירה" }, act.text)
+                    "run_code" -> extras.add("תוצאת הקוד:\n" + CodeRunner.run(act.text.ifBlank { act.query }))
                     "create_video" -> videoRequest = Pair(act.query.ifBlank { ask }, act.text)
                     "video_scene" -> {
                         if (videoScenes == null) videoScenes = ArrayList()
