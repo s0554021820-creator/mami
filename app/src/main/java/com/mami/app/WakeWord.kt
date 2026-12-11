@@ -414,7 +414,8 @@ class WakeWordService : Service() {
                     "drive_search", "drive_read", "calendar_list", "gmail_recent",
                     "summarize", "forget", "read_aloud", "compass", "noise_meter", "deep_research",
                     "clone_site", "build_site", "make_game", "make_animation",
-                    "make_graphic", "location_reminder_add", "location_reminder_remove", "location_reminder_list"
+                    "make_graphic", "location_reminder_add", "location_reminder_remove", "location_reminder_list",
+                    "schedule_action_add", "schedule_action_remove", "schedule_action_list"
                 )
                 val toRun = ArrayList<MamiAction>()
                 val toOpen = ArrayList<MamiAction>()

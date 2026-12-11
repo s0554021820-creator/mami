@@ -823,6 +823,8 @@ fun MamiScreen() {
             var compassReq = false
             var noiseReq = false
             var deepResearchReq: String? = null // נושא למחקר מעמיק
+            var schedAddReq: SchedAction? = null // פעולה מתוזמנת להוספה
+            var schedRemoveReq: String? = null // טקסט לזיהוי פעולה מתוזמנת להסרה
             var geoReminderReq: Triple<String, String, Boolean>? = null // (מקום, טקסט, בהגעה?)
             var geoRemoveReq: String? = null // טקסט/מקום לזיהוי תזכורת מיקום להסרה
             var reminderOp: Pair<String, String>? = null // (op, value) op in "add" (value=time|text), "add_briefing" (value=time|city), "remove" (value=query)
@@ -1140,6 +1142,37 @@ fun MamiScreen() {
                             if (geos.isEmpty()) "אין לך תזכורות מיקום כרגע"
                             else "תזכורות המיקום שלך:\n" + geos.joinToString("\n") {
                                 (if (it.onEnter) "בהגעה ל" else "ביציאה מ") + it.place + " - " + it.text
+                            }
+                        )
+                    }
+                    "schedule_action_add" -> {
+                        val command = act.text.ifBlank { act.query }.trim()
+                        if (command.isBlank()) {
+                            extras.add("מה לבצע בפעולה המתוזמנת?")
+                        } else {
+                            val once = act.day.trim().lowercase().let { it == "once" || it.contains("פעמי") || it.contains("חד") }
+                            schedAddReq = when {
+                                act.seconds > 0 && act.time.isBlank() ->
+                                    SchedAction(System.currentTimeMillis(), command, false, "", System.currentTimeMillis() + act.seconds * 1000L)
+                                act.time.isNotBlank() && once ->
+                                    SchedAction(System.currentTimeMillis(), command, false, "", nextDailyTrigger(act.time) ?: 0L)
+                                act.time.isNotBlank() ->
+                                    SchedAction(System.currentTimeMillis(), command, true, act.time.trim(), 0L)
+                                else -> null
+                            }
+                            if (schedAddReq == null) extras.add("לא הבנתי מתי לבצע את הפעולה (שעה כמו 07:00, או \"בעוד X דקות\").")
+                        }
+                    }
+                    "schedule_action_remove" -> {
+                        val v = act.query.ifBlank { act.text }.trim()
+                        if (v.isNotBlank()) schedRemoveReq = v
+                    }
+                    "schedule_action_list" -> {
+                        val sas = loadSchedActions(prefs)
+                        extras.add(
+                            if (sas.isEmpty()) "אין לך פעולות מתוזמנות כרגע"
+                            else "הפעולות המתוזמנות שלך:\n" + sas.joinToString("\n") {
+                                (if (it.repeating) "כל יום " + it.time else "פעם אחת") + " - " + it.command
                             }
                         )
                     }
@@ -1730,6 +1763,34 @@ fun MamiScreen() {
                         addMsg(false, readAloud)
                         tts?.setLanguage(java.util.Locale("he", "IL"))
                         tts?.speak(readAloud.take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_read")
+                    }
+                }
+                val schedAdd = schedAddReq
+                if (schedAdd != null) {
+                    if (!schedAdd.repeating && schedAdd.fireAt <= System.currentTimeMillis()) {
+                        addMsg(false, "לא הבנתי מתי לבצע את הפעולה.")
+                    } else {
+                        val list = loadSchedActions(prefs) + schedAdd
+                        saveSchedActions(prefs, list)
+                        scheduleSchedAction(context, schedAdd)
+                        val whenTxt = if (schedAdd.repeating) "כל יום בשעה " + schedAdd.time
+                        else {
+                            val mins = ((schedAdd.fireAt - System.currentTimeMillis()) / 60000).toInt()
+                            if (mins >= 60) "בעוד כ-" + (mins / 60) + " שעות" else "בעוד כ-" + maxOf(1, mins) + " דקות"
+                        }
+                        addMsg(false, "קבעתי פעולה מתוזמנת " + whenTxt + ": \"" + schedAdd.command + "\". אבצע אותה אוטומטית כשיגיע הזמן.")
+                    }
+                }
+                val schedRemove = schedRemoveReq
+                if (schedRemove != null) {
+                    val all = loadSchedActions(prefs)
+                    val match = all.firstOrNull { it.command.contains(schedRemove, ignoreCase = true) }
+                    if (match == null) {
+                        addMsg(false, "לא מצאתי פעולה מתוזמנת שמתאימה ל\"" + schedRemove + "\".")
+                    } else {
+                        cancelSchedAction(context, match.id)
+                        saveSchedActions(prefs, all.filter { it.id != match.id })
+                        addMsg(false, "ביטלתי את הפעולה המתוזמנת: \"" + match.command + "\".")
                     }
                 }
                 val geoAdd = geoReminderReq

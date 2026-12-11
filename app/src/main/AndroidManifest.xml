@@ -119,6 +119,9 @@
             android:name=".ProximityReceiver"
             android:exported="false" />
         <receiver
+            android:name=".ScheduledActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".BootReceiver"
             android:exported="false">
             <intent-filter>
