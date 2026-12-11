@@ -763,6 +763,7 @@ fun MamiScreen() {
             var scanRequested = false
             var siteRequest: Pair<String, String>? = null
             var cloneSiteReq: Pair<String, String>? = null // (url, שינויים/תוספות)
+            var summarizeReq: String? = null // מקור לסיכום: notifications / whatsapp / screen
             var reminderOp: Pair<String, String>? = null // (op, value) op in "add" (value=time|text), "add_briefing" (value=time|city), "remove" (value=query)
             var expenseOp: Triple<Double, String, String>? = null // (amount, category, note)
             var videoRequest: Pair<String, String>? = null // (topic, narration) - הסצנה האחרונה/בודדת
@@ -943,6 +944,21 @@ fun MamiScreen() {
                     "clone_site" -> cloneSiteReq = Pair(act.url.ifBlank { act.query }, act.text)
                     "make_game", "make_animation", "make_graphic" ->
                         siteRequest = Pair(act.query.ifBlank { "יצירה" }, act.text)
+                    "summarize" -> summarizeReq = act.query.ifBlank { act.text }.ifBlank { "notifications" }
+                    "forget" -> {
+                        val v = act.query.ifBlank { act.text }.trim()
+                        if (v.isBlank()) {
+                            extras.add("מה לשכוח?")
+                        } else {
+                            val before = facts.size
+                            facts = facts.filter { !it.contains(v, ignoreCase = true) }
+                            saveFacts(dataPrefs, facts)
+                            extras.add(
+                                if (facts.size < before) "שכחתי את מה שביקשת (" + (before - facts.size) + " פריטים)."
+                                else "לא מצאתי בזיכרון משהו שמתאים ל\"" + v + "\"."
+                            )
+                        }
+                    }
                     "run_code" -> extras.add("תוצאת הקוד:\n" + CodeRunner.run(act.text.ifBlank { act.query }))
                     "create_video" -> videoRequest = Pair(act.query.ifBlank { ask }, act.text)
                     "video_scene" -> {
@@ -1463,6 +1479,47 @@ fun MamiScreen() {
                                         addMsg(false, "בניתי אתר בהשראת " + cUrl + " ופתחתי אותו בדפדפן. הקובץ נשמר בתיקיית Documents/Mami/Websites.")
                                     }
                                 }
+                            }
+                        }.start()
+                    }
+                }
+                val summ = summarizeReq
+                if (summ != null) {
+                    val src = summ.trim().lowercase()
+                    // אוסף את החומר הגולמי לסיכום לפי המקור המבוקש
+                    val (label, rawText) = when {
+                        src.contains("whatsapp") || src.contains("וואטסאפ") || src.contains("הודע") || src.contains("טלגרם") || src.contains("מסנג") -> {
+                            val msgs = waMessagesNow.takeLast(40)
+                            "ההודעות האחרונות" to msgs.joinToString("\n") { "[" + it.app + "] " + it.sender + ": " + it.text }
+                        }
+                        src.contains("screen") || src.contains("מסך") -> {
+                            val svc = MamiAccessibilityService.instance
+                            "המסך הנוכחי" to (svc?.snapshotScreenText().orEmpty())
+                        }
+                        else -> {
+                            val notifs = loadAllNotifs(prefs).takeLast(40)
+                            "ההתראות האחרונות" to notifs.joinToString("\n") {
+                                "[" + it.app + "] " + it.sender + (if (it.text.isNotBlank()) ": " + it.text else "")
+                            }
+                        }
+                    }
+                    if (rawText.isBlank()) {
+                        addMsg(
+                            false,
+                            "אין לי כרגע " + label + " לסכם. (להתראות/הודעות צריך הרשאת גישה להתראות בהגדרות; לסיכום מסך צריך הרשאת נגישות.)"
+                        )
+                    } else {
+                        status = "מסכמת " + label + "..."
+                        Thread {
+                            val instruction = "סכמי בעברית, בקצרה וברור, את " + label + " הבאים. " +
+                                "תני סיכום חכם: מה הדברים החשובים, אם יש משהו שדורש תגובה או תשומת לב, וקבצי לפי נושא/שולח אם אפשר. " +
+                                "אל תמציאי. הנה החומר:\n\"\"\"\n" + rawText.take(6000) + "\n\"\"\"\n" +
+                                "החזירי say בלבד עם הסיכום, בלי actions."
+                            val raw2 = askAI(hist, instruction, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+                            val say = parseReply(raw2).say.ifBlank { "לא הצלחתי לסכם כרגע." }
+                            mainHandler.post {
+                                status = ""
+                                addMsg(false, say)
                             }
                         }.start()
                     }
