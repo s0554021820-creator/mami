@@ -99,6 +99,19 @@ class MamiAccessibilityService : AccessibilityService() {
         return if (now.isNotBlank()) now else lastScreenText
     }
 
+    // צילום מסך דרך פעולת המערכת (אנדרואיד 11+). התמונה נשמרת בגלריה אוטומטית ע"י המערכת.
+    fun takeScreenshotGlobal(): Boolean {
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     // מצייר עיגול + חץ על הכפתור/טקסט המבוקש, כדי להראות למשתמש איפה ללחוץ.
     fun highlightText(text: String, label: String = text): Boolean {
         val node = findByText(text) ?: return false

@@ -142,7 +142,7 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
     "whatsapp" -> "whatsapp"
     "whatsapp_reply" -> "whatsapp_reply"
     "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "screen_recents",
-    "screen_scroll_back", "screen_long_press", "screen_wait", "highlight", "last_tap" -> "screen"
+    "screen_scroll_back", "screen_long_press", "screen_wait", "highlight", "last_tap", "screenshot" -> "screen"
     "email" -> "email"
     "alarm", "timer" -> "alarm"
     "install_app" -> "install"
@@ -819,6 +819,7 @@ fun MamiScreen() {
             var siteRequest: Pair<String, String>? = null
             var cloneSiteReq: Pair<String, String>? = null // (url, שינויים/תוספות)
             var summarizeReq: String? = null // מקור לסיכום: notifications / whatsapp / screen
+            var readAloudReq: String? = null // טקסט להקראה בקול
             var geoReminderReq: Triple<String, String, Boolean>? = null // (מקום, טקסט, בהגעה?)
             var geoRemoveReq: String? = null // טקסט/מקום לזיהוי תזכורת מיקום להסרה
             var reminderOp: Pair<String, String>? = null // (op, value) op in "add" (value=time|text), "add_briefing" (value=time|city), "remove" (value=query)
@@ -1002,6 +1003,7 @@ fun MamiScreen() {
                     "make_game", "make_animation", "make_graphic" ->
                         siteRequest = Pair(act.query.ifBlank { "יצירה" }, act.text)
                     "summarize" -> summarizeReq = act.query.ifBlank { act.text }.ifBlank { "notifications" }
+                    "read_aloud" -> readAloudReq = act.text.ifBlank { act.query }
                     "forget" -> {
                         val v = act.query.ifBlank { act.text }.trim()
                         if (v.isBlank()) {
@@ -1562,42 +1564,92 @@ fun MamiScreen() {
                 val summ = summarizeReq
                 if (summ != null) {
                     val src = summ.trim().lowercase()
-                    // אוסף את החומר הגולמי לסיכום לפי המקור המבוקש
-                    val (label, rawText) = when {
-                        src.contains("whatsapp") || src.contains("וואטסאפ") || src.contains("הודע") || src.contains("טלגרם") || src.contains("מסנג") -> {
+                    // אילו מקורות לסכם. "הכל"/"all" או בקשה שמזכירה גם הודעות וגם מייל = הכל.
+                    val wantMail = src.contains("mail") || src.contains("מייל") || src.contains("אימייל") ||
+                        src.contains("ג'ימייל") || src.contains("גימייל") || src.contains("דואר")
+                    val wantWa = src.contains("whatsapp") || src.contains("וואטסאפ") || src.contains("הודע") ||
+                        src.contains("טלגרם") || src.contains("מסנג")
+                    val wantScreen = src.contains("screen") || src.contains("מסך")
+                    val wantAll = src.isBlank() || src.contains("all") || src.contains("הכל") ||
+                        src.contains("everything") || (wantMail && wantWa)
+                    // ברירת מחדל (לא צויין כלום מיוחד): התראות. "הכל" = הודעות + מייל + התראות.
+                    val useWa = wantWa || wantAll
+                    val useMail = wantMail || wantAll
+                    val useNotifs = wantAll || (!wantWa && !wantScreen && !wantMail)
+                    val useScreen = wantScreen
+
+                    status = "אוספת ומסכמת..."
+                    Thread {
+                        val blocks = ArrayList<String>()
+
+                        if (useWa) {
                             val msgs = waMessagesNow.takeLast(40)
-                            "ההודעות האחרונות" to msgs.joinToString("\n") { "[" + it.app + "] " + it.sender + ": " + it.text }
-                        }
-                        src.contains("screen") || src.contains("מסך") -> {
-                            val svc = MamiAccessibilityService.instance
-                            "המסך הנוכחי" to (svc?.snapshotScreenText().orEmpty())
-                        }
-                        else -> {
-                            val notifs = loadAllNotifs(prefs).takeLast(40)
-                            "ההתראות האחרונות" to notifs.joinToString("\n") {
-                                "[" + it.app + "] " + it.sender + (if (it.text.isNotBlank()) ": " + it.text else "")
+                            if (msgs.isNotEmpty()) {
+                                blocks.add("== הודעות (וואטסאפ/טלגרם/מסנג'ר) ==\n" +
+                                    msgs.joinToString("\n") { "[" + it.app + "] " + it.sender + ": " + it.text })
                             }
                         }
-                    }
-                    if (rawText.isBlank()) {
-                        addMsg(
-                            false,
-                            "אין לי כרגע " + label + " לסכם. (להתראות/הודעות צריך הרשאת גישה להתראות בהגדרות; לסיכום מסך צריך הרשאת נגישות.)"
-                        )
-                    } else {
-                        status = "מסכמת " + label + "..."
-                        Thread {
-                            val instruction = "סכמי בעברית, בקצרה וברור, את " + label + " הבאים. " +
-                                "תני סיכום חכם: מה הדברים החשובים, אם יש משהו שדורש תגובה או תשומת לב, וקבצי לפי נושא/שולח אם אפשר. " +
-                                "אל תמציאי. הנה החומר:\n\"\"\"\n" + rawText.take(6000) + "\n\"\"\"\n" +
-                                "החזירי say בלבד עם הסיכום, בלי actions."
+                        if (useMail) {
+                            val acc = googleSignedInAccount(context)
+                            if (acc != null) {
+                                val token = googleAccessToken(context, acc, GMAIL_SCOPE)
+                                if (token != null) {
+                                    val mails = gmailRecentMessages(token, "", 10)
+                                    if (mails.isNotEmpty()) {
+                                        blocks.add("== מיילים אחרונים ==\n" +
+                                            mails.joinToString("\n") { "מאת " + it.from + " | " + it.subject + ": " + it.snippet })
+                                    }
+                                }
+                            }
+                        }
+                        if (useNotifs) {
+                            val notifs = loadAllNotifs(prefs).takeLast(40)
+                            if (notifs.isNotEmpty()) {
+                                blocks.add("== התראות ==\n" + notifs.joinToString("\n") {
+                                    "[" + it.app + "] " + it.sender + (if (it.text.isNotBlank()) ": " + it.text else "")
+                                })
+                            }
+                        }
+                        if (useScreen) {
+                            val svc = MamiAccessibilityService.instance
+                            val sc = svc?.snapshotScreenText().orEmpty()
+                            if (sc.isNotBlank()) blocks.add("== המסך הנוכחי ==\n" + sc)
+                        }
+
+                        if (blocks.isEmpty()) {
+                            mainHandler.post {
+                                status = ""
+                                val hint = buildString {
+                                    append("אין לי כרגע חומר לסכם. ")
+                                    if (useMail) append("למייל צריך להתחבר לגוגל בהגדרות. ")
+                                    if (useWa || useNotifs) append("להודעות/התראות צריך הרשאת גישה להתראות. ")
+                                    if (useScreen) append("לסיכום מסך צריך הרשאת נגישות.")
+                                }
+                                addMsg(false, hint.trim())
+                            }
+                        } else {
+                            val material = blocks.joinToString("\n\n").take(8000)
+                            val instruction = "סכמי בעברית, בצורה ברורה ומאורגנת, את כל ההודעות וההתראות הבאות ממקורות שונים. " +
+                                "תני סיכום חכם ומאוחד: מה הדברים החשובים, מה דחוף או דורש תגובה, וקבצי לפי מקור/נושא/שולח. " +
+                                "אם יש כמה מקורות (הודעות, מייל, התראות) - ציני בקצרה מכל אחד. אל תמציאי. הנה החומר:\n\"\"\"\n" +
+                                material + "\n\"\"\"\n" + "החזירי say בלבד עם הסיכום, בלי actions."
                             val raw2 = askAI(hist, instruction, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
                             val say = parseReply(raw2).say.ifBlank { "לא הצלחתי לסכם כרגע." }
                             mainHandler.post {
                                 status = ""
                                 addMsg(false, say)
                             }
-                        }.start()
+                        }
+                    }.start()
+                }
+                val readAloud = readAloudReq
+                if (readAloud != null) {
+                    if (readAloud.isBlank()) {
+                        addMsg(false, "מה להקריא?")
+                    } else {
+                        addMsg(false, readAloud)
+                        tts?.setLanguage(java.util.Locale("he", "IL"))
+                        tts?.speak(readAloud.take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_read")
                     }
                 }
                 val geoAdd = geoReminderReq

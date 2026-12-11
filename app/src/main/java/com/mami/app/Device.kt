@@ -133,7 +133,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "dnd" ||
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
-        a.type == "camera" || a.type == "nearby"
+        a.type == "camera" || a.type == "nearby" || a.type == "app_usage"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -395,6 +395,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 "מחפשת $q בקרבת מקום ופותחת במפות"
             }
             "notifications_read" -> readNotifications(context, a.query)
+            "app_usage" -> appUsageToday(context)
             else -> null
         }
     } catch (e: Exception) {
@@ -1022,4 +1023,63 @@ fun readNotifications(context: Context, filter: String): String {
         sb.append("\n")
     }
     return sb.toString().trimEnd()
+}
+
+// זמן מסך היום - אילו אפליקציות היו הכי הרבה בשימוש (כמו "Screen Time" בסירי/אייפון).
+// דורש הרשאת "גישה לנתוני שימוש" מיוחדת; אם אין - פותח את מסך ההגדרה המתאים.
+fun appUsageToday(context: Context): String {
+    return try {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+        val cal = java.util.Calendar.getInstance()
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        val start = cal.timeInMillis
+        val now = System.currentTimeMillis()
+        val stats = usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY, start, now)
+        // מאחדים לפי חבילה (לפעמים יש כמה רשומות לאותה אפליקציה)
+        val byPkg = HashMap<String, Long>()
+        if (stats != null) {
+            for (s in stats) {
+                if (s.totalTimeInForeground > 0) {
+                    byPkg[s.packageName] = (byPkg[s.packageName] ?: 0L) + s.totalTimeInForeground
+                }
+            }
+        }
+        if (byPkg.isEmpty()) {
+            // אין נתונים = כנראה חסרה ההרשאה. פותחים את מסך ההגדרה.
+            launchIntent(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            return "כדי שאוכל להציג זמן מסך צריך להפעיל \"גישה לנתוני שימוש\" למאמי. פתחתי את המסך: מצא שם את מאמי והדלק, ואז בקש שוב."
+        }
+        val pm = context.packageManager
+        val top = byPkg.entries.sortedByDescending { it.value }.take(6)
+        val sb = StringBuilder("זמן המסך שלך היום (האפליקציות המובילות):\n")
+        var total = 0L
+        for ((pkg, ms) in top) {
+            total += ms
+            val label = try {
+                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            } catch (e: Exception) {
+                pkg
+            }
+            sb.append("• ").append(label).append(": ").append(fmtDuration(ms)).append("\n")
+        }
+        val allTotal = byPkg.values.sum()
+        sb.append("סה\"כ היום: ").append(fmtDuration(allTotal))
+        sb.toString()
+    } catch (e: Exception) {
+        "לא הצלחתי לקרוא את נתוני זמן המסך כרגע."
+    }
+}
+
+private fun fmtDuration(ms: Long): String {
+    val totalMin = ms / 60000
+    val h = totalMin / 60
+    val m = totalMin % 60
+    return when {
+        h > 0 && m > 0 -> h.toString() + " שעות ו-" + m + " דקות"
+        h > 0 -> h.toString() + " שעות"
+        else -> m.toString() + " דקות"
+    }
 }
