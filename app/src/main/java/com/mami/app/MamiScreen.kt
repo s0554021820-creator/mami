@@ -762,6 +762,7 @@ fun MamiScreen() {
             var noteOp: Pair<String, String>? = null // (op, value) op in "add","remove"
             var scanRequested = false
             var siteRequest: Pair<String, String>? = null
+            var cloneSiteReq: Pair<String, String>? = null // (url, שינויים/תוספות)
             var reminderOp: Pair<String, String>? = null // (op, value) op in "add" (value=time|text), "add_briefing" (value=time|city), "remove" (value=query)
             var expenseOp: Triple<Double, String, String>? = null // (amount, category, note)
             var videoRequest: Pair<String, String>? = null // (topic, narration) - הסצנה האחרונה/בודדת
@@ -939,6 +940,7 @@ fun MamiScreen() {
                     }
                     "scan_code" -> scanRequested = true
                     "build_site" -> siteRequest = Pair(act.query.ifBlank { "אתר" }, act.text)
+                    "clone_site" -> cloneSiteReq = Pair(act.url.ifBlank { act.query }, act.text)
                     "make_game", "make_animation", "make_graphic" ->
                         siteRequest = Pair(act.query.ifBlank { "יצירה" }, act.text)
                     "run_code" -> extras.add("תוצאת הקוד:\n" + CodeRunner.run(act.text.ifBlank { act.query }))
@@ -1421,6 +1423,48 @@ fun MamiScreen() {
                             browserUrl = "file://" + f.absolutePath
                             addMsg(false, "האתר \"" + site.first + "\" מוכן ונפתח בדפדפן של מאמי. הקובץ נשמר בתיקיית Documents/Mami/Websites")
                         }
+                    }
+                }
+                val clone = cloneSiteReq
+                if (clone != null) {
+                    val cUrl = fixUrl(clone.first) ?: clone.first
+                    if (cUrl.isBlank()) {
+                        addMsg(false, "לא קיבלתי כתובת אתר לשכפל (אמרי לי \"תבני אתר כמו ...\" עם הקישור).")
+                    } else {
+                        status = "קוראת את האתר ובונה כמוהו..."
+                        val extra = clone.second
+                        Thread {
+                            val content = fetchUrlText(cUrl, 12000)
+                            if (content.isNullOrBlank()) {
+                                mainHandler.post {
+                                    status = ""
+                                    addMsg(false, "לא הצלחתי לקרוא את האתר " + cUrl + " (ייתכן שהוא חוסם קריאה אוטומטית).")
+                                }
+                            } else {
+                                val instruction = "קראתי אתר ייחוס (" + cUrl + "). זה התוכן שלו:\n\"\"\"\n" + content + "\n\"\"\"\n" +
+                                    "בני עכשיו דף HTML אחד עצמאי ומלא (עם <!DOCTYPE html>, <meta charset=\"UTF-8\"> ו-viewport, CSS מוטמע ב-<style>, responsive, הכל בקובץ אחד בלי קבצים חיצוניים) שנראה ומרגיש דומה לאתר הזה: אותו מבנה, סקשנים, כותרות, טקסטים וסגנון כללי. " +
+                                    (if (extra.isNotBlank()) "בנוסף, שינויים שהמשתמש ביקש: " + extra + ". " else "") +
+                                    "החזירי JSON תקין עם action יחיד: {\"say\":\"בניתי אתר בהשראת האתר\",\"actions\":[{\"type\":\"build_site\",\"query\":\"כותרת האתר\",\"text\":\"כאן קוד ה-HTML המלא\"}]}"
+                                val raw = askAI(hist, instruction, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+                                val p = parseReply(raw)
+                                val siteAct = p.actions.firstOrNull {
+                                    it.type == "build_site" || it.type == "make_game" ||
+                                        it.type == "make_animation" || it.type == "make_graphic"
+                                }
+                                val html = (siteAct?.text ?: "").ifBlank { p.say }
+                                val f = createWebsiteFile((siteAct?.query ?: "").ifBlank { "אתר" }, html)
+                                mainHandler.post {
+                                    status = ""
+                                    if (f == null) {
+                                        addMsg(false, "קראתי את האתר אבל לא הצלחתי לבנות עותק כרגע. נסה שוב.")
+                                    } else {
+                                        genSite = f
+                                        browserUrl = "file://" + f.absolutePath
+                                        addMsg(false, "בניתי אתר בהשראת " + cUrl + " ופתחתי אותו בדפדפן. הקובץ נשמר בתיקיית Documents/Mami/Websites.")
+                                    }
+                                }
+                            }
+                        }.start()
                     }
                 }
                 val ro = reminderOp
