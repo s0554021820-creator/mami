@@ -215,6 +215,7 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             val prefs = context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
             rescheduleAllReminders(context, prefs)
+            registerAllGeoReminders(context, prefs)
         }
     }
 }

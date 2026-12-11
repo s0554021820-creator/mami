@@ -451,6 +451,43 @@ fun MamiScreen() {
         saveFacts(dataPrefs, facts)
     }
 
+    // קובעת תזכורת מיקום: מתרגמת שם מקום לקואורדינטות, שומרת, ורושמת התראת קרבה.
+    // רצה רק אחרי שיש הרשאת מיקום (המתקשר מוודא זאת).
+    fun startGeoReminder(place: String, text: String, onEnter: Boolean) {
+        if (place.isBlank()) {
+            addMsg(false, "לא הבנתי לאיזה מקום לקשר את התזכורת (למשל \"הבית\", \"העבודה\", כתובת או עיר).")
+            return
+        }
+        status = "מאתרת את המיקום..."
+        Thread {
+            val coords = geocodePlace(context, place)
+            mainHandler.post {
+                status = ""
+                if (coords == null) {
+                    addMsg(false, "לא מצאתי את \"" + place + "\" על המפה. נסה כתובת מדויקת יותר או עיר.")
+                    return@post
+                }
+                val item = GeoReminder(
+                    System.currentTimeMillis(), place, coords.first, coords.second,
+                    150f, text.ifBlank { (if (onEnter) "הגעת ל" else "יצאת מ") + place }, onEnter
+                )
+                val list = loadGeoReminders(prefs) + item
+                saveGeoReminders(prefs, list)
+                val ok = registerGeoReminder(context, item)
+                val dir = if (onEnter) "כשתגיע ל" else "כשתצא מ"
+                if (ok) {
+                    addMsg(
+                        false,
+                        "קבעתי: אזכיר לך " + dir + place + " \"" + item.text + "\".\n" +
+                            "טיפ: כדי שזה יעבוד גם כשמאמי סגורה, ודא שהרשאת המיקום מוגדרת \"אפשר כל הזמן\" בהגדרות האפליקציה."
+                    )
+                } else {
+                    addMsg(false, "שמרתי את התזכורת אבל לא הצלחתי להפעיל את מעקב המיקום (אולי חסרה הרשאת מיקום).")
+                }
+            }
+        }.start()
+    }
+
     fun newChat() {
         messages = emptyList()
         currentId = System.currentTimeMillis()
@@ -647,6 +684,24 @@ fun MamiScreen() {
         }
     }
 
+    // תזכורת מיקום שממתינה להרשאת מיקום: (מקום, טקסט, בהגעה?)
+    var pendingGeoReq by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
+    val geoPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val req = pendingGeoReq
+        pendingGeoReq = null
+        val granted = result[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (req != null) {
+            if (granted) {
+                startGeoReminder(req.first, req.second, req.third)
+            } else {
+                addMsg(false, "בלי הרשאת מיקום אני לא יכולה לקבוע תזכורת לפי מקום.")
+            }
+        }
+    }
+
     val scanLauncher = rememberLauncherForActivityResult(
         com.journeyapps.barcodescanner.ScanContract()
     ) { result ->
@@ -764,6 +819,8 @@ fun MamiScreen() {
             var siteRequest: Pair<String, String>? = null
             var cloneSiteReq: Pair<String, String>? = null // (url, שינויים/תוספות)
             var summarizeReq: String? = null // מקור לסיכום: notifications / whatsapp / screen
+            var geoReminderReq: Triple<String, String, Boolean>? = null // (מקום, טקסט, בהגעה?)
+            var geoRemoveReq: String? = null // טקסט/מקום לזיהוי תזכורת מיקום להסרה
             var reminderOp: Pair<String, String>? = null // (op, value) op in "add" (value=time|text), "add_briefing" (value=time|city), "remove" (value=query)
             var expenseOp: Triple<Double, String, String>? = null // (amount, category, note)
             var videoRequest: Pair<String, String>? = null // (topic, narration) - הסצנה האחרונה/בודדת
@@ -1057,6 +1114,25 @@ fun MamiScreen() {
                         extras.add(
                             if (remindersNow.isEmpty()) "אין לך תזכורות קבועות כרגע"
                             else "התזכורות הקבועות שלך:\n" + remindersNow.joinToString("\n") { it.time + " - " + it.text }
+                        )
+                    }
+                    "location_reminder_add" -> {
+                        val place = act.city.ifBlank { act.query }.trim()
+                        val onEnter = !(act.day.trim().lowercase().let { it == "exit" || it == "leave" } ||
+                            act.text.contains("כשאצא") || act.text.contains("ביציאה") || act.query.contains("כשאצא"))
+                        geoReminderReq = Triple(place, act.text.trim(), onEnter)
+                    }
+                    "location_reminder_remove" -> {
+                        val v = act.query.ifBlank { act.city }.ifBlank { act.text }.trim()
+                        if (v.isNotBlank()) geoRemoveReq = v
+                    }
+                    "location_reminder_list" -> {
+                        val geos = loadGeoReminders(prefs)
+                        extras.add(
+                            if (geos.isEmpty()) "אין לך תזכורות מיקום כרגע"
+                            else "תזכורות המיקום שלך:\n" + geos.joinToString("\n") {
+                                (if (it.onEnter) "בהגעה ל" else "ביציאה מ") + it.place + " - " + it.text
+                            }
                         )
                     }
                     "image" -> imagePrompt = act.query.ifBlank { act.text }.ifBlank { ask }
@@ -1522,6 +1598,36 @@ fun MamiScreen() {
                                 addMsg(false, say)
                             }
                         }.start()
+                    }
+                }
+                val geoAdd = geoReminderReq
+                if (geoAdd != null) {
+                    if (geoAdd.first.isBlank()) {
+                        addMsg(false, "לאיזה מקום לקשר את התזכורת? (למשל \"כשאגיע הביתה\", \"כשאצא מהעבודה\", או כתובת.)")
+                    } else if (!hasLocationPermission(context)) {
+                        pendingGeoReq = geoAdd
+                        geoPermLauncher.launch(
+                            arrayOf(
+                                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                android.Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    } else {
+                        startGeoReminder(geoAdd.first, geoAdd.second, geoAdd.third)
+                    }
+                }
+                val geoRemove = geoRemoveReq
+                if (geoRemove != null) {
+                    val all = loadGeoReminders(prefs)
+                    val match = all.firstOrNull {
+                        it.place.contains(geoRemove, ignoreCase = true) || it.text.contains(geoRemove, ignoreCase = true)
+                    }
+                    if (match == null) {
+                        addMsg(false, "לא מצאתי תזכורת מיקום שמתאימה ל\"" + geoRemove + "\".")
+                    } else {
+                        unregisterGeoReminder(context, match.id)
+                        saveGeoReminders(prefs, all.filter { it.id != match.id })
+                        addMsg(false, "ביטלתי את תזכורת המיקום של " + match.place + ".")
                     }
                 }
                 val ro = reminderOp

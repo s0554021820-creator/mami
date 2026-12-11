@@ -411,7 +411,9 @@ class WakeWordService : Service() {
                     "weather", "search", "play_youtube", "find_file", "list_folder", "open_file",
                     "open_folder", "search_content", "play_folder", "search_photos", "image",
                     "extract_text", "make_slides", "export_slides", "video_trim", "video_merge", "calc",
-                    "drive_search", "drive_read", "calendar_list", "gmail_recent"
+                    "drive_search", "drive_read", "calendar_list", "gmail_recent",
+                    "summarize", "forget", "clone_site", "build_site", "make_game", "make_animation",
+                    "make_graphic", "location_reminder_add", "location_reminder_remove", "location_reminder_list"
                 )
                 val toRun = ArrayList<MamiAction>()
                 val toOpen = ArrayList<MamiAction>()
