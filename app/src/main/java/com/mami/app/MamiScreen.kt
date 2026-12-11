@@ -1454,9 +1454,9 @@ fun MamiScreen() {
                 } else {
                     status = ""
                 }
-                val sr = shareReq
-                if (sr != null) {
-                    addMsg(false, shareFilesTo(context, sr.first, sr.second))
+                val shrReq = shareReq
+                if (shrReq != null) {
+                    addMsg(false, shareFilesTo(context, shrReq.first, shrReq.second))
                 }
                 val iref = imageRefReq
                 if (iref != null) {
