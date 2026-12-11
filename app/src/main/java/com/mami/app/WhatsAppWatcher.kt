@@ -74,6 +74,39 @@ fun saveWaMessages(p: android.content.SharedPreferences, list: List<WaMessage>) 
     p.edit().putString("wa_messages", arr.toString()).apply()
 }
 
+// ============================================================
+// פיד כללי של כל ההתראות מכל האפליקציות (לא רק הודעות) - כדי שמאמי תוכל "לקרוא לי
+// את ההתראות" ולסכם אותן, בדיוק כמו סירי. נשמר במכשיר, מוגבל ל-60 האחרונות.
+// כל התראה: title=sender, text=text, app=שם האפליקציה הקריא.
+// ============================================================
+fun loadAllNotifs(p: android.content.SharedPreferences): List<WaMessage> {
+    return try {
+        val arr = JSONArray(p.getString("all_notifs", "[]") ?: "[]")
+        (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            WaMessage(
+                o.optString("sender", ""),
+                o.optString("text", ""),
+                o.optLong("timestamp"),
+                o.optString("app", "")
+            )
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+fun saveAllNotifs(p: android.content.SharedPreferences, list: List<WaMessage>) {
+    val arr = JSONArray()
+    for (m in list.takeLast(60)) {
+        arr.put(
+            JSONObject().put("sender", m.sender).put("text", m.text)
+                .put("timestamp", m.timestamp).put("app", m.app)
+        )
+    }
+    p.edit().putString("all_notifs", arr.toString()).apply()
+}
+
 class MamiNotificationListener : NotificationListenerService() {
 
     companion object {
@@ -101,6 +134,10 @@ class MamiNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
+
+        // --- פיד התראות כללי (כל אפליקציה) לקריאה/סיכום, לא רק הודעות ---
+        captureGeneral(sbn, pkg)
+
         if (pkg != WA_PKG && pkg != WA_BIZ_PKG && pkg != TELEGRAM_PKG && pkg != MESSENGER_PKG) return
         val extras = sbn.notification.extras
         val sender = extras.getString(Notification.EXTRA_TITLE) ?: return
@@ -123,6 +160,39 @@ class MamiNotificationListener : NotificationListenerService() {
                     break
                 }
             }
+        }
+    }
+
+    // לוכד כל התראה (מכל אפליקציה) לפיד הכללי. מסנן רעש: ההתראות של מאמי עצמה,
+    // התראות מתמשכות/קבועות (מוזיקה, התקדמות), וסיכומי קבוצה בלי תוכן.
+    private fun captureGeneral(sbn: StatusBarNotification, pkg: String) {
+        try {
+            if (pkg == packageName) return
+            if (sbn.isOngoing) return
+            val n = sbn.notification ?: return
+            if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+            val extras = n.extras
+            val title = extras.getString(Notification.EXTRA_TITLE)?.trim().orEmpty()
+            val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+            if (title.isBlank() && text.isBlank()) return
+            if (Regex(".*\\d+ (new messages|הודעות חדשות|new notifications).*").matches(text)) return
+            val appLabel = readableAppName(pkg)
+            val prefs = getSharedPreferences("mami_prefs", MODE_PRIVATE)
+            val list = loadAllNotifs(prefs) + WaMessage(title, text, System.currentTimeMillis(), appLabel)
+            saveAllNotifs(prefs, list)
+        } catch (e: Exception) {
+            // התראה בודדת שנכשלה לא צריכה להפיל את השירות
+        }
+    }
+
+    private fun readableAppName(pkg: String): String {
+        val known = appNameFor(pkg)
+        if (known != pkg) return known
+        return try {
+            val pm = packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) {
+            pkg
         }
     }
 

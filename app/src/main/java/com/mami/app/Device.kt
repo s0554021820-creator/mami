@@ -130,7 +130,10 @@ fun readBackup(name: String): String? {
 fun isAuto(a: MamiAction): Boolean =
     a.type == "flashlight" || a.type == "volume" || a.type == "media" ||
         a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel" ||
-        a.type == "dnd"
+        a.type == "dnd" ||
+        // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
+        a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
+        a.type == "camera" || a.type == "nearby"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -361,6 +364,37 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     "נעלתי את המסך"
                 }
             }
+            "random" -> randomResult(a)
+            "world_time" -> worldTime(a.query.ifBlank { a.city })
+            "camera" -> {
+                val wantsVideo = a.query.trim().lowercase().let {
+                    it.contains("video") || it.contains("וידאו") || it.contains("סרטון")
+                }
+                val act = if (wantsVideo) {
+                    android.provider.MediaStore.INTENT_ACTION_VIDEO_CAMERA
+                } else {
+                    android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
+                }
+                launchIntent(context, Intent(act))
+                if (wantsVideo) "פתחתי את המצלמה לצילום וידאו" else "פתחתי את המצלמה"
+            }
+            "nearby" -> {
+                val q = a.query.ifBlank { a.text }
+                if (q.isBlank()) return "מה לחפש בקרבת מקום?"
+                // geo query פותח את אפליקציית המפות עם חיפוש סביב המיקום הנוכחי
+                val uri = Uri.parse("geo:0,0?q=" + Uri.encode(q))
+                val i = Intent(Intent.ACTION_VIEW, uri)
+                try {
+                    launchIntent(context, i)
+                } catch (e: Exception) {
+                    launchIntent(
+                        context,
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/" + Uri.encode(q)))
+                    )
+                }
+                "מחפשת $q בקרבת מקום ופותחת במפות"
+            }
+            "notifications_read" -> readNotifications(context, a.query)
             else -> null
         }
     } catch (e: Exception) {
@@ -869,4 +903,123 @@ fun readRecentSms(context: Context, who: String, maxResults: Int = 10): List<Sms
     } catch (_: Exception) {
     }
     return result
+}
+
+// ============================================================
+// יכולות בסגנון סירי: הגרלה (מטבע/קוביה/מספר/בחירה), שעה בעולם, קריאת התראות.
+// ============================================================
+
+// הגרלה: מטבע, קוביה, מספר אקראי בטווח, או בחירת אחד מרשימה.
+fun randomResult(a: MamiAction): String {
+    val q = a.query.trim().lowercase()
+    val text = a.text.trim()
+
+    // בחירה מתוך רשימה: "פיצה, סושי, המבורגר" (ב-text או ב-query עם פסיקים)
+    val listSource = when {
+        text.contains(",") || text.contains("،") || text.contains("|") -> text
+        q.contains("pick") || q.contains("בחר") || q.contains("choose") -> text
+        else -> ""
+    }
+    if (listSource.isNotBlank()) {
+        val opts = listSource.split(",", "،", "|", "\n").map { it.trim() }.filter { it.isNotBlank() }
+        if (opts.size >= 2) return "בחרתי: " + opts.random()
+    }
+
+    // מטבע
+    if (q.contains("coin") || q.contains("מטבע") || q.contains("עץ") || q.contains("פלי")) {
+        return if (Math.random() < 0.5) "יצא: עץ 🪙" else "יצא: פלי 🪙"
+    }
+
+    // קוביה (אפשר כמה קוביות דרך seconds, ברירת מחדל 1)
+    if (q.contains("dice") || q.contains("קוב")) {
+        val n = if (a.seconds in 1..10) a.seconds else 1
+        val rolls = (1..n).map { (1..6).random() }
+        return if (n == 1) "יצא: ${rolls[0]} 🎲"
+        else "יצא: " + rolls.joinToString(" + ") + " = " + rolls.sum() + " 🎲"
+    }
+
+    // מספר אקראי בטווח. טווח יכול להופיע ב-query או ב-text כ-"1-100" או "1 עד 100".
+    val rangeSrc = (q + " " + text)
+    val nums = Regex("-?\\d+").findAll(rangeSrc).map { it.value.toLong() }.toList()
+    val (lo, hi) = when {
+        nums.size >= 2 -> minOf(nums[0], nums[1]) to maxOf(nums[0], nums[1])
+        nums.size == 1 -> 1L to maxOf(1L, nums[0])
+        else -> 1L to 100L
+    }
+    val pick = (lo..hi).random()
+    return "מספר אקראי בין $lo ל-$hi: $pick"
+}
+
+// מיפוי שם עיר/מדינה (עברית/אנגלית) לאזור זמן.
+private val TIMEZONES: Map<String, String> = mapOf(
+    "ישראל" to "Asia/Jerusalem", "תל אביב" to "Asia/Jerusalem", "ירושלים" to "Asia/Jerusalem",
+    "israel" to "Asia/Jerusalem", "jerusalem" to "Asia/Jerusalem", "tel aviv" to "Asia/Jerusalem",
+    "ניו יורק" to "America/New_York", "new york" to "America/New_York", "ארהב" to "America/New_York",
+    "ארצות הברית" to "America/New_York", "usa" to "America/New_York", "washington" to "America/New_York",
+    "לוס אנגלס" to "America/Los_Angeles", "los angeles" to "America/Los_Angeles", "קליפורניה" to "America/Los_Angeles",
+    "שיקגו" to "America/Chicago", "chicago" to "America/Chicago",
+    "לונדון" to "Europe/London", "london" to "Europe/London", "אנגליה" to "Europe/London", "בריטניה" to "Europe/London",
+    "פריז" to "Europe/Paris", "paris" to "Europe/Paris", "צרפת" to "Europe/Paris",
+    "ברלין" to "Europe/Berlin", "berlin" to "Europe/Berlin", "גרמניה" to "Europe/Berlin",
+    "מוסקבה" to "Europe/Moscow", "moscow" to "Europe/Moscow", "רוסיה" to "Europe/Moscow",
+    "רומא" to "Europe/Rome", "rome" to "Europe/Rome", "איטליה" to "Europe/Rome",
+    "מדריד" to "Europe/Madrid", "madrid" to "Europe/Madrid", "ספרד" to "Europe/Madrid",
+    "טוקיו" to "Asia/Tokyo", "tokyo" to "Asia/Tokyo", "יפן" to "Asia/Tokyo",
+    "בייג'ינג" to "Asia/Shanghai", "beijing" to "Asia/Shanghai", "סין" to "Asia/Shanghai", "שנגחאי" to "Asia/Shanghai",
+    "דובאי" to "Asia/Dubai", "dubai" to "Asia/Dubai", "איחוד האמירויות" to "Asia/Dubai",
+    "הודו" to "Asia/Kolkata", "india" to "Asia/Kolkata", "דלהי" to "Asia/Kolkata", "mumbai" to "Asia/Kolkata",
+    "סידני" to "Australia/Sydney", "sydney" to "Australia/Sydney", "אוסטרליה" to "Australia/Sydney",
+    "סאו פאולו" to "America/Sao_Paulo", "brazil" to "America/Sao_Paulo", "ברזיל" to "America/Sao_Paulo",
+    "טורונטו" to "America/Toronto", "toronto" to "America/Toronto", "קנדה" to "America/Toronto",
+    "איסטנבול" to "Europe/Istanbul", "istanbul" to "Europe/Istanbul", "טורקיה" to "Europe/Istanbul",
+    "בנגקוק" to "Asia/Bangkok", "bangkok" to "Asia/Bangkok", "תאילנד" to "Asia/Bangkok"
+)
+
+fun worldTime(place: String): String {
+    val p = place.trim()
+    if (p.isBlank()) return "באיזו עיר לבדוק את השעה?"
+    val key = p.lowercase()
+    val zoneId = TIMEZONES[key]
+        ?: TIMEZONES.entries.firstOrNull { key.contains(it.key) || it.key.contains(key) }?.value
+        ?: return "לא מכירה את אזור הזמן של \"$p\". נסה עיר בירה גדולה או מדינה."
+    return try {
+        val zone = java.time.ZoneId.of(zoneId)
+        val now = java.time.ZonedDateTime.now(zone)
+        val timeStr = now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        val days = arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")
+        val dow = days[now.dayOfWeek.value % 7]
+        "השעה ב$p עכשיו $timeStr (יום $dow)"
+    } catch (e: Exception) {
+        "לא הצלחתי לחשב את השעה ב$p"
+    }
+}
+
+// קריאת ההתראות שנלכדו מכל האפליקציות (דורש הרשאת גישה להתראות).
+fun readNotifications(context: Context, filter: String): String {
+    val prefs = context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+    var all = loadAllNotifs(prefs)
+    if (all.isEmpty()) {
+        return "אין לי התראות שמורות עדיין. כדי שאוכל לקרוא לך התראות צריך להפעיל הרשאת \"גישה להתראות\" " +
+            "(הגדרות ← התראות ← גישה להתראות ← מאמי), ואז התראות חדשות שיגיעו יישמרו ואוכל להקריא אותן."
+    }
+    val f = filter.trim()
+    if (f.isNotBlank()) {
+        all = all.filter {
+            it.app.contains(f, ignoreCase = true) ||
+                it.sender.contains(f, ignoreCase = true) ||
+                it.text.contains(f, ignoreCase = true)
+        }
+        if (all.isEmpty()) return "לא מצאתי התראות שמתאימות ל\"$f\"."
+    }
+    val recent = all.takeLast(15).reversed()
+    val sb = StringBuilder("יש לך ${recent.size} התראות אחרונות:\n")
+    for (m in recent) {
+        val who = m.sender.ifBlank { m.app }
+        val from = if (m.app.isNotBlank() && m.app != who) " (${m.app})" else ""
+        val body = if (m.text.length > 120) m.text.take(120) + "…" else m.text
+        sb.append("• ").append(who).append(from)
+        if (body.isNotBlank()) sb.append(": ").append(body)
+        sb.append("\n")
+    }
+    return sb.toString().trimEnd()
 }
