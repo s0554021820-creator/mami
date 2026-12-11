@@ -8,23 +8,7 @@ package com.mami.app
 fun normalizeApp(s: String): String =
     s.lowercase().trim().filter { it.isLetterOrDigit() }
 
-// מרחק עריכה בין שתי מחרוזות (כמה שינויים צריך כדי להפוך אחת לשנייה).
-fun levenshtein(a: String, b: String): Int {
-    if (a == b) return 0
-    if (a.isEmpty()) return b.length
-    if (b.isEmpty()) return a.length
-    val prev = IntArray(b.length + 1) { it }
-    val cur = IntArray(b.length + 1)
-    for (i in 1..a.length) {
-        cur[0] = i
-        for (j in 1..b.length) {
-            val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-            cur[j] = minOf(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
-        }
-        System.arraycopy(cur, 0, prev, 0, cur.size)
-    }
-    return prev[b.length]
-}
+// מרחק עריכה (levenshtein) מוגדר ב-WakeWord.kt ומשמש כאן גם לטעויות כתיב.
 
 // מונח מנורמל של המשתמש -> מילות-מפתח שעשויות להופיע בשם האפליקציה המותקנת.
 val APP_ALIASES: Map<String, List<String>> = mapOf(
