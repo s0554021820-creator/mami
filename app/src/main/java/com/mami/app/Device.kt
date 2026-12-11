@@ -780,6 +780,62 @@ fun readClipboard(context: Context): String? {
     return if (text.isNullOrBlank()) null else text
 }
 
+// העתקת טקסט ללוח ההעתקה (כתיבה, לא רק קריאה).
+fun copyToClipboard(context: Context, text: String): Boolean {
+    return try {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("מאמי", text))
+        true
+    } catch (e: Exception) {
+        false
+    }
+}
+
+// סטטוס מכשיר: סוללה, אחסון, רשת, דגם וגרסה.
+fun deviceStatus(context: Context): String {
+    val sb = StringBuilder()
+    try {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val charging = bm.isCharging
+        if (level in 0..100) sb.append("🔋 סוללה: " + level + "%" + (if (charging) " (בטעינה)" else "") + "\n")
+    } catch (e: Exception) {
+    }
+    try {
+        val stat = StatFs(Environment.getDataDirectory().path)
+        val freeGb = stat.availableBytes / (1024.0 * 1024 * 1024)
+        val totalGb = stat.totalBytes / (1024.0 * 1024 * 1024)
+        sb.append(String.format("💾 אחסון פנוי: %.1fGB מתוך %.1fGB\n", freeGb, totalGb))
+    } catch (e: Exception) {
+    }
+    try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        val type = when {
+            caps == null -> "לא מחובר"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "נתונים סלולריים"
+            else -> "מחובר"
+        }
+        sb.append("📶 רשת: " + type + "\n")
+    } catch (e: Exception) {
+    }
+    sb.append("📱 " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+        " · אנדרואיד " + android.os.Build.VERSION.RELEASE)
+    return sb.toString().trim()
+}
+
+// הגדרת טפט (מסך הבית) מתוך קובץ תמונה.
+fun setWallpaperFromFile(context: Context, f: File): Boolean {
+    return try {
+        val bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath) ?: return false
+        android.app.WallpaperManager.getInstance(context).setBitmap(bmp)
+        true
+    } catch (e: Exception) {
+        false
+    }
+}
+
 data class SmsEntry(val address: String, val body: String, val timestamp: Long)
 
 // קריאת SMS לפי בקשה (on-demand) דרך ה-ContentResolver, לא Receiver מתמיד -

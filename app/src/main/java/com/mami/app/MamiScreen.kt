@@ -747,6 +747,7 @@ fun MamiScreen() {
             val openQueue = ArrayList<File>()
             var openFolder: File? = null
             var imagePrompt: String? = null
+            var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
             var qrWantBarcode = false
             var extractPrompt: File? = null
@@ -1041,6 +1042,7 @@ fun MamiScreen() {
                         )
                     }
                     "image" -> imagePrompt = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "set_wallpaper" -> wallpaperPrompt = act.query.ifBlank { act.text }
                     "export_pdf" -> docRequest = Pair(act.query.ifBlank { "מסמך" }, act.text.ifBlank { ask })
                     "export_csv" -> sheetRequest = Pair(act.query.ifBlank { "טבלה" }, act.text)
                     "create_docx" -> docxRequest = Pair(act.query.ifBlank { "מסמך" }, act.text)
@@ -1263,6 +1265,25 @@ fun MamiScreen() {
                     }.start()
                 } else {
                     status = ""
+                }
+                val wp = wallpaperPrompt
+                if (wp != null) {
+                    status = "מגדירה טפט..."
+                    val useLast = wp.isBlank() || wp.contains("אחרונה") || wp.contains("האחרון")
+                    val lastImg = genImage
+                    Thread {
+                        val f = if (useLast && lastImg != null) lastImg
+                            else fetchImage(wp.ifBlank { "beautiful abstract wallpaper" }, true)
+                        val ok = if (f != null) setWallpaperFromFile(context, f) else false
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                f == null -> addMsg(false, "לא הצלחתי ליצור תמונה לטפט כרגע.")
+                                ok -> { genImage = f; addMsg(false, "הגדרתי טפט חדש 🎨") }
+                                else -> addMsg(false, "יצרתי את התמונה אבל לא הצלחתי להגדיר אותה כטפט.")
+                            }
+                        }
+                    }.start()
                 }
                 val qp = qrPrompt
                 if (qp != null) {
