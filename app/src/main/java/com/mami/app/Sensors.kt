@@ -100,6 +100,45 @@ fun readNoiseLevel(context: Context, sampleMs: Long = 900): Int? {
     }
 }
 
+// פלס: זוויות הטיה (pitch, roll) במעלות, או null אם אין חיישן תאוצה.
+fun readTilt(context: Context, timeoutMs: Long = 1500): Pair<Float, Float>? {
+    val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return null
+    val sensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return null
+    val latch = CountDownLatch(1)
+    var result: Pair<Float, Float>? = null
+    val listener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            try {
+                val ax = event.values[0]
+                val ay = event.values[1]
+                val az = event.values[2]
+                val roll = Math.toDegrees(Math.atan2(ax.toDouble(), Math.sqrt((ay * ay + az * az).toDouble()))).toFloat()
+                val pitch = Math.toDegrees(Math.atan2(ay.toDouble(), Math.sqrt((ax * ax + az * az).toDouble()))).toFloat()
+                result = pitch to roll
+            } catch (e: Exception) {
+            }
+            latch.countDown()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+    return try {
+        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        result
+    } catch (e: Exception) {
+        null
+    } finally {
+        try { sm.unregisterListener(listener) } catch (e: Exception) {}
+    }
+}
+
+fun tiltDescriptionHebrew(pitch: Float, roll: Float): String {
+    val flat = Math.abs(pitch) < 4 && Math.abs(roll) < 4
+    return if (flat) "המכשיר מאוזן (ישר) ✓"
+    else "המכשיר נטוי: קדימה/אחורה " + Math.round(pitch) + "°, צד " + Math.round(roll) + "°"
+}
+
 fun noiseDescriptionHebrew(level: Int): String = when {
     level < 15 -> "שקט מאוד"
     level < 35 -> "שקט"

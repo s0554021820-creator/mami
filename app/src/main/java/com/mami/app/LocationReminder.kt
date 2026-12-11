@@ -89,6 +89,57 @@ fun geocodePlace(context: Context, name: String): Pair<Double, Double>? {
     }
 }
 
+// המיקום הנוכחי ככתובת קריאה, או null. חוסם (לקרוא מ-thread רקע). דורש הרשאת מיקום.
+@SuppressLint("MissingPermission")
+@Suppress("DEPRECATION")
+fun currentAddress(context: Context): String? {
+    if (!hasLocationPermission(context)) return null
+    return try {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        // ניסיון ראשון: מיקום אחרון ידוע מכל ספק זמין
+        var loc = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+            .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } }
+            .maxByOrNull { it.time }
+        // אם אין - בקשת עדכון בודד עם המתנה קצרה
+        if (loc == null) {
+            val latch = java.util.concurrent.CountDownLatch(1)
+            val holder = arrayOfNulls<android.location.Location>(1)
+            val listener = object : android.location.LocationListener {
+                override fun onLocationChanged(l: android.location.Location) {
+                    holder[0] = l
+                    latch.countDown()
+                }
+                override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
+                override fun onProviderEnabled(p: String) {}
+                override fun onProviderDisabled(p: String) {}
+            }
+            val provider = if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) LocationManager.NETWORK_PROVIDER
+            else LocationManager.GPS_PROVIDER
+            try {
+                lm.requestSingleUpdate(provider, listener, android.os.Looper.getMainLooper())
+                latch.await(6, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (e: Exception) {
+            }
+            loc = holder[0]
+        }
+        if (loc == null) return null
+        val geo = Geocoder(context, Locale.getDefault())
+        val res = geo.getFromLocation(loc.latitude, loc.longitude, 1)
+        val a = res?.firstOrNull()
+        if (a != null) {
+            val parts = ArrayList<String>()
+            if (!a.thoroughfare.isNullOrBlank()) parts.add(a.thoroughfare + (if (!a.subThoroughfare.isNullOrBlank()) " " + a.subThoroughfare else ""))
+            if (!a.locality.isNullOrBlank()) parts.add(a.locality)
+            if (!a.countryName.isNullOrBlank()) parts.add(a.countryName)
+            if (parts.isNotEmpty()) parts.joinToString(", ") else (a.getAddressLine(0) ?: (loc.latitude.toString() + ", " + loc.longitude))
+        } else {
+            loc.latitude.toString() + ", " + loc.longitude
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
 private fun geoPendingIntent(context: Context, id: Long): PendingIntent {
     val i = Intent(context, ProximityReceiver::class.java)
         .setAction("com.mami.app.PROXIMITY_" + id)

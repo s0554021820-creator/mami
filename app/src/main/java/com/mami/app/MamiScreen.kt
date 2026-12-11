@@ -686,19 +686,35 @@ fun MamiScreen() {
 
     // תזכורת מיקום שממתינה להרשאת מיקום: (מקום, טקסט, בהגעה?)
     var pendingGeoReq by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
+    var pendingWhereAmI by remember { mutableStateOf(false) }
+    // מריצה "איפה אני" על thread רקע ומציגה את הכתובת
+    fun runWhereAmI() {
+        status = "מאתרת את מיקומך..."
+        Thread {
+            val addr = currentAddress(context)
+            mainHandler.post {
+                status = ""
+                if (addr == null) addMsg(false, "לא הצלחתי לאתר את המיקום כרגע (ודא ש-GPS/מיקום דלוק ושיש הרשאה).")
+                else addMsg(false, "אתה נמצא כאן: " + addr)
+            }
+        }.start()
+    }
     val geoPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
         val req = pendingGeoReq
         pendingGeoReq = null
+        val whereAmI = pendingWhereAmI
+        pendingWhereAmI = false
         val granted = result[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             result[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (req != null) {
-            if (granted) {
-                startGeoReminder(req.first, req.second, req.third)
-            } else {
-                addMsg(false, "בלי הרשאת מיקום אני לא יכולה לקבוע תזכורת לפי מקום.")
-            }
+            if (granted) startGeoReminder(req.first, req.second, req.third)
+            else addMsg(false, "בלי הרשאת מיקום אני לא יכולה לקבוע תזכורת לפי מקום.")
+        }
+        if (whereAmI) {
+            if (granted) runWhereAmI()
+            else addMsg(false, "בלי הרשאת מיקום אני לא יכולה לדעת איפה אתה.")
         }
     }
 
@@ -822,6 +838,9 @@ fun MamiScreen() {
             var readAloudReq: String? = null // טקסט להקראה בקול
             var compassReq = false
             var noiseReq = false
+            var levelReq = false
+            var whereAmIReq = false
+            var speedTestReq = false
             var deepResearchReq: String? = null // נושא למחקר מעמיק
             var schedAddReq: SchedAction? = null // פעולה מתוזמנת להוספה
             var schedRemoveReq: String? = null // טקסט לזיהוי פעולה מתוזמנת להסרה
@@ -1011,6 +1030,9 @@ fun MamiScreen() {
                     "read_aloud" -> readAloudReq = act.text.ifBlank { act.query }
                     "compass" -> compassReq = true
                     "noise_meter" -> noiseReq = true
+                    "level" -> levelReq = true
+                    "where_am_i" -> whereAmIReq = true
+                    "speed_test" -> speedTestReq = true
                     "deep_research" -> deepResearchReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "forget" -> {
                         val v = act.query.ifBlank { act.text }.trim()
@@ -1754,6 +1776,40 @@ fun MamiScreen() {
                             }
                         }.start()
                     }
+                }
+                if (levelReq) {
+                    status = "בודקת פלס..."
+                    Thread {
+                        val t = readTilt(context)
+                        mainHandler.post {
+                            status = ""
+                            if (t == null) addMsg(false, "אין במכשיר חיישן תאוצה, או שלא הצלחתי לקרוא אותו.")
+                            else addMsg(false, tiltDescriptionHebrew(t.first, t.second))
+                        }
+                    }.start()
+                }
+                if (whereAmIReq) {
+                    if (!hasLocationPermission(context)) {
+                        pendingWhereAmI = true
+                        geoPermLauncher.launch(
+                            arrayOf(
+                                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                android.Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    } else {
+                        runWhereAmI()
+                    }
+                }
+                if (speedTestReq) {
+                    status = "בודקת מהירות אינטרנט..."
+                    Thread {
+                        val r = runSpeedTest()
+                        mainHandler.post {
+                            status = ""
+                            addMsg(false, r)
+                        }
+                    }.start()
                 }
                 val readAloud = readAloudReq
                 if (readAloud != null) {

@@ -413,6 +413,7 @@ class WakeWordService : Service() {
                     "extract_text", "make_slides", "export_slides", "video_trim", "video_merge", "calc",
                     "drive_search", "drive_read", "calendar_list", "gmail_recent",
                     "summarize", "forget", "read_aloud", "compass", "noise_meter", "deep_research",
+                    "level", "where_am_i", "speed_test",
                     "clone_site", "build_site", "make_game", "make_animation",
                     "make_graphic", "location_reminder_add", "location_reminder_remove", "location_reminder_list",
                     "schedule_action_add", "schedule_action_remove", "schedule_action_list"
