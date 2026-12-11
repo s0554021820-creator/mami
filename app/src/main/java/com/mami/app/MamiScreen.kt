@@ -556,12 +556,15 @@ fun MamiScreen() {
                 }
             }
             "add_skill" -> {
-                if (a.query.isBlank() || a.text.isBlank()) {
+                val url = a.url.trim()
+                if (a.query.isBlank() || (a.text.isBlank() && url.isBlank())) {
                     "לא הבנתי איזה סקיל להוסיף"
                 } else {
-                    skills = skills + Skill(System.currentTimeMillis(), a.query, a.text)
+                    skills = skills + Skill(System.currentTimeMillis(), a.query, a.text, url)
                     saveSkills(dataPrefs, skills)
-                    "הוספתי את הסקיל \"" + a.query + "\""
+                    if (url.isNotBlank())
+                        "חיברתי את המחבר \"" + a.query + "\" ✅ עכשיו אפשר להפעיל אותו ישירות מהצ'ט (פשוט תבקש ממני)."
+                    else "הוספתי את הסקיל \"" + a.query + "\""
                 }
             }
             "open_url" -> {
