@@ -215,6 +215,51 @@ class MamiAccessibilityService : AccessibilityService() {
         handler.postDelayed(runner, 1200)
     }
 
+    // לחיצה אוטומטית על כפתור "התקן" בגוגל פליי (ככל שאנדרואיד מתיר - המשתמש
+    // עדיין רואה הכל; אין התקנה שקטה באמת, זו מגבלת אבטחה של המערכת).
+    fun tapPlayInstall(onResult: (Boolean) -> Unit) {
+        val handler = Handler(Looper.getMainLooper())
+        val texts = listOf("התקן", "Install", "קבל", "Get")
+        val maxTries = 12
+        var tries = 0
+        val runner = object : Runnable {
+            override fun run() {
+                tries++
+                val node = findInstallButton(texts)
+                if (node != null && tapNode(node)) {
+                    onResult(true)
+                } else if (tries < maxTries) {
+                    handler.postDelayed(this, 700)
+                } else {
+                    onResult(false)
+                }
+            }
+        }
+        // דף האפליקציה בפליי לוקח רגע להיטען
+        handler.postDelayed(runner, 1500)
+    }
+
+    private fun findInstallButton(texts: List<String>): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        var found: AccessibilityNodeInfo? = null
+        collect(root) { n ->
+            if (found == null) {
+                val t = (n.text?.toString() ?: "").trim()
+                if (texts.any { t.equals(it, ignoreCase = true) } &&
+                    (n.isClickable || n.parent?.isClickable == true)) {
+                    found = n
+                }
+            }
+        }
+        if (found == null) {
+            for (tx in texts) {
+                found = findByText(tx)
+                if (found != null) break
+            }
+        }
+        return found
+    }
+
     private fun findByViewId(viewId: String): AccessibilityNodeInfo? {
         val root = rootInActiveWindow ?: return null
         return root.findAccessibilityNodeInfosByViewId(viewId)?.firstOrNull { it.isVisibleToUser }

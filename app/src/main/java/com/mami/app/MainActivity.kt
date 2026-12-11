@@ -107,8 +107,8 @@ types:
 call: contact שם או מספר.
 sms, whatsapp: contact, text תוכן ההודעה בלבד.
 email: contact כתובת, query נושא, text גוף.
-open_app: app שם האפליקציה. אתר זה open_url. אם האפליקציה לא מותקנת במכשיר - מאמי פותחת אותה אוטומטית בדפדפן (למשל "תפתחי יוטיוב" ללא אפליקציה → נפתח יוטיוב בדפדפן). לכן אף פעם אל תגידי "לא מצאתי אפליקציה" או שאי אפשר - פשוט החזירי open_app והמערכת תטפל ב-fallback.
-install_app: app שם חבילה אם בטוחה, אחרת query שם.
+open_app: app שם האפליקציה. אתר זה open_url. מאמי מבינה לבד שגיאות כתיב, קיצורים וכינויים - אם המשתמש כותב "מייחל" כוונתו Gmail/מייל, "ווצאפ" זה וואטסאפ, "אינסטה" זה אינסטגרם וכו'. תמיד החזירי open_app עם השם כפי שנאמר, והמערכת מתאימה אותו לאפליקציה הנכונה לבד (כולל התאמה מטושטשת). אם האפליקציה לא מותקנת במכשיר - מאמי פותחת אותה אוטומטית בדפדפן (למשל "תפתחי יוטיוב" ללא אפליקציה → נפתח יוטיוב בדפדפן). לכן אף פעם אל תגידי "לא מצאתי אפליקציה" או שאי אפשר - פשוט החזירי open_app והמערכת תטפל בהכל.
+install_app: התקנת אפליקציה מגוגל פליי. app שם חבילה אם ידועה, אחרת query/app שם האפליקציה בשפה חופשית. לאפליקציות מוכרות (יוטיוב, וואטסאפ, אינסטגרם וכו') מאמי פותחת את דף האפליקציה **ולוחצת "התקן" אוטומטית** דרך הנגישות. השתמשי בזה כשהמשתמש אומר "תתקיני/תורידי לי את אפליקציית X".
 open_url: url מלא עם https. לחיפוש גוגל: https://www.google.com/search?q=ביטוי
 navigate: query יעד.
 play_youtube: query שיר או סרטון להשמעה בתוך מאמי.
@@ -824,10 +824,37 @@ fun openApp(context: Context, name: String): Boolean {
     val pm = context.packageManager
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val apps = pm.queryIntentActivities(main, 0)
-    val target = apps.firstOrNull {
-        it.loadLabel(pm).toString().contains(name, ignoreCase = true)
-    } ?: return false
-    val launch = pm.getLaunchIntentForPackage(target.activityInfo.packageName) ?: return false
+    val labeled = apps.map { it to it.loadLabel(pm).toString() }
+    val q = normalizeApp(name)
+
+    // 1. התאמה ישירה (הכלה) בין הבקשה לשם האפליקציה.
+    var target = labeled.firstOrNull {
+        val l = normalizeApp(it.second)
+        l.isNotBlank() && q.isNotBlank() && (l.contains(q) || q.contains(l))
+    }?.first
+
+    // 2. כינויים (עברית/אנגלית) + סבלנות לטעויות כתיב: "מייחל" -> מילות מפתח של מייל.
+    if (target == null) {
+        val keywords = aliasKeywordsFor(name).map { normalizeApp(it) }.filter { it.isNotBlank() }
+        if (keywords.isNotEmpty()) {
+            target = labeled.firstOrNull { li ->
+                val l = normalizeApp(li.second)
+                keywords.any { l.contains(it) }
+            }?.first
+        }
+    }
+
+    // 3. התאמה מטושטשת ישירה מול שמות האפליקציות המותקנות (טעות כתיב קלה).
+    if (target == null && q.length >= 3) {
+        val scored = labeled.mapNotNull { li ->
+            val l = normalizeApp(li.second)
+            if (l.isBlank()) null else li.first to levenshtein(q, l)
+        }.minByOrNull { it.second }
+        if (scored != null && scored.second <= maxOf(2, q.length / 3)) target = scored.first
+    }
+
+    val t = target ?: return false
+    val launch = pm.getLaunchIntentForPackage(t.activityInfo.packageName) ?: return false
     launchIntent(context, launch)
     return true
 }
@@ -992,17 +1019,24 @@ fun runAction(context: Context, a: MamiAction): String {
                 }
             }
             "install_app" -> {
-                val pkg = a.app.trim()
-                val isPkg = pkg.contains(".") && !pkg.contains(" ")
-                val uri = if (isPkg) {
+                val name = a.app.ifBlank { a.query }
+                if (name.isBlank()) return "איזו אפליקציה להתקין?"
+                val rawPkg = a.app.trim()
+                val pkg = if (rawPkg.contains(".") && !rawPkg.contains(" ")) rawPkg else knownPackageFor(name)
+                val uri = if (pkg != null) {
                     Uri.parse("market://details?id=" + Uri.encode(pkg))
                 } else {
-                    val q = a.query.ifBlank { a.app }
-                    if (q.isBlank()) return "איזו אפליקציה להתקין?"
-                    Uri.parse("market://search?q=" + Uri.encode(q) + "&c=apps")
+                    Uri.parse("market://search?q=" + Uri.encode(name) + "&c=apps")
                 }
                 launchIntent(context, Intent(Intent.ACTION_VIEW, uri))
-                "פתחתי את גוגל פליי. לחץ על התקן"
+                val svc = MamiAccessibilityService.instance
+                if (pkg != null && svc != null) {
+                    // דף האפליקציה הספציפי נפתח - מאמי לוחצת "התקן" אוטומטית.
+                    svc.tapPlayInstall { }
+                    "פותחת את גוגל פליי ומתקינה את $name (את/ה רואה את ההתקנה מתבצעת)"
+                } else {
+                    "פתחתי את גוגל פליי. לחץ על התקן"
+                }
             }
             "open_url" -> {
                 val u = fixUrl(a.url) ?: return "לא הבנתי איזה אתר לפתוח"
