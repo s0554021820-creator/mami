@@ -99,7 +99,7 @@ const val SYSTEM_PROMPT = """את מאמי, עוזרת קולית אישית ח�
 לא יכולה: להתקין בלי לחיצה, להקליט שיחות, להמתין בשיחה בשם המשתמש ולחבר אותו כשנציג עונה (זה דורש שרת טלפוניה שעדיין לא מחובר: אמרי זאת בכנות והציעי speedy_hold ניסיוני או speedy_web), להפעיל מצב טיסה בעצמה, וליצור סרטון חדש מאפס. (וואטסאפ נשלח אוטומטית אם המשתמש הפעיל שליחה אוטומטית, אחרת נפתח מוכן ללחיצה; יצוא מצגת ל-PowerPoint כן נתמך דרך export_slides; שליטה בתוך אפליקציות אחרות אפשרית דרך הרשאת נגישות - screen_tap/screen_type/screen_scroll/screen_back/screen_home.)
 החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד:
 {"say":"...","remember":[],"actions":[]}
-say: התשובה. קצרה לשאלה פשוטה, מפורטת יותר להסבר. אל תכתבי מראי מקומות או ציטוטים.
+say: התשובה. חשוב: כשאין פעולות (actions ריק) וזו שאלת ידע/הסבר/עצה - עני בהרחבה, לעומק ובצורה מלאה: הסבירי, תני דוגמאות, חלקי לנקודות או שלבים כשמתאים, ואל תקצרי. קצרה רק כשזו באמת שאלה טריוויאלית של מילה-שתיים או כשיש פעולה שמתבצעת (אז תארי בקצרה מה את עושה). אל תכתבי מראי מקומות או ציטוטים. אם המשתמש מבקש משהו שאפשר להמחיש - שקלי להציע הסבר באמצעות אנימציה (make_animation). אם המשתמש רוצה טקסט מוכן להעתקה (קוד, הודעה, רשימה) - כתבי אותו ישירות ב-say, והאפליקציה מציגה כפתור העתקה לכל תשובה.
 remember: משפטים קצרים לזכור לצמיתות אם המשתמש סיפר משהו קבוע או ביקש. אחרת ריק.
 actions: מערך פעולות. כל פעולה: {"type":"...","contact":"","text":"","app":"","city":"","day":"","query":"","url":"","time":"","seconds":0}
 מצב סוכן (רב-שלבי): כשאת משתמשת בכלי מחקר (search, read_url, wiki, weather, currency, convert_units, date_calc, calc) - אני מריצה אותו ומחזירה לך את התוצאה בהודעה הבאה, ואת ממשיכה. לכן מותר וכדאי לעבוד צעד-אחר-צעד: בקשי כלי אחד, קראי את התוצאה, ואז החליטי אם צריך עוד כלי או שאפשר לענות. כשיש לך מספיק מידע - החזירי say סופי ומלא בלי actions. חלקי משימות מורכבות (חיפוש ואז קריאת דף ואז סיכום) לצעדים כאלה.
@@ -107,7 +107,7 @@ types:
 call: contact שם או מספר.
 sms, whatsapp: contact, text תוכן ההודעה בלבד.
 email: contact כתובת, query נושא, text גוף.
-open_app: app שם האפליקציה. אתר זה open_url.
+open_app: app שם האפליקציה. אתר זה open_url. אם האפליקציה לא מותקנת במכשיר - מאמי פותחת אותה אוטומטית בדפדפן (למשל "תפתחי יוטיוב" ללא אפליקציה → נפתח יוטיוב בדפדפן). לכן אף פעם אל תגידי "לא מצאתי אפליקציה" או שאי אפשר - פשוט החזירי open_app והמערכת תטפל ב-fallback.
 install_app: app שם חבילה אם בטוחה, אחרת query שם.
 open_url: url מלא עם https. לחיפוש גוגל: https://www.google.com/search?q=ביטוי
 navigate: query יעד.
@@ -825,6 +825,32 @@ fun openApp(context: Context, name: String): Boolean {
     return true
 }
 
+// כתובת אתר מוכרת לשירות לפי שם (עברית/אנגלית), לפתיחה בדפדפן כשאין אפליקציה.
+fun webFallbackForApp(name: String): String {
+    val n = name.lowercase().trim()
+    val sites = mapOf(
+        "youtube" to "https://m.youtube.com", "יוטיוב" to "https://m.youtube.com",
+        "facebook" to "https://m.facebook.com", "פייסבוק" to "https://m.facebook.com",
+        "instagram" to "https://www.instagram.com", "אינסטגרם" to "https://www.instagram.com",
+        "whatsapp" to "https://web.whatsapp.com", "וואטסאפ" to "https://web.whatsapp.com", "ווצאפ" to "https://web.whatsapp.com",
+        "twitter" to "https://x.com", "x" to "https://x.com", "טוויטר" to "https://x.com",
+        "tiktok" to "https://www.tiktok.com", "טיקטוק" to "https://www.tiktok.com",
+        "gmail" to "https://mail.google.com", "mail" to "https://mail.google.com", "מייל" to "https://mail.google.com", "גימייל" to "https://mail.google.com",
+        "maps" to "https://maps.google.com", "מפות" to "https://maps.google.com", "waze" to "https://www.waze.com/he/live-map", "וויז" to "https://www.waze.com/he/live-map",
+        "spotify" to "https://open.spotify.com", "ספוטיפיי" to "https://open.spotify.com",
+        "telegram" to "https://web.telegram.org", "טלגרם" to "https://web.telegram.org",
+        "linkedin" to "https://www.linkedin.com", "לינקדאין" to "https://www.linkedin.com",
+        "netflix" to "https://www.netflix.com", "נטפליקס" to "https://www.netflix.com",
+        "chatgpt" to "https://chat.openai.com", "gpt" to "https://chat.openai.com",
+        "wikipedia" to "https://he.wikipedia.org", "ויקיפדיה" to "https://he.wikipedia.org",
+        "ebay" to "https://www.ebay.com", "אמזון" to "https://www.amazon.com", "amazon" to "https://www.amazon.com",
+        "aliexpress" to "https://www.aliexpress.com", "עלי" to "https://www.aliexpress.com"
+    )
+    for ((k, v) in sites) if (n.contains(k)) return v
+    // לא שירות מוכר - חיפוש בגוגל, כדי שתמיד ייפתח משהו שימושי.
+    return "https://www.google.com/search?q=" + Uri.encode(name)
+}
+
 fun runAction(context: Context, a: MamiAction): String {
     return try {
         when (a.type) {
@@ -951,7 +977,12 @@ fun runAction(context: Context, a: MamiAction): String {
                 }
             }
             "open_app" -> {
-                if (openApp(context, a.app)) "פתחתי את ${a.app}" else "לא מצאתי אפליקציה בשם ${a.app}"
+                if (openApp(context, a.app)) "פתחתי את ${a.app}"
+                else {
+                    val url = webFallbackForApp(a.app)
+                    launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    "האפליקציה ${a.app} לא מותקנת, אז פתחתי אותה בדפדפן"
+                }
             }
             "install_app" -> {
                 val pkg = a.app.trim()

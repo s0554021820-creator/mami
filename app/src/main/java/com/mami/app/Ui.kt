@@ -1,6 +1,8 @@
 package com.mami.app
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -29,6 +31,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.MediaController
+import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -214,12 +217,34 @@ fun UserBubble(text: String) {
 
 @Composable
 fun AssistantText(text: String) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top
     ) {
         Box(modifier = Modifier.padding(top = 4.dp, end = 12.dp)) { OrbDot(22.dp) }
-        Text(text, color = TextColor, fontSize = 17.sp, lineHeight = 26.sp, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text, color = TextColor, fontSize = 17.sp, lineHeight = 26.sp)
+            if (text.trim().length > 1) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "⧉ העתק",
+                    color = SubColor,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            try {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("מאמי", text))
+                                Toast.makeText(context, "הועתק", Toast.LENGTH_SHORT).show()
+                            } catch (e: Exception) {
+                            }
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
     }
 }
 
