@@ -818,6 +818,7 @@ fun MamiScreen() {
             val openQueue = ArrayList<File>()
             var openFolder: File? = null
             var imagePrompt: String? = null
+            var imageRefReq: String? = null
             var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
             var qrWantBarcode = false
@@ -1199,6 +1200,7 @@ fun MamiScreen() {
                         )
                     }
                     "image" -> imagePrompt = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "image_ref" -> imageRefReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "set_wallpaper" -> wallpaperPrompt = act.query.ifBlank { act.text }
                     "export_pdf" -> docRequest = Pair(act.query.ifBlank { "מסמך" }, act.text.ifBlank { ask })
                     "export_csv" -> sheetRequest = Pair(act.query.ifBlank { "טבלה" }, act.text)
@@ -1304,13 +1306,22 @@ fun MamiScreen() {
                             }
                         }
                     }
-                    "find_file", "list_folder", "open_file", "open_folder", "search_content", "play_folder" -> {
+                    "find_file", "list_folder", "open_file", "open_folder", "search_content", "play_folder",
+                    "rename_file", "copy_file", "move_file", "delete_file" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
                             extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { ask }
-                            if (act.type == "find_file") {
+                            if (act.type == "rename_file") {
+                                extras.add(renameFileOp(q, act.text))
+                            } else if (act.type == "copy_file") {
+                                extras.add(copyFilesOp(q, act.text.ifBlank { act.city }))
+                            } else if (act.type == "move_file") {
+                                extras.add(moveFilesOp(q, act.text.ifBlank { act.city }))
+                            } else if (act.type == "delete_file") {
+                                extras.add(deleteFilesOp(q))
+                            } else if (act.type == "find_file") {
                                 if (isRecentQuery(q)) {
                                     val f = findRecentFile(q)
                                     extras.add(if (f == null) "לא מצאתי קובץ מתאים" else "מצאתי: " + f.name)
@@ -1422,6 +1433,38 @@ fun MamiScreen() {
                     }.start()
                 } else {
                     status = ""
+                }
+                val iref = imageRefReq
+                if (iref != null) {
+                    status = "מסתכלת על התמונה ויוצרת..."
+                    Thread {
+                        // התמונה האחרונה בגלריה (או מה שהמשתמש צילם/שמר) כהשראה
+                        val ref = findRecentFile("תמונה")
+                        val desc = try {
+                            if (ref != null) {
+                                val bmp = android.graphics.BitmapFactory.decodeFile(ref.absolutePath)
+                                if (bmp != null) describeImage(keyNow, bmp) else null
+                            } else null
+                        } catch (e: Exception) { null }
+                        val prompt = if (!desc.isNullOrBlank())
+                            iref + ". Reference subject appearance: " + desc + ". High quality, highly detailed, photographic."
+                        else iref
+                        val f = fetchImage(prompt, true)
+                        mainHandler.post {
+                            status = ""
+                            if (f == null) {
+                                addMsg(false, "לא הצלחתי ליצור את התמונה כרגע. נסה שוב בעוד רגע.")
+                            } else {
+                                genImage = f
+                                addMsg(
+                                    false,
+                                    if (!desc.isNullOrBlank())
+                                        "יצרתי תמונה בהשראת התמונה שלך ושמרתי ב-Pictures/Mami 🎨 (זו יצירת AI בהשראת התמונה, לא צילום של האדם עצמו.)"
+                                    else "התמונה מוכנה ונשמרה בתיקיית Pictures/Mami 🎨"
+                                )
+                            }
+                        }
+                    }.start()
                 }
                 val wp = wallpaperPrompt
                 if (wp != null) {
