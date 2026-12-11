@@ -820,6 +820,8 @@ fun MamiScreen() {
             var cloneSiteReq: Pair<String, String>? = null // (url, שינויים/תוספות)
             var summarizeReq: String? = null // מקור לסיכום: notifications / whatsapp / screen
             var readAloudReq: String? = null // טקסט להקראה בקול
+            var compassReq = false
+            var noiseReq = false
             var geoReminderReq: Triple<String, String, Boolean>? = null // (מקום, טקסט, בהגעה?)
             var geoRemoveReq: String? = null // טקסט/מקום לזיהוי תזכורת מיקום להסרה
             var reminderOp: Pair<String, String>? = null // (op, value) op in "add" (value=time|text), "add_briefing" (value=time|city), "remove" (value=query)
@@ -1004,6 +1006,8 @@ fun MamiScreen() {
                         siteRequest = Pair(act.query.ifBlank { "יצירה" }, act.text)
                     "summarize" -> summarizeReq = act.query.ifBlank { act.text }.ifBlank { "notifications" }
                     "read_aloud" -> readAloudReq = act.text.ifBlank { act.query }
+                    "compass" -> compassReq = true
+                    "noise_meter" -> noiseReq = true
                     "forget" -> {
                         val v = act.query.ifBlank { act.text }.trim()
                         if (v.isBlank()) {
@@ -1641,6 +1645,32 @@ fun MamiScreen() {
                             }
                         }
                     }.start()
+                }
+                if (compassReq) {
+                    status = "בודקת כיוון..."
+                    Thread {
+                        val h = readCompassHeading(context)
+                        mainHandler.post {
+                            status = ""
+                            if (h == null) addMsg(false, "אין במכשיר חיישן מצפן, או שלא הצלחתי לקרוא אותו.")
+                            else addMsg(false, "אתה פונה ל" + compassDirectionHebrew(h) + " (" + h.toInt() + "°).")
+                        }
+                    }.start()
+                }
+                if (noiseReq) {
+                    if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        addMsg(false, "כדי למדוד רעש אני צריכה הרשאת מיקרופון. לחץ על המיקרופון במאמי פעם אחת ואשר, ואז בקש שוב.")
+                    } else {
+                        status = "מודדת רעש..."
+                        Thread {
+                            val lvl = readNoiseLevel(context)
+                            mainHandler.post {
+                                status = ""
+                                if (lvl == null) addMsg(false, "לא הצלחתי למדוד רעש כרגע.")
+                                else addMsg(false, "רמת הרעש סביבך: " + lvl + "/100 - " + noiseDescriptionHebrew(lvl) + ".")
+                            }
+                        }.start()
+                    }
                 }
                 val readAloud = readAloudReq
                 if (readAloud != null) {

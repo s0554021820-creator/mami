@@ -171,13 +171,31 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
     return try {
         when (a.type) {
             "flashlight" -> {
-                val on = a.text.trim().lowercase() != "off"
+                val mode = a.text.trim().lowercase()
                 val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 val id = cm.cameraIdList.firstOrNull {
                     cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
                 } ?: return "אין פלאש במכשיר הזה"
-                cm.setTorchMode(id, on)
-                if (on) "הדלקתי את הפנס" else "כיביתי את הפנס"
+                when {
+                    mode == "off" || mode.contains("כב") -> {
+                        TorchFx.stop()
+                        cm.setTorchMode(id, false)
+                        "כיביתי את הפנס"
+                    }
+                    mode.contains("sos") -> {
+                        TorchFx.blinkSos(cm, id)
+                        "מהבהבת SOS בפנס (··· --- ···)"
+                    }
+                    mode.contains("strobe") || mode.contains("הבהוב") || mode.contains("סטרוב") -> {
+                        TorchFx.strobe(cm, id)
+                        "הפעלתי הבהוב פנס (אמרי \"כבי פנס\" כדי לעצור)"
+                    }
+                    else -> {
+                        TorchFx.stop()
+                        cm.setTorchMode(id, true)
+                        "הדלקתי את הפנס"
+                    }
+                }
             }
             "volume" -> {
                 val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -1081,5 +1099,60 @@ private fun fmtDuration(ms: Long): String {
         h > 0 && m > 0 -> h.toString() + " שעות ו-" + m + " דקות"
         h > 0 -> h.toString() + " שעות"
         else -> m.toString() + " דקות"
+    }
+}
+
+// הבהוב פנס (SOS / סטרוב) ברקע, ללא חסימת ה-UI. ניתן לעצירה עם "כבי פנס".
+object TorchFx {
+    @Volatile private var running = false
+
+    fun stop() {
+        running = false
+    }
+
+    private fun run(cm: CameraManager, id: String, pattern: List<Long>, repeat: Boolean) {
+        stop()
+        Thread {
+            running = true
+            try {
+                do {
+                    var on = true
+                    for (dur in pattern) {
+                        if (!running) break
+                        try {
+                            cm.setTorchMode(id, on)
+                        } catch (e: Exception) {
+                        }
+                        Thread.sleep(dur)
+                        on = !on
+                    }
+                } while (repeat && running)
+            } catch (e: Exception) {
+            } finally {
+                try {
+                    cm.setTorchMode(id, false)
+                } catch (e: Exception) {
+                }
+                running = false
+            }
+        }.start()
+    }
+
+    // SOS במורס: 3 קצרים, 3 ארוכים, 3 קצרים. רץ פעם אחת.
+    fun blinkSos(cm: CameraManager, id: String) {
+        val dot = 200L
+        val dash = 600L
+        val gap = 200L
+        val pattern = ArrayList<Long>()
+        fun add(sig: Long) { pattern.add(sig); pattern.add(gap) }
+        repeat(3) { add(dot) }
+        repeat(3) { add(dash) }
+        repeat(3) { add(dot) }
+        run(cm, id, pattern, false)
+    }
+
+    // הבהוב מהיר חוזר עד שעוצרים.
+    fun strobe(cm: CameraManager, id: String) {
+        run(cm, id, listOf(120L, 120L), true)
     }
 }

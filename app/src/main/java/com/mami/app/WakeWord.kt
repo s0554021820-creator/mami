@@ -412,7 +412,8 @@ class WakeWordService : Service() {
                     "open_folder", "search_content", "play_folder", "search_photos", "image",
                     "extract_text", "make_slides", "export_slides", "video_trim", "video_merge", "calc",
                     "drive_search", "drive_read", "calendar_list", "gmail_recent",
-                    "summarize", "forget", "read_aloud", "clone_site", "build_site", "make_game", "make_animation",
+                    "summarize", "forget", "read_aloud", "compass", "noise_meter",
+                    "clone_site", "build_site", "make_game", "make_animation",
                     "make_graphic", "location_reminder_add", "location_reminder_remove", "location_reminder_list"
                 )
                 val toRun = ArrayList<MamiAction>()
@@ -464,6 +465,11 @@ class WakeWordService : Service() {
         val approvePi = PendingIntent.getBroadcast(this, 1, approveIntent, flags)
         val cancelPi = PendingIntent.getBroadcast(this, 2, cancelIntent, flags)
         val text = planText(actions)
+        // כוונת מסך-מלא כדי שהאישור יופיע גם כשהמסך נעול (heads-up מעל הנעילה).
+        val fsIntent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("over_lock", true)
+        val fsPi = PendingIntent.getActivity(this, 3, fsIntent, flags)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val n = Notification.Builder(this, CH_WAKE)
             .setContentTitle("מאמי צריכה אישור")
@@ -471,6 +477,8 @@ class WakeWordService : Service() {
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setFullScreenIntent(fsPi, true)
             .addAction(0, "אשר", approvePi)
             .addAction(0, "ביטול", cancelPi)
             .build()
