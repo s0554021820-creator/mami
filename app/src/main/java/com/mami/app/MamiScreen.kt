@@ -822,6 +822,7 @@ fun MamiScreen() {
             var readAloudReq: String? = null // טקסט להקראה בקול
             var compassReq = false
             var noiseReq = false
+            var deepResearchReq: String? = null // נושא למחקר מעמיק
             var geoReminderReq: Triple<String, String, Boolean>? = null // (מקום, טקסט, בהגעה?)
             var geoRemoveReq: String? = null // טקסט/מקום לזיהוי תזכורת מיקום להסרה
             var reminderOp: Pair<String, String>? = null // (op, value) op in "add" (value=time|text), "add_briefing" (value=time|city), "remove" (value=query)
@@ -1008,6 +1009,7 @@ fun MamiScreen() {
                     "read_aloud" -> readAloudReq = act.text.ifBlank { act.query }
                     "compass" -> compassReq = true
                     "noise_meter" -> noiseReq = true
+                    "deep_research" -> deepResearchReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "forget" -> {
                         val v = act.query.ifBlank { act.text }.trim()
                         if (v.isBlank()) {
@@ -1564,6 +1566,54 @@ fun MamiScreen() {
                             }
                         }.start()
                     }
+                }
+                val research = deepResearchReq
+                if (research != null) {
+                    val topic = research.trim()
+                    status = "חוקרת לעומק..."
+                    Thread {
+                        try {
+                            // שלב 1: חיפוש ראשוני רחב
+                            val overview = searchWeb(topic, keyNow)
+                            // שלב 2: מבקשת מה-AI שאלות-משנה ממוקדות
+                            val subRaw = askAI(
+                                hist,
+                                "אני עורכת מחקר מעמיק על: \"" + topic + "\". הנה מידע ראשוני:\n" + overview.take(2500) +
+                                    "\n\nתני לי 3 שאלות-משנה ספציפיות וחשובות שכדאי לחקור כדי לכסות את הנושא לעומק. " +
+                                    "כל שאלה בשורה נפרדת, בלי מספור ובלי actions. רק 3 השורות.",
+                                keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                            )
+                            val subQs = parseReply(subRaw).say.split("\n")
+                                .map { it.trim().trimStart('-', '•', '*', '.', ' ') }
+                                .filter { it.length > 4 }.take(3)
+                            // שלב 3: חיפוש לכל שאלת-משנה
+                            val findings = StringBuilder("נושא: " + topic + "\n\nסקירה כללית:\n" + overview.take(2000) + "\n")
+                            for (q in subQs) {
+                                mainHandler.post { status = "חוקרת: " + q.take(30) + "..." }
+                                val r = searchWeb(q, keyNow)
+                                findings.append("\n### ").append(q).append("\n").append(r.take(1500)).append("\n")
+                            }
+                            // שלב 4: סינתזה לדוח מסודר
+                            mainHandler.post { status = "כותבת דוח..." }
+                            val reportRaw = askAI(
+                                hist,
+                                "על סמך כל המחקר הבא, כתבי דוח מקיף, מסודר ומעמיק בעברית על \"" + topic + "\". " +
+                                    "כלול כותרות משנה, נקודות עיקריות, עובדות חשובות, ולסיום מסקנה קצרה. היי יסודית ומדויקת, אל תמציאי. " +
+                                    "החזירי say בלבד עם הדוח המלא, בלי actions.\n\nהמחקר:\n\"\"\"\n" + findings.toString().take(7000) + "\n\"\"\"",
+                                keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                            )
+                            val report = parseReply(reportRaw).say.ifBlank { overview }
+                            mainHandler.post {
+                                status = ""
+                                addMsg(false, report)
+                            }
+                        } catch (e: Exception) {
+                            mainHandler.post {
+                                status = ""
+                                addMsg(false, "לא הצלחתי להשלים את המחקר כרגע. נסה שוב.")
+                            }
+                        }
+                    }.start()
                 }
                 val summ = summarizeReq
                 if (summ != null) {
