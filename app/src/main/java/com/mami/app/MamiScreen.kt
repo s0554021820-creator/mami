@@ -853,6 +853,7 @@ fun MamiScreen() {
             var translateReq: Pair<String, String>? = null // (טקסט, שפת יעד)
             var summarizeTextReq: String? = null
             var rewriteReq: Pair<String, String>? = null // (טקסט, סגנון)
+            var codeLabReq: String? = null // משימה שמאמי תכתוב קוד ותריץ כדי לפתור
             var recordSecondsReq: Int = 0
             var colorsReq: Boolean = false
             var shareReq: Pair<List<File>, String>? = null
@@ -1264,6 +1265,7 @@ fun MamiScreen() {
                     "text_to_audio" -> audioTextReq = act.text.ifBlank { act.query }.ifBlank { ask }
                     "deep_think" -> deepThinkReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "translate" -> translateReq = Pair(act.text.ifBlank { act.query }.ifBlank { ask }, act.app.ifBlank { "אנגלית" })
+                    "code_lab" -> codeLabReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "summarize_text" -> summarizeTextReq = act.text.ifBlank { act.query }.ifBlank { ask }
                     "rewrite" -> rewriteReq = Pair(act.text.ifBlank { act.query }.ifBlank { ask }, act.app)
                     "record_audio" -> recordSecondsReq = if (act.seconds > 0) act.seconds else 15
@@ -1851,6 +1853,27 @@ fun MamiScreen() {
                         }
                     }.start()
                 }
+                val clab = codeLabReq
+                if (clab != null) {
+                    status = "כותבת ומריצה קוד..."
+                    Thread {
+                        val instruction = "כתבי קוד JavaScript (בלי import/require, בלי גישה לרשת/קבצים) שפותר את המשימה הבאה. " +
+                            "השתמשי ב-console.log כדי להדפיס את התוצאות. החזירי ב-say אך ורק את הקוד עצמו, בלי הסברים, בלי markdown ובלי actions.\n\nהמשימה: " + clab
+                        val raw = askAI(
+                            emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
+                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                        )
+                        var code = parseReply(raw).say.trim()
+                        // ניקוי גדרות markdown אם המודל הוסיף
+                        code = code.removePrefix("```javascript").removePrefix("```js").removePrefix("```").removeSuffix("```").trim()
+                        val result = CodeRunner.run(code)
+                        mainHandler.post {
+                            status = ""
+                            if (code.isBlank()) addMsg(false, "לא הצלחתי לכתוב קוד למשימה הזו.")
+                            else addMsg(false, "הרצתי קוד לפתרון:\n\n```\n" + code.take(1200) + "\n```\n\nתוצאה:\n" + result)
+                        }
+                    }.start()
+                }
                 val sumTxt = summarizeTextReq
                 if (sumTxt != null) {
                     status = "מסכמת..."
@@ -2113,19 +2136,25 @@ fun MamiScreen() {
                             val subRaw = askAI(
                                 hist,
                                 "אני עורכת מחקר מעמיק על: \"" + topic + "\". הנה מידע ראשוני:\n" + overview.take(2500) +
-                                    "\n\nתני לי 3 שאלות-משנה ספציפיות וחשובות שכדאי לחקור כדי לכסות את הנושא לעומק. " +
-                                    "כל שאלה בשורה נפרדת, בלי מספור ובלי actions. רק 3 השורות.",
+                                    "\n\nתני לי 5 שאלות-משנה ספציפיות וחשובות שכדאי לחקור כדי לכסות את הנושא לעומק. " +
+                                    "כל שאלה בשורה נפרדת, בלי מספור ובלי actions. רק 5 השורות.",
                                 keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
                             )
                             val subQs = parseReply(subRaw).say.split("\n")
                                 .map { it.trim().trimStart('-', '•', '*', '.', ' ') }
-                                .filter { it.length > 4 }.take(3)
-                            // שלב 3: חיפוש לכל שאלת-משנה
+                                .filter { it.length > 4 }.take(5)
+                            // שלב 3: חיפוש לכל שאלת-משנה (כולל קריאת דף מעמיקה כשיש קישור)
                             val findings = StringBuilder("נושא: " + topic + "\n\nסקירה כללית:\n" + overview.take(2000) + "\n")
                             for (q in subQs) {
                                 mainHandler.post { status = "חוקרת: " + q.take(30) + "..." }
                                 val r = searchWeb(q, keyNow)
                                 findings.append("\n### ").append(q).append("\n").append(r.take(1500)).append("\n")
+                                // אם בתוצאות יש קישור, קוראים את הדף עצמו לעומק
+                                val link = Regex("https?://[^\\s)\\]]+").find(r)?.value
+                                if (link != null) {
+                                    val page = try { fetchUrlText(link, 1500) } catch (e: Exception) { null }
+                                    if (!page.isNullOrBlank()) findings.append(page).append("\n")
+                                }
                             }
                             // שלב 4: סינתזה לדוח מסודר
                             mainHandler.post { status = "כותבת דוח..." }
@@ -2137,9 +2166,11 @@ fun MamiScreen() {
                                 keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
                             )
                             val report = parseReply(reportRaw).say.ifBlank { overview }
+                            // שמירת הדוח כקובץ טקסט שאפשר לשמור/לשתף
+                            val saved = try { saveCodeFile("מחקר_" + topic.take(30), report) } catch (e: Exception) { null }
                             mainHandler.post {
                                 status = ""
-                                addMsg(false, report)
+                                addMsg(false, report + (if (saved != null) "\n\n📄 שמרתי את הדוח בקובץ \"" + saved.name + "\" בתיקיית Documents/Mami" else ""))
                             }
                         } catch (e: Exception) {
                             mainHandler.post {
