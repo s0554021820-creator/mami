@@ -155,7 +155,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "stats" || a.type == "percent_change" || a.type == "gcd_lcm" ||
         a.type == "prime_check" || a.type == "factorial" || a.type == "word_frequency" ||
         a.type == "date_diff" || a.type == "age_calc" || a.type == "day_of_week" ||
-        a.type == "timestamp" || a.type == "palindrome" || a.type == "count_occurrences"
+        a.type == "timestamp" || a.type == "palindrome" || a.type == "count_occurrences" ||
+        a.type == "id_check" || a.type == "random_color" || a.type == "shuffle" ||
+        a.type == "leet" || a.type == "flip_text" || a.type == "extract_info"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -486,6 +488,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "timestamp" -> timestampTool(a.query.ifBlank { a.text })
             "palindrome" -> palindromeTool(a.text.ifBlank { a.query })
             "count_occurrences" -> countOccurrences(a.query, a.text)
+            "id_check" -> checkIsraeliId(a.query.ifBlank { a.text })
+            "random_color" -> randomColor()
+            "shuffle" -> shuffleList(a.text.ifBlank { a.query })
+            "leet" -> leetSpeak(a.text.ifBlank { a.query })
+            "flip_text" -> flipText(a.text.ifBlank { a.query })
+            "extract_info" -> extractInfo(a.text.ifBlank { a.query })
             else -> null
         }
     } catch (e: Exception) {
