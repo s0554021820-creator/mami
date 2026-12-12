@@ -410,7 +410,7 @@ class WakeWordService : Service() {
                 val needScreen = setOf(
                     "weather", "search", "play_youtube", "find_file", "list_folder", "open_file",
                     "open_folder", "search_content", "play_folder", "search_photos", "image", "image_ref",
-                    "edit_image", "translate_image", "identify", "solve_photo", "scan_qr", "scan_to_pdf",
+                    "edit_image", "translate_image", "identify", "solve_photo", "scan_qr", "colors_from_image", "scan_to_pdf",
                     "shop_photo", "ask_document", "transcribe", "deep_think", "text_to_audio", "merge_pdf",
                     "record_audio", "find_contact", "backup_contacts",
                     "rename_file", "copy_file", "move_file", "delete_file", "send_file", "save_code",

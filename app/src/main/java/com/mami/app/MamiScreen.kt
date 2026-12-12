@@ -833,6 +833,7 @@ fun MamiScreen() {
             var audioTextReq: String? = null
             var deepThinkReq: String? = null
             var recordSecondsReq: Int = 0
+            var colorsReq: Boolean = false
             var shareReq: Pair<List<File>, String>? = null
             var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
@@ -1221,6 +1222,7 @@ fun MamiScreen() {
                     "identify" -> identifyReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "solve_photo" -> solvePhotoReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "scan_qr" -> scanQrReq = true
+                    "colors_from_image" -> colorsReq = true
                     "shop_photo" -> shopPhotoReq = act.query.ifBlank { act.text }
                     "text_to_audio" -> audioTextReq = act.text.ifBlank { act.query }.ifBlank { ask }
                     "deep_think" -> deepThinkReq = act.query.ifBlank { act.text }.ifBlank { ask }
@@ -1690,6 +1692,21 @@ fun MamiScreen() {
                                     addMsg(false, "הקוד מכיל:\n" + code + (if (isUrl) "\n(אפשר לבקש ממני לפתוח את הקישור)" else ""))
                                 }
                             }
+                        }
+                    }.start()
+                }
+                if (colorsReq) {
+                    status = "מנתחת צבעים..."
+                    Thread {
+                        val ref = findRecentFile("תמונה")
+                        val bmp = try {
+                            if (ref != null) android.graphics.BitmapFactory.decodeFile(ref.absolutePath) else null
+                        } catch (e: Exception) { null }
+                        val txt = if (bmp != null) dominantColorsText(bmp, 5) else null
+                        mainHandler.post {
+                            status = ""
+                            if (bmp == null) addMsg(false, "לא מצאתי תמונה אחרונה. צלם או בחר תמונה ונסה שוב.")
+                            else addMsg(false, txt ?: "לא הצלחתי לחלץ צבעים מהתמונה.")
                         }
                     }.start()
                 }
@@ -2404,11 +2421,18 @@ fun MamiScreen() {
                 if (smsq != null) {
                     if (context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
                         val list = readRecentSms(context, smsq, 10)
+                        val wantsCode = smsq.contains("קוד") || smsq.contains("אימות") ||
+                            smsq.contains("otp", true) || smsq.contains("code", true)
+                        val otp = if (wantsCode) extractOtpFrom(list) else null
                         addMsg(
                             false,
-                            if (list.isEmpty()) "לא מצאתי הודעות SMS" + (if (smsq.isNotBlank()) " מ" + smsq else "") + " (אולי אין התאמה למספר/שם)"
-                            else "הודעות SMS אחרונות" + (if (smsq.isNotBlank()) " מ" + smsq else "") + ":\n" +
-                                list.joinToString("\n") { "• " + it.address + ": " + it.body }
+                            when {
+                                list.isEmpty() -> "לא מצאתי הודעות SMS" + (if (smsq.isNotBlank()) " מ" + smsq else "") + " (אולי אין התאמה למספר/שם)"
+                                otp != null -> "קוד האימות הוא: " + otp.first +
+                                    (if (otp.second.address.isNotBlank()) "\n(מ-" + otp.second.address + ")" else "")
+                                else -> "הודעות SMS אחרונות" + (if (smsq.isNotBlank()) " מ" + smsq else "") + ":\n" +
+                                    list.joinToString("\n") { "• " + it.address + ": " + it.body }
+                            }
                         )
                     } else {
                         pendingSmsQuery = smsq

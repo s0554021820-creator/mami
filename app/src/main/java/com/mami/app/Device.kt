@@ -1083,6 +1083,18 @@ fun readRecentSms(context: Context, who: String, maxResults: Int = 10): List<Sms
     return result
 }
 
+// חילוץ קוד אימות (OTP) מתוך רשימת הודעות אחרונות: רצף 4-8 ספרות, מעדיף 6.
+fun extractOtpFrom(list: List<SmsEntry>): Pair<String, SmsEntry>? {
+    for (e in list) {
+        val matches = Regex("\\b(\\d{4,8})\\b").findAll(e.body).map { it.groupValues[1] }.toList()
+        val code = matches.firstOrNull { it.length == 6 }
+            ?: matches.firstOrNull { it.length == 4 || it.length == 5 }
+            ?: matches.firstOrNull()
+        if (code != null) return Pair(code, e)
+    }
+    return null
+}
+
 // ============================================================
 // יכולות בסגנון סירי: הגרלה (מטבע/קוביה/מספר/בחירה), שעה בעולם, קריאת התראות.
 // ============================================================
