@@ -149,7 +149,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "loan_calc" || a.type == "percent" || a.type == "tip_calc" ||
         a.type == "roman" || a.type == "base_convert" || a.type == "morse" || a.type == "reverse_text" ||
         a.type == "base64" || a.type == "hash" || a.type == "url_encode" || a.type == "color_convert" ||
-        a.type == "caesar" || a.type == "binary_text" || a.type == "uuid"
+        a.type == "caesar" || a.type == "binary_text" || a.type == "uuid" ||
+        a.type == "case_convert" || a.type == "sort_lines" || a.type == "json_pretty" ||
+        a.type == "number_to_words" || a.type == "lorem" || a.type == "slugify"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -462,6 +464,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "caesar" -> caesarTool(a.text, a.query)
             "binary_text" -> binaryTextTool(a.text.ifBlank { a.query }, wantsDecode(a))
             "uuid" -> uuidTool()
+            "case_convert" -> caseConvert(a.text.ifBlank { a.query }, a.query)
+            "sort_lines" -> sortLines(a.text.ifBlank { a.query }, a.query)
+            "json_pretty" -> jsonPretty(a.text.ifBlank { a.query })
+            "number_to_words" -> numberToWordsHe(a.query.ifBlank { a.text })
+            "lorem" -> loremIpsum(a.query.ifBlank { a.text })
+            "slugify" -> slugify(a.text.ifBlank { a.query })
             else -> null
         }
     } catch (e: Exception) {
