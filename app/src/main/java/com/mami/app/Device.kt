@@ -136,7 +136,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
         a.type == "find_contact" ||
         a.type == "battery_status" || a.type == "storage_info" || a.type == "network_info" ||
-        a.type == "password_gen" || a.type == "unit_convert"
+        a.type == "password_gen" || a.type == "unit_convert" || a.type == "add_event"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -423,6 +423,13 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "password_gen" -> generatePassword(a.query.ifBlank { a.text })
             "unit_convert" -> convertUnits(a.query.ifBlank { a.text })
                 ?: "לא הצלחתי להבין את ההמרה. נסה לדוגמה: \"כמה 5 מייל בקילומטרים\"."
+            "add_event" -> openCalendarEvent(
+                context,
+                a.text.ifBlank { a.query },
+                a.time,
+                a.city,
+                a.seconds
+            )
             else -> null
         }
     } catch (e: Exception) {
