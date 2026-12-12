@@ -838,6 +838,8 @@ fun MamiScreen() {
             var audioTextReq: String? = null
             var deepThinkReq: String? = null
             var translateReq: Pair<String, String>? = null // (טקסט, שפת יעד)
+            var summarizeTextReq: String? = null
+            var rewriteReq: Pair<String, String>? = null // (טקסט, סגנון)
             var recordSecondsReq: Int = 0
             var colorsReq: Boolean = false
             var shareReq: Pair<List<File>, String>? = null
@@ -1249,6 +1251,8 @@ fun MamiScreen() {
                     "text_to_audio" -> audioTextReq = act.text.ifBlank { act.query }.ifBlank { ask }
                     "deep_think" -> deepThinkReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "translate" -> translateReq = Pair(act.text.ifBlank { act.query }.ifBlank { ask }, act.app.ifBlank { "אנגלית" })
+                    "summarize_text" -> summarizeTextReq = act.text.ifBlank { act.query }.ifBlank { ask }
+                    "rewrite" -> rewriteReq = Pair(act.text.ifBlank { act.query }.ifBlank { ask }, act.app)
                     "record_audio" -> recordSecondsReq = if (act.seconds > 0) act.seconds else 15
                     "save_code" -> {
                         val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
@@ -1829,6 +1833,41 @@ fun MamiScreen() {
                         mainHandler.post {
                             status = ""
                             addMsg(false, ans.ifBlank { "לא הצלחתי לתרגם כרגע. נסה שוב." })
+                        }
+                    }.start()
+                }
+                val sumTxt = summarizeTextReq
+                if (sumTxt != null) {
+                    status = "מסכמת..."
+                    Thread {
+                        val instruction = "סכמי בקצרה ובבהירות את הטקסט הבא בעברית, בנקודות אם מתאים. " +
+                            "החזירי רק את הסיכום ב-say, בלי actions.\n\nהטקסט:\n" + sumTxt
+                        val raw = askAI(
+                            emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
+                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                        )
+                        val ans = parseReply(raw).say
+                        mainHandler.post {
+                            status = ""
+                            addMsg(false, ans.ifBlank { "לא הצלחתי לסכם כרגע. נסה שוב." })
+                        }
+                    }.start()
+                }
+                val rew = rewriteReq
+                if (rew != null) {
+                    status = "משכתבת..."
+                    Thread {
+                        val style = rew.second.ifBlank { "בצורה ברורה, תקינה וזורמת" }
+                        val instruction = "שכתבי את הטקסט הבא " + style + ". תקני שגיאות כתיב ודקדוק. " +
+                            "שמרי על השפה המקורית של הטקסט. החזירי רק את הטקסט המשוכתב ב-say, בלי הסברים ובלי actions.\n\nהטקסט:\n" + rew.first
+                        val raw = askAI(
+                            emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
+                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                        )
+                        val ans = parseReply(raw).say
+                        mainHandler.post {
+                            status = ""
+                            addMsg(false, ans.ifBlank { "לא הצלחתי לשכתב כרגע. נסה שוב." })
                         }
                     }.start()
                 }
