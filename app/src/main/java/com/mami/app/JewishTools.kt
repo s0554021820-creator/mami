@@ -30,7 +30,7 @@ private fun geonameFor(city: String): Pair<Int, String> {
     }
 }
 
-private fun httpGet(urlStr: String): String? = try {
+private fun hebcalGet(urlStr: String): String? = try {
     val conn = URL(urlStr).openConnection() as HttpURLConnection
     conn.connectTimeout = 15000
     conn.readTimeout = 15000
@@ -43,7 +43,7 @@ private fun httpGet(urlStr: String): String? = try {
 // זמני שבת - הדלקת נרות, יציאה ופרשת השבוע
 fun shabbatTimes(city: String): String {
     val (geo, name) = geonameFor(city)
-    val json = httpGet("https://www.hebcal.com/shabbat?cfg=json&geonameid=$geo&b=18&M=on&lg=he")
+    val json = hebcalGet("https://www.hebcal.com/shabbat?cfg=json&geonameid=$geo&b=18&M=on&lg=he")
         ?: return "לא הצלחתי להביא את זמני השבת כרגע. נסה שוב עוד רגע."
     return try {
         val items = JSONObject(json).getJSONArray("items")
@@ -77,7 +77,7 @@ fun shabbatTimes(city: String): String {
 fun zmanimToday(city: String): String {
     val (geo, name) = geonameFor(city)
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-    val json = httpGet("https://www.hebcal.com/zmanim?cfg=json&geonameid=$geo&date=$today")
+    val json = hebcalGet("https://www.hebcal.com/zmanim?cfg=json&geonameid=$geo&date=$today")
         ?: return "לא הצלחתי להביא את הזמנים כרגע. נסה שוב עוד רגע."
     return try {
         val times = JSONObject(json).getJSONObject("times")
@@ -112,7 +112,7 @@ fun zmanimToday(city: String): String {
 fun jewishHolidays(query: String): String {
     val now = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val end = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + 120L * 24 * 3600 * 1000))
-    val json = httpGet("https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&mf=on&ss=on&lg=he&start=$now&end=$end")
+    val json = hebcalGet("https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&mf=on&ss=on&lg=he&start=$now&end=$end")
         ?: return "לא הצלחתי להביא את רשימת החגים כרגע."
     return try {
         val items = JSONObject(json).getJSONArray("items")
@@ -146,7 +146,7 @@ fun hebrewConvert(query: String): String {
             Triple(cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1, cal.get(java.util.Calendar.DAY_OF_MONTH))
         }
     }
-    val json = httpGet("https://www.hebcal.com/converter?cfg=json&gy=$y&gm=$mo&gd=$d&g2h=1&lg=he")
+    val json = hebcalGet("https://www.hebcal.com/converter?cfg=json&gy=$y&gm=$mo&gd=$d&g2h=1&lg=he")
         ?: return "לא הצלחתי להמיר את התאריך כרגע."
     return try {
         val o = JSONObject(json)
