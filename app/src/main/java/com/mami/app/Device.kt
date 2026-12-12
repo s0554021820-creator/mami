@@ -157,7 +157,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "date_diff" || a.type == "age_calc" || a.type == "day_of_week" ||
         a.type == "timestamp" || a.type == "palindrome" || a.type == "count_occurrences" ||
         a.type == "id_check" || a.type == "random_color" || a.type == "shuffle" ||
-        a.type == "leet" || a.type == "flip_text" || a.type == "extract_info"
+        a.type == "leet" || a.type == "flip_text" || a.type == "extract_info" ||
+        a.type == "fibonacci" || a.type == "luhn" || a.type == "phone_format" ||
+        a.type == "acronym" || a.type == "scramble" || a.type == "magic8"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -494,6 +496,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "leet" -> leetSpeak(a.text.ifBlank { a.query })
             "flip_text" -> flipText(a.text.ifBlank { a.query })
             "extract_info" -> extractInfo(a.text.ifBlank { a.query })
+            "fibonacci" -> fibonacci(a.query.ifBlank { a.text })
+            "luhn" -> luhnCheck(a.query.ifBlank { a.text })
+            "phone_format" -> phoneFormat(a.query.ifBlank { a.text })
+            "acronym" -> acronym(a.text.ifBlank { a.query })
+            "scramble" -> scramble(a.text.ifBlank { a.query })
+            "magic8" -> magic8()
             else -> null
         }
     } catch (e: Exception) {
