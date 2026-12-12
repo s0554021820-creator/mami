@@ -971,8 +971,97 @@ fun fetchImageEditNvidia(instruction: String, bmp: android.graphics.Bitmap, key:
     }
 }
 
-fun fetchImage(prompt: String, highQuality: Boolean = false, nvidiaKey: String = ""): File? {
-    // קודם מנסים NVIDIA (איכות גבוהה) אם יש מפתח, אחרת / כגיבוי - pollinations החינמי.
+// יצירת תמונה עם המודל Gemini 2.5 Flash Image ("ננו בננה") של גוגל.
+// דורש מפתח Gemini. איכות גבוהה במיוחד, במיוחד בעריכת תמונות ושמירת דמות.
+fun fetchImageGemini(prompt: String, key: String): File? {
+    if (key.isBlank()) return null
+    return try {
+        val body = org.json.JSONObject().apply {
+            put("contents", org.json.JSONArray().put(
+                org.json.JSONObject().put("parts", org.json.JSONArray().put(
+                    org.json.JSONObject().put("text", prompt)
+                ))
+            ))
+        }.toString()
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=" + key
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 20000
+        conn.readTimeout = 180000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        try {
+            if (conn.responseCode !in 200..299) return null
+            val resp = conn.inputStream.bufferedReader().use { it.readText() }
+            saveGeminiImage(resp)
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+// עריכת תמונה קיימת עם Gemini ("ננו בננה") - שומר על הדמות ומשנה לפי ההוראה.
+fun fetchImageEditGemini(instruction: String, bmp: android.graphics.Bitmap, key: String): File? {
+    if (key.isBlank()) return null
+    return try {
+        val b64in = bitmapToBase64Jpeg(bmp, 90)
+        val parts = org.json.JSONArray()
+            .put(org.json.JSONObject().put("text", instruction))
+            .put(org.json.JSONObject().put("inline_data", org.json.JSONObject()
+                .put("mime_type", "image/jpeg").put("data", b64in)))
+        val body = org.json.JSONObject().put("contents",
+            org.json.JSONArray().put(org.json.JSONObject().put("parts", parts))).toString()
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=" + key
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 20000
+        conn.readTimeout = 180000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        try {
+            if (conn.responseCode !in 200..299) return null
+            val resp = conn.inputStream.bufferedReader().use { it.readText() }
+            saveGeminiImage(resp)
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+// מחלץ את התמונה (base64) מתשובת Gemini ושומר לקובץ.
+private fun saveGeminiImage(resp: String): File? {
+    return try {
+        val cands = org.json.JSONObject(resp).optJSONArray("candidates") ?: return null
+        if (cands.length() == 0) return null
+        val parts = cands.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts") ?: return null
+        var b64 = ""
+        for (i in 0 until parts.length()) {
+            val p = parts.getJSONObject(i)
+            val inline = p.optJSONObject("inlineData") ?: p.optJSONObject("inline_data")
+            if (inline != null) { b64 = inline.optString("data", ""); if (b64.isNotBlank()) break }
+        }
+        if (b64.isBlank()) return null
+        val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Mami")
+        dir.mkdirs()
+        val f = File(dir, "mami_gemini_" + System.currentTimeMillis() + ".jpg")
+        f.outputStream().use { it.write(bytes) }
+        if (f.length() < 1000) null else f
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun fetchImage(prompt: String, highQuality: Boolean = false, nvidiaKey: String = "", geminiKey: String = ""): File? {
+    // קודם ננו בננה (Gemini) אם יש מפתח - האיכות הכי טובה.
+    fetchImageGemini(prompt, geminiKey)?.let { return it }
+    // אחר כך NVIDIA (איכות גבוהה) אם יש מפתח, אחרת / כגיבוי - pollinations החינמי.
     fetchImageNvidia(prompt, nvidiaKey, highQuality)?.let { return it }
     return try {
         val enc = Uri.encode(prompt)

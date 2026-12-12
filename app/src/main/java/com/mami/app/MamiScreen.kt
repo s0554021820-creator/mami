@@ -364,6 +364,8 @@ fun MamiScreen() {
     var claudeModelChoice by remember { mutableStateOf(prefs.getString("claude_model", CLAUDE_HAIKU_MODEL) ?: CLAUDE_HAIKU_MODEL) }
     var savedNvidiaKey by remember { mutableStateOf(loadApiKey(prefs, "nvidia_api_key")) }
     var nvidiaKeyInput by remember { mutableStateOf("") }
+    var savedGeminiKey by remember { mutableStateOf(loadApiKey(prefs, "gemini_api_key")) }
+    var geminiKeyInput by remember { mutableStateOf("") }
     var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
     var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq") }
     var factInput by remember { mutableStateOf("") }
@@ -766,6 +768,7 @@ fun MamiScreen() {
         val claudeKeyNow = savedClaudeKey
         val claudeModelNow = claudeModelChoice
         val nvidiaKeyNow = savedNvidiaKey
+        val geminiKeyNow = savedGeminiKey
         val nvidiaModelNow = nvidiaModelInput
         val engineOrderNow = engineOrder
         val notesNow = notes
@@ -1553,7 +1556,7 @@ fun MamiScreen() {
                 if (ip != null) {
                     status = "יוצרת תמונה..."
                     Thread {
-                        val f = fetchImage(ip, imgHq, nvidiaKeyNow)
+                        val f = fetchImage(ip, imgHq, nvidiaKeyNow, geminiKeyNow)
                         mainHandler.post {
                             status = ""
                             if (f == null) {
@@ -1586,7 +1589,7 @@ fun MamiScreen() {
                         val prompt = if (!desc.isNullOrBlank())
                             iref + ". Reference subject appearance: " + desc + ". High quality, highly detailed, photographic."
                         else iref
-                        val f = fetchImage(prompt, true, nvidiaKeyNow)
+                        val f = fetchImage(prompt, true, nvidiaKeyNow, geminiKeyNow)
                         mainHandler.post {
                             status = ""
                             if (f == null) {
@@ -1614,13 +1617,15 @@ fun MamiScreen() {
                         var f: File? = null
                         var approximated = false
                         if (bmp != null) {
-                            // קודם עריכה אמיתית (image-to-image) אם יש מפתח NVIDIA
-                            f = fetchImageEditNvidia(edit, bmp, nvidiaKeyNow)
+                            // קודם ננו בננה (Gemini) אם יש מפתח - הכי טוב בעריכה ושמירת דמות
+                            f = fetchImageEditGemini(edit, bmp, geminiKeyNow)
+                            // אחר כך עריכה אמיתית (image-to-image) דרך NVIDIA
+                            if (f == null) f = fetchImageEditNvidia(edit, bmp, nvidiaKeyNow)
                             if (f == null) {
                                 // גיבוי: מתארים את התמונה ויוצרים חדשה לפי התיאור + ההוראה
                                 val desc = try { describeImage(keyNow, bmp) } catch (e: Exception) { null }
                                 val prompt = if (!desc.isNullOrBlank()) desc + ". " + edit + ". High quality, detailed." else edit
-                                f = fetchImage(prompt, true, nvidiaKeyNow)
+                                f = fetchImage(prompt, true, nvidiaKeyNow, geminiKeyNow)
                                 approximated = true
                             }
                         }
@@ -1894,7 +1899,7 @@ fun MamiScreen() {
                     val lastImg = genImage
                     Thread {
                         val f = if (useLast && lastImg != null) lastImg
-                            else fetchImage(wp.ifBlank { "beautiful abstract wallpaper" }, true, nvidiaKeyNow)
+                            else fetchImage(wp.ifBlank { "beautiful abstract wallpaper" }, true, nvidiaKeyNow, geminiKeyNow)
                         val ok = if (f != null) setWallpaperFromFile(context, f) else false
                         mainHandler.post {
                             status = ""
@@ -3449,6 +3454,34 @@ fun MamiScreen() {
                         )
                         Text("ברירת מחדל: meta/llama-3.3-70b-instruct. אפשר להעתיק שם מודל אחר מהקטלוג שלהם.", color = SubColor, fontSize = 11.sp)
                     }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text("מפתח Gemini (ננו בננה - ליצירת/עריכת תמונות):", color = TextColor, fontSize = 14.sp)
+                    Text(
+                        if (savedGeminiKey.isBlank()) "אין מפתח שמור - בלי מפתח התמונות נוצרות ב-NVIDIA/חינמי"
+                        else "מפתח שמור ומוצפן: " + savedGeminiKey.take(10) + "...",
+                        color = SubColor,
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = geminiKeyInput,
+                        onValueChange = { geminiKeyInput = it },
+                        label = { Text("הדבק כאן מפתח Gemini (AIza...)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = {
+                        val cleaned = geminiKeyInput.filter { !it.isWhitespace() }
+                        if (cleaned.isNotEmpty()) {
+                            saveApiKey(prefs, cleaned, "gemini_api_key")
+                            savedGeminiKey = cleaned
+                            geminiKeyInput = ""
+                        }
+                    }) { Text("שמור מפתח Gemini (ננו בננה)") }
+                    Text("עם מפתח Gemini מאמי יוצרת ועורכת תמונות במודל ננו בננה של גוגל - האיכות הכי טובה.", color = SubColor, fontSize = 11.sp)
 
                     if (aiEngine == "auto") {
                         Spacer(Modifier.height(14.dp))
