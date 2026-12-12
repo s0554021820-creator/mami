@@ -826,6 +826,8 @@ fun MamiScreen() {
             var editImageReq: String? = null
             var translateImageReq: String? = null
             var identifyReq: String? = null
+            var solvePhotoReq: String? = null
+            var scanQrReq: Boolean = false
             var shareReq: Pair<List<File>, String>? = null
             var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
@@ -1212,6 +1214,8 @@ fun MamiScreen() {
                     "edit_image" -> editImageReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "translate_image" -> translateImageReq = act.query.ifBlank { act.text }.ifBlank { "עברית" }
                     "identify" -> identifyReq = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "solve_photo" -> solvePhotoReq = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "scan_qr" -> scanQrReq = true
                     "save_code" -> {
                         val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
                         extras.add(
@@ -1325,13 +1329,32 @@ fun MamiScreen() {
                         }
                     }
                     "find_file", "list_folder", "open_file", "open_folder", "search_content", "play_folder",
-                    "rename_file", "copy_file", "move_file", "delete_file", "send_file" -> {
+                    "rename_file", "copy_file", "move_file", "delete_file", "send_file", "scan_to_pdf" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
                             extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { ask }
-                            if (act.type == "send_file") {
+                            if (act.type == "scan_to_pdf") {
+                                val imgs = run {
+                                    val byName = resolveFilesForOp(q).filter {
+                                        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.extension.lowercase()) ?: ""
+                                        mime.startsWith("image/")
+                                    }
+                                    if (byName.isNotEmpty()) byName
+                                    else findRecentFile("תמונה")?.let { listOf(it) } ?: emptyList()
+                                }
+                                if (imgs.isEmpty()) {
+                                    extras.add("לא מצאתי תמונות להפוך ל-PDF")
+                                } else {
+                                    val pdf = imagesToPdf(imgs, act.text.ifBlank { "סריקה" })
+                                    if (pdf == null) extras.add("לא הצלחתי ליצור את ה-PDF")
+                                    else {
+                                        extras.add("יצרתי PDF עם " + imgs.size + " עמודים ושמרתי ב-Documents/Mami: " + pdf.name)
+                                        openQueue.add(pdf)
+                                    }
+                                }
+                            } else if (act.type == "send_file") {
                                 var files = resolveFilesForOp(q)
                                 if (files.isEmpty()) {
                                     // אין התאמה לפי שם - ננסה לפי מה שרואים בתמונה (אינדקס תמונות)
@@ -1573,6 +1596,47 @@ fun MamiScreen() {
                                 bmp == null -> addMsg(false, "לא מצאתי תמונה אחרונה. צלם את מה שרוצים לזהות ונסה שוב.")
                                 answer.isNullOrBlank() -> addMsg(false, "לא הצלחתי לזהות כרגע. נסה שוב.")
                                 else -> addMsg(false, answer)
+                            }
+                        }
+                    }.start()
+                }
+                val solveq = solvePhotoReq
+                if (solveq != null) {
+                    status = "קוראת ופותרת..."
+                    Thread {
+                        val ref = findRecentFile("תמונה")
+                        val bmp = try {
+                            if (ref != null) android.graphics.BitmapFactory.decodeFile(ref.absolutePath) else null
+                        } catch (e: Exception) { null }
+                        val q = "קרא את התרגיל/השאלה שבתמונה ופתור אותו צעד-אחר-צעד בעברית, הצג את דרך הפתרון ואת התשובה הסופית בבירור. " + solveq
+                        val answer = if (bmp != null) try { askAboutImage(keyNow, bmp, q) } catch (e: Exception) { null } else null
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                bmp == null -> addMsg(false, "לא מצאתי תמונה אחרונה. צלם את התרגיל ונסה שוב.")
+                                answer.isNullOrBlank() -> addMsg(false, "לא הצלחתי לקרוא/לפתור כרגע. נסה שוב עם תמונה ברורה.")
+                                else -> addMsg(false, answer)
+                            }
+                        }
+                    }.start()
+                }
+                if (scanQrReq) {
+                    status = "סורקת קוד..."
+                    Thread {
+                        val ref = findRecentFile("תמונה")
+                        val bmp = try {
+                            if (ref != null) android.graphics.BitmapFactory.decodeFile(ref.absolutePath) else null
+                        } catch (e: Exception) { null }
+                        val code = if (bmp != null) decodeQrFromImage(bmp) else null
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                bmp == null -> addMsg(false, "לא מצאתי תמונה אחרונה. צלם את הקוד ונסה שוב.")
+                                code.isNullOrBlank() -> addMsg(false, "לא מצאתי קוד QR/ברקוד קריא בתמונה.")
+                                else -> {
+                                    val isUrl = code.startsWith("http://") || code.startsWith("https://")
+                                    addMsg(false, "הקוד מכיל:\n" + code + (if (isUrl) "\n(אפשר לבקש ממני לפתוח את הקישור)" else ""))
+                                }
                             }
                         }
                     }.start()
