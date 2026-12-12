@@ -168,7 +168,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "quick_count" || a.type == "pet_age" || a.type == "tip_split" ||
         a.type == "password_strength" || a.type == "storage_convert" || a.type == "angle_convert" ||
         a.type == "fuel_cost" || a.type == "electricity_cost" || a.type == "days_until" ||
-        a.type == "numerology"
+        a.type == "numerology" || a.type == "geometry" || a.type == "coord_distance" ||
+        a.type == "cooking_convert" || a.type == "ohms_law" || a.type == "length_convert" ||
+        a.type == "weight_convert"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -535,6 +537,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "electricity_cost" -> electricityCost(a.query.ifBlank { a.text })
             "days_until" -> daysUntil(a.query.ifBlank { a.text })
             "numerology" -> numerology(a.text.ifBlank { a.query })
+            "geometry" -> geometry(a.query.ifBlank { a.text })
+            "coord_distance" -> coordDistance(a.query.ifBlank { a.text })
+            "cooking_convert" -> cookingConvert(a.query.ifBlank { a.text })
+            "ohms_law" -> ohmsLaw(a.query.ifBlank { a.text })
+            "length_convert" -> lengthConvert(a.query.ifBlank { a.text })
+            "weight_convert" -> weightConvert(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
