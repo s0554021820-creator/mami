@@ -163,7 +163,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "temp_convert" || a.type == "bmi" || a.type == "vat" ||
         a.type == "discount" || a.type == "compound_interest" || a.type == "dice" ||
         a.type == "random_number" || a.type == "pick_random" || a.type == "speed_calc" ||
-        a.type == "zodiac"
+        a.type == "zodiac" || a.type == "water_intake" || a.type == "bmr" ||
+        a.type == "time_convert" || a.type == "split_bill" || a.type == "currency" ||
+        a.type == "quick_count" || a.type == "pet_age" || a.type == "tip_split"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -516,6 +518,14 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "pick_random" -> pickRandom(a.text.ifBlank { a.query })
             "speed_calc" -> speedCalc(a.query.ifBlank { a.text })
             "zodiac" -> zodiacSign(a.query.ifBlank { a.text })
+            "water_intake" -> waterIntake(a.query.ifBlank { a.text })
+            "bmr" -> calcBmr(a.query.ifBlank { a.text })
+            "time_convert" -> timeConvert(a.query.ifBlank { a.text })
+            "split_bill" -> splitBill(a.query.ifBlank { a.text })
+            "currency" -> currencyNote(a.query.ifBlank { a.text })
+            "quick_count" -> quickCount(a.text.ifBlank { a.query })
+            "pet_age" -> petAge(a.query.ifBlank { a.text })
+            "tip_split" -> tipSplit(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
