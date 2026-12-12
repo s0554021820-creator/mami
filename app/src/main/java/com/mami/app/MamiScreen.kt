@@ -160,7 +160,7 @@ fun isBackground(a: MamiAction): Boolean =
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
 fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
     "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
-    "youtube_summary"
+    "youtube_summary", "news"
 )
 
 fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = try {
@@ -180,6 +180,8 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = t
         "http_request" -> httpRequest(a.url.ifBlank { a.query }, a.app, a.text)
         "youtube_summary" -> youtubeTranscript(a.url.ifBlank { a.query })
             ?: "לא הצלחתי לקבל תמלול מהסרטון (ייתכן שאין לו כתוביות זמינות)."
+        "news" -> fetchHeadlines(a.query.ifBlank { a.text })
+            ?: "לא הצלחתי להביא כותרות חדשות כרגע."
         else -> null
     }
 } catch (e: Exception) {
