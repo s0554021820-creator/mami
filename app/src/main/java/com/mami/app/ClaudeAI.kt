@@ -17,7 +17,7 @@ const val CLAUDE_SONNET_MODEL = "claude-sonnet-5-5"
 // כדי שההתנהגות וההקשר יישארו זהים בין שני המנועים.
 fun claudeMessagesFromHistory(history: List<ChatMsg>, question: String): JSONArray {
     val messages = JSONArray()
-    for (m in history.takeLast(6)) {
+    for (m in history.takeLast(16)) {
         if (m.fromUser) {
             messages.put(JSONObject().put("role", "user").put("content", m.text))
         } else {

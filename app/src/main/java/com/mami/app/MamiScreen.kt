@@ -752,14 +752,24 @@ fun MamiScreen() {
         val displayText = if (attFile != null) {
             (if (clean.isBlank()) "📎 $attName" else "$clean\n📎 $attName")
         } else clean
-        val hist = messages.takeLast(8)
+        val hist = messages.takeLast(20)
         addMsg(true, displayText)
         attachedFile = null
         attachedName = ""
         pending = emptyList()
         status = if (attFile != null) "קוראת את הקובץ המצורף..." else "חושבת..."
         val keyNow = savedKey
-        val factsNow = facts
+        // זיכרון שיחה חכם: אם השיחה ארוכה מחלון ההיסטוריה, מוסיפים תקציר
+        // דחוס של ההודעות הישנות כעובדת-הקשר (לא נשמר לצמיתות) כדי שמאמי "תזכור".
+        val factsNow = run {
+            val older = messages.dropLast(20)
+            if (older.size >= 4) {
+                val gist = older.takeLast(60).joinToString(" | ") {
+                    (if (it.fromUser) "משתמש: " else "מאמי: ") + it.text.replace("\n", " ").take(100)
+                }.take(1800)
+                facts + ("תקציר השיחה הקודמת (להקשר בלבד): " + gist)
+            } else facts
+        }
         val skillsNow = skillsFor(skills, ask)
         val skillObjsNow = skills
         val deviceNow = deviceInfo(context)

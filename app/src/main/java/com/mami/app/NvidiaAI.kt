@@ -13,7 +13,7 @@ const val NVIDIA_DEFAULT_MODEL = "meta/llama-3.3-70b-instruct"
 
 fun nvidiaMessagesFromHistory(system: String, history: List<ChatMsg>, question: String): JSONArray {
     val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
-    for (m in history.takeLast(6)) {
+    for (m in history.takeLast(16)) {
         if (m.fromUser) {
             messages.put(JSONObject().put("role", "user").put("content", m.text))
         } else {
