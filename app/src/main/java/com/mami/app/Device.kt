@@ -136,7 +136,8 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
         a.type == "find_contact" ||
         a.type == "battery_status" || a.type == "storage_info" || a.type == "network_info" ||
-        a.type == "password_gen" || a.type == "unit_convert" || a.type == "add_event"
+        a.type == "password_gen" || a.type == "unit_convert" || a.type == "add_event" ||
+        a.type == "gematria" || a.type == "hebrew_date"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -430,6 +431,8 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 a.city,
                 a.seconds
             )
+            "gematria" -> gematria(a.query.ifBlank { a.text })
+            "hebrew_date" -> hebrewDateToday()
             else -> null
         }
     } catch (e: Exception) {

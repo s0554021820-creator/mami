@@ -128,6 +128,8 @@ video_merge: מיזוג כל הסרטונים בתיקייה אחת לקובץ �
 make_slides: בניית מצגת פשוטה שנפתחת בתוך מאמי ואפשר לדפדף בה. query כותרת המצגת, text תוכן חופשי לשקפים (כל שורה שמתחילה במספר, מקף או "שקף" נחשבת לכותרת שקף חדש).
 export_slides: ייצוא מצגת לקובץ PowerPoint (.pptx) אמיתי שנשמר בתיקיית Documents/Mami ונפתח לשיתוף. query שם המצגת לייצוא (אם ריק - האחרונה). אם המשתמש מבקש "תכיני מצגת ותייצאי" אפשר להחזיר גם make_slides וגם export_slides יחד - אז מיוצאת המצגת שנוצרה.
 alarm: time HH:MM, text תווית. timer: seconds.
+gematria: חישוב גימטריה של מילה/ביטוי בעברית. query = המילה או הביטוי. השתמשי כשמבקשים "מה הגימטריה של X", "כמה יוצא X בגימטריה".
+hebrew_date: התאריך העברי של היום (יום, חודש ושנה עברית). השתמשי כשמבקשים "מה התאריך העברי", "איזה יום היום בלוח העברי".
 add_event: יצירת אירוע ביומן המכשיר. text = כותרת האירוע, time = תאריך+שעה מוחלטים בפורמט "YYYY-MM-DD HH:mm" (חשבי אותם מהתאריך והשעה הנוכחיים שקיבלת, למשל "מחר ב-3" => התאריך של מחר עם 15:00), city = מיקום אם צוין, seconds = משך בדקות אם צוין (ברירת מחדל 60). השתמשי כשמבקשים "תקבעי לי פגישה", "תוסיפי ליומן", "תזכורת ביומן ל...".
 weather: city, day (today או tomorrow).
 search: query, מידע עדכני מהאינטרנט. ב-say כתבי "בודקת...".
@@ -800,6 +802,8 @@ fun describe(a: MamiAction): String = when (a.type) {
     "alarm" -> "להגדיר שעון מעורר ל-${a.time}"
     "timer" -> "להגדיר טיימר ל-" + fmtSeconds(a.seconds)
     "add_event" -> "להוסיף ליומן: \"${a.text.ifBlank { a.query }}\"" + if (a.time.isNotBlank()) " (${a.time})" else ""
+    "gematria" -> "לחשב גימטריה: ${a.query.ifBlank { a.text }}"
+    "hebrew_date" -> "לבדוק את התאריך העברי"
     "translate" -> "לתרגם" + if (a.app.isNotBlank()) " ל${a.app}" else ""
     "summarize_text" -> "לסכם את הטקסט"
     "rewrite" -> "לשכתב את הטקסט" + if (a.app.isNotBlank()) " (${a.app})" else ""
