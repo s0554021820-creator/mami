@@ -170,7 +170,8 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "fuel_cost" || a.type == "electricity_cost" || a.type == "days_until" ||
         a.type == "numerology" || a.type == "geometry" || a.type == "coord_distance" ||
         a.type == "cooking_convert" || a.type == "ohms_law" || a.type == "length_convert" ||
-        a.type == "weight_convert"
+        a.type == "weight_convert" || a.type == "nato_spell" || a.type == "leap_year" ||
+        a.type == "contrast_check" || a.type == "color_name" || a.type == "planet_weight"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -543,6 +544,11 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "ohms_law" -> ohmsLaw(a.query.ifBlank { a.text })
             "length_convert" -> lengthConvert(a.query.ifBlank { a.text })
             "weight_convert" -> weightConvert(a.query.ifBlank { a.text })
+            "nato_spell" -> natoSpell(a.text.ifBlank { a.query })
+            "leap_year" -> leapYear(a.query.ifBlank { a.text })
+            "contrast_check" -> contrastCheck(a.query.ifBlank { a.text })
+            "color_name" -> colorName(a.query.ifBlank { a.text })
+            "planet_weight" -> planetWeight(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
