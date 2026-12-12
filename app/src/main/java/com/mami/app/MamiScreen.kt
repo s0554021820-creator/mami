@@ -832,6 +832,7 @@ fun MamiScreen() {
             var transcribeReq: String? = null
             var audioTextReq: String? = null
             var deepThinkReq: String? = null
+            var recordSecondsReq: Int = 0
             var shareReq: Pair<List<File>, String>? = null
             var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
@@ -1223,6 +1224,7 @@ fun MamiScreen() {
                     "shop_photo" -> shopPhotoReq = act.query.ifBlank { act.text }
                     "text_to_audio" -> audioTextReq = act.text.ifBlank { act.query }.ifBlank { ask }
                     "deep_think" -> deepThinkReq = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "record_audio" -> recordSecondsReq = if (act.seconds > 0) act.seconds else 15
                     "save_code" -> {
                         val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
                         extras.add(
@@ -1770,6 +1772,22 @@ fun MamiScreen() {
                         mainHandler.post {
                             status = ""
                             addMsg(false, ans.ifBlank { "לא הצלחתי להפיק תשובה כרגע. נסה שוב." })
+                        }
+                    }.start()
+                }
+                if (recordSecondsReq > 0) {
+                    val secs = recordSecondsReq
+                    status = "מקליטה " + secs + " שניות..."
+                    Thread {
+                        val rec = recordAudio(context, secs)
+                        val text = if (rec != null) transcribeAudio(rec, keyNow) else null
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                rec == null -> addMsg(false, "לא הצלחתי להקליט (ייתכן שחסרה הרשאת מיקרופון).")
+                                text.isNullOrBlank() -> addMsg(false, "הקלטתי ושמרתי ב-Music/Mami: " + rec.name + "\n(לא הצלחתי לתמלל - אפשר לבקש תמלול שוב)")
+                                else -> addMsg(false, "הקלטתי (" + rec.name + ") ותמללתי:\n\n" + text)
+                            }
                         }
                     }.start()
                 }

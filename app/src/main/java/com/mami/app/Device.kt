@@ -133,7 +133,8 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "dnd" ||
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
-        a.type == "camera" || a.type == "nearby" || a.type == "app_usage"
+        a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
+        a.type == "find_contact"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
