@@ -138,7 +138,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "battery_status" || a.type == "storage_info" || a.type == "network_info" ||
         a.type == "password_gen" || a.type == "unit_convert" || a.type == "add_event" ||
         a.type == "gematria" || a.type == "hebrew_date" ||
-        a.type == "text_stats" || a.type == "ring_phone" || a.type == "share_location"
+        a.type == "text_stats" || a.type == "ring_phone" || a.type == "share_location" ||
+        a.type == "loan_calc" || a.type == "percent" || a.type == "tip_calc" ||
+        a.type == "roman" || a.type == "base_convert" || a.type == "morse" || a.type == "reverse_text"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -437,6 +439,13 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "text_stats" -> textStats(a.text.ifBlank { a.query })
             "ring_phone" -> ringPhone(context, if (a.seconds > 0) a.seconds else 15)
             "share_location" -> shareLocation(context)
+            "loan_calc" -> loanCalc(a.query.ifBlank { a.text })
+            "percent" -> percentCalc(a.query.ifBlank { a.text })
+            "tip_calc" -> tipCalc(a.query.ifBlank { a.text })
+            "roman" -> romanConvert(a.query.ifBlank { a.text })
+            "base_convert" -> baseConvert(a.query.ifBlank { a.text })
+            "morse" -> morseConvert(a.text.ifBlank { a.query })
+            "reverse_text" -> reverseText(a.text.ifBlank { a.query })
             else -> null
         }
     } catch (e: Exception) {
