@@ -895,6 +895,7 @@ fun findRecentFile(hint: String): File? {
     val wantsShot = listOf("צילום מסך", "צילומי מסך", "screenshot").any { h.contains(it) }
     val wantsPhoto = listOf("תמונה", "תמונות", "צילום", "photo", "image", "picture").any { h.contains(it) }
     val wantsVideo = listOf("סרטון", "סרטונים", "וידאו", "video").any { h.contains(it) }
+    val wantsAudio = listOf("הקלטה", "הקלטות", "שיחה", "אודיו", "קול", "קולי", "recording", "audio", "voice").any { h.contains(it) }
     val wantsDownload = listOf("הורדה", "הורדות", "download").any { h.contains(it) }
     if (wantsShot) {
         dirs.add(File(base, "Pictures/Screenshots"))
@@ -907,6 +908,13 @@ fun findRecentFile(hint: String): File? {
     if (wantsVideo) {
         dirs.add(File(base, "DCIM/Camera"))
         dirs.add(File(base, "Movies"))
+    }
+    if (wantsAudio) {
+        dirs.add(File(base, "Recordings"))
+        dirs.add(File(base, "Music"))
+        dirs.add(File(base, "Sounds"))
+        dirs.add(File(base, "Music/Recordings"))
+        dirs.add(File(base, "Download"))
     }
     if (wantsDownload) dirs.add(File(base, "Download"))
     if (dirs.isEmpty()) {

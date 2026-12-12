@@ -828,6 +828,8 @@ fun MamiScreen() {
             var identifyReq: String? = null
             var solvePhotoReq: String? = null
             var scanQrReq: Boolean = false
+            var shopPhotoReq: String? = null
+            var transcribeReq: String? = null
             var shareReq: Pair<List<File>, String>? = null
             var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
@@ -1216,6 +1218,7 @@ fun MamiScreen() {
                     "identify" -> identifyReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "solve_photo" -> solvePhotoReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "scan_qr" -> scanQrReq = true
+                    "shop_photo" -> shopPhotoReq = act.query.ifBlank { act.text }
                     "save_code" -> {
                         val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
                         extras.add(
@@ -1329,13 +1332,41 @@ fun MamiScreen() {
                         }
                     }
                     "find_file", "list_folder", "open_file", "open_folder", "search_content", "play_folder",
-                    "rename_file", "copy_file", "move_file", "delete_file", "send_file", "scan_to_pdf" -> {
+                    "rename_file", "copy_file", "move_file", "delete_file", "send_file", "scan_to_pdf",
+                    "ask_document", "transcribe" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
                             extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { ask }
-                            if (act.type == "scan_to_pdf") {
+                            if (act.type == "transcribe") {
+                                transcribeReq = q
+                            } else if (act.type == "ask_document") {
+                                val f = if (isRecentQuery(q)) findRecentFile(q) else searchFiles(q, false).firstOrNull()
+                                if (f == null) {
+                                    extras.add("לא מצאתי את הקובץ \"$q\"")
+                                } else {
+                                    val ext = f.extension.lowercase()
+                                    val content = when {
+                                        ext in OFFICE_EXT -> officeText(f)
+                                        ext == "pdf" -> pdfTextByOcr(f, keyNow)
+                                        else -> readTextSafe(f, 200000)
+                                    }
+                                    if (content.isBlank()) {
+                                        extras.add("לא הצלחתי לקרוא תוכן מהקובץ \"" + f.name + "\"")
+                                    } else {
+                                        val question = act.text.ifBlank { "סכם את הקובץ בצורה ברורה ומסודרת, עם הנקודות העיקריות" }
+                                        val instruction = "הנה תוכן הקובץ \"" + f.name + "\":\n\n" + content.take(12000) +
+                                            "\n\nהמשתמש מבקש: " + question + "\nענה בעברית בהתבסס על תוכן הקובץ בלבד. החזר רק say, בלי actions."
+                                        val raw = askAI(
+                                            emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
+                                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                                        )
+                                        val ans = parseReply(raw).say
+                                        extras.add(if (ans.isBlank()) "לא הצלחתי לנתח את הקובץ" else ans)
+                                    }
+                                }
+                            } else if (act.type == "scan_to_pdf") {
                                 val imgs = run {
                                     val byName = resolveFilesForOp(q).filter {
                                         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.extension.lowercase()) ?: ""
@@ -1637,6 +1668,46 @@ fun MamiScreen() {
                                     val isUrl = code.startsWith("http://") || code.startsWith("https://")
                                     addMsg(false, "הקוד מכיל:\n" + code + (if (isUrl) "\n(אפשר לבקש ממני לפתוח את הקישור)" else ""))
                                 }
+                            }
+                        }
+                    }.start()
+                }
+                val trq = transcribeReq
+                if (trq != null) {
+                    status = "מתמללת את ההקלטה..."
+                    Thread {
+                        val f = if (trq.isBlank() || isRecentQuery(trq)) findRecentFile("הקלטה")
+                            else searchFiles(trq, false).firstOrNull() ?: findRecentFile("הקלטה")
+                        val text = if (f != null) transcribeAudio(f, keyNow) else null
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                f == null -> addMsg(false, "לא מצאתי קובץ הקלטה/שמע. הקלט או ציין את שם הקובץ ונסה שוב.")
+                                text.isNullOrBlank() -> addMsg(false, "לא הצלחתי לתמלל את \"" + f.name + "\". ודא שזה קובץ שמע תקין ונסה שוב.")
+                                else -> addMsg(false, "תמלול (" + f.name + "):\n\n" + text)
+                            }
+                        }
+                    }.start()
+                }
+                val shop = shopPhotoReq
+                if (shop != null) {
+                    status = "מזהה את המוצר ומחפשת..."
+                    Thread {
+                        val ref = findRecentFile("תמונה")
+                        val bmp = try {
+                            if (ref != null) android.graphics.BitmapFactory.decodeFile(ref.absolutePath) else null
+                        } catch (e: Exception) { null }
+                        val q = "זהה את המוצר המרכזי בתמונה ותן שם/מותג/דגם מדויק ככל האפשר, בשורה אחת קצרה באנגלית, בלי הסברים."
+                        val product = if (bmp != null) try { askAboutImage(keyNow, bmp, q) } catch (e: Exception) { null } else null
+                        val web = if (!product.isNullOrBlank())
+                            try { searchWeb(product.take(80) + " price buy " + shop, keyNow) } catch (e: Exception) { null } else null
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                bmp == null -> addMsg(false, "לא מצאתי תמונה אחרונה. צלם את המוצר ונסה שוב.")
+                                product.isNullOrBlank() -> addMsg(false, "לא הצלחתי לזהות את המוצר בתמונה.")
+                                web.isNullOrBlank() -> addMsg(false, "זיהיתי: " + product + "\nאבל לא הצלחתי לחפש אונליין כרגע.")
+                                else -> addMsg(false, "זיהיתי: " + product + "\n\n" + web)
                             }
                         }
                     }.start()
