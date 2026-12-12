@@ -134,7 +134,9 @@ fun isAuto(a: MamiAction): Boolean =
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
-        a.type == "find_contact"
+        a.type == "find_contact" ||
+        a.type == "battery_status" || a.type == "storage_info" || a.type == "network_info" ||
+        a.type == "password_gen" || a.type == "unit_convert"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -415,6 +417,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             }
             "notifications_read" -> readNotifications(context, a.query)
             "app_usage" -> appUsageToday(context)
+            "battery_status" -> batteryStatus(context)
+            "storage_info" -> storageInfo(context)
+            "network_info" -> networkInfo(context)
+            "password_gen" -> generatePassword(a.query.ifBlank { a.text })
+            "unit_convert" -> convertUnits(a.query.ifBlank { a.text })
+                ?: "לא הצלחתי להבין את ההמרה. נסה לדוגמה: \"כמה 5 מייל בקילומטרים\"."
             else -> null
         }
     } catch (e: Exception) {
