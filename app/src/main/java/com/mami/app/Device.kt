@@ -511,6 +511,64 @@ fun callSkillEndpoint(url: String, input: String, maxChars: Int = 6000, auth: St
     }
 }
 
+// מאתר כתובת של קובץ מדיה (וידאו/תמונה/שמע) בתוך תשובת מחבר (טקסט או JSON).
+// מאפשר לחבר API אמיתי שמייצר וידאו/תמונה ומחזיר קישור - ומאמי תוריד ותציג אותו.
+fun extractMediaUrl(resp: String): String? {
+    val mediaExt = "(?:mp4|mov|webm|mkv|m4v|png|jpe?g|gif|webp|bmp|mp3|wav|m4a|ogg|aac)"
+    // קודם: קישור ישיר לקובץ מדיה
+    Regex("https?://[^\\s\"'<>]+?\\.$mediaExt(?:\\?[^\\s\"'<>]*)?", RegexOption.IGNORE_CASE)
+        .find(resp)?.let { return it.value }
+    // אחרת: שדה JSON נפוץ עם כתובת
+    for (field in listOf("video_url", "videoUrl", "video", "image_url", "imageUrl", "image",
+            "audio_url", "audio", "output", "result", "url", "file", "download")) {
+        val m = Regex("\"" + field + "\"\\s*:\\s*\"(https?://[^\"]+)\"", RegexOption.IGNORE_CASE).find(resp)
+        if (m != null) return m.groupValues[1]
+    }
+    return null
+}
+
+private fun mediaKindFor(url: String, contentType: String?): String {
+    val u = url.lowercase()
+    val ct = (contentType ?: "").lowercase()
+    return when {
+        ct.startsWith("video/") || Regex("\\.(mp4|mov|webm|mkv|m4v)(\\?|$)").containsMatchIn(u) -> "video"
+        ct.startsWith("audio/") || Regex("\\.(mp3|wav|m4a|ogg|aac)(\\?|$)").containsMatchIn(u) -> "audio"
+        ct.startsWith("image/") || Regex("\\.(png|jpe?g|gif|webp|bmp)(\\?|$)").containsMatchIn(u) -> "image"
+        else -> "image"
+    }
+}
+
+// מוריד קובץ מדיה מכתובת לתיקייה הציבורית המתאימה (Movies/Pictures/Music → Mami),
+// ומחזיר את הקובץ ואת סוגו ("video"/"image"/"audio"), או null בכישלון.
+fun downloadConnectorMedia(url: String): Pair<File, String>? {
+    return try {
+        val fixed = if (!url.startsWith("http")) "https://$url" else url
+        val conn = java.net.URL(fixed).openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 20000
+        conn.readTimeout = 30000
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("User-Agent", BROWSER_UA)
+        if (conn.responseCode !in 200..299) { conn.disconnect(); return null }
+        val kind = mediaKindFor(fixed, conn.contentType)
+        val ext = when (kind) {
+            "video" -> "mp4"; "audio" -> "mp3"; else -> "jpg"
+        }
+        val dirType = when (kind) {
+            "video" -> Environment.DIRECTORY_MOVIES
+            "audio" -> Environment.DIRECTORY_MUSIC
+            else -> Environment.DIRECTORY_PICTURES
+        }
+        val dir = File(Environment.getExternalStoragePublicDirectory(dirType), "Mami").also { it.mkdirs() }
+        val out = File(dir, "connector_" + System.currentTimeMillis() + "." + ext)
+        conn.inputStream.use { input -> out.outputStream().use { o -> input.copyTo(o) } }
+        conn.disconnect()
+        if (out.length() <= 0L) null else Pair(out, kind)
+    } catch (e: Exception) {
+        null
+    }
+}
+
 // כלי HTTP כללי - מאפשר למאמי לקרוא לכל API חיצוני באופן דינמי (GET/POST),
 // בלי צורך להגדיר מחבר מראש. מחזיר את גוף התשובה חתוך. חלק מיכולת ה"סוכן":
 // מאמי קוראת ל-API, מקבלת תוצאה וממשיכה.

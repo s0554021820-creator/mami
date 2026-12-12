@@ -871,6 +871,7 @@ fun MamiScreen() {
             var expenseOp: Triple<Double, String, String>? = null // (amount, category, note)
             var videoRequest: Pair<String, String>? = null // (topic, narration) - הסצנה האחרונה/בודדת
             var videoScenes: ArrayList<Pair<String, String>>? = null // סצנות נוספות לפני ה-create_video (וידאו רב-תמונות)
+            var connectorMedia: Pair<File, String>? = null // קובץ מדיה שמחבר החזיר (file, kind)
             var translateLocale: java.util.Locale? = null
             var videoTrimReq: Triple<File, Double, Double>? = null
             var videoMergeReq: List<File>? = null
@@ -1014,11 +1015,26 @@ fun MamiScreen() {
                         } ?: skillObjsNow.firstOrNull {
                             it.url.isNotBlank() && act.query.isNotBlank() && it.title.contains(act.query.trim(), ignoreCase = true)
                         }
-                        extras.add(
-                            if (sk == null) "לא מצאתי מחבר בשם \"" + act.query + "\". אפשר להוסיף אותו בהגדרות ← סקילים."
-                            else callSkillEndpoint(sk.url, act.text.ifBlank { ask }, 6000, sk.auth)?.let { "המחבר \"" + sk.title + "\": " + it }
-                                ?: "המחבר \"" + sk.title + "\" לא הגיב כרגע"
-                        )
+                        if (sk == null) {
+                            extras.add("לא מצאתי מחבר בשם \"" + act.query + "\". אפשר להוסיף אותו בהגדרות ← סקילים.")
+                        } else {
+                            val resp = callSkillEndpoint(sk.url, act.text.ifBlank { ask }, 6000, sk.auth)
+                            if (resp == null) {
+                                extras.add("המחבר \"" + sk.title + "\" לא הגיב כרגע")
+                            } else {
+                                val mediaUrl = extractMediaUrl(resp)
+                                val dl = if (mediaUrl != null) downloadConnectorMedia(mediaUrl) else null
+                                if (dl != null) {
+                                    connectorMedia = dl
+                                    val kindHeb = when (dl.second) {
+                                        "video" -> "סרטון"; "audio" -> "שמע"; else -> "תמונה"
+                                    }
+                                    extras.add("המחבר \"" + sk.title + "\" יצר " + kindHeb + " ומאמי הורידה אותו.")
+                                } else {
+                                    extras.add("המחבר \"" + sk.title + "\": " + resp)
+                                }
+                            }
+                        }
                     }
                     "currency" -> {
                         val parsed2 = parseCurrencyQuery(act.query.ifBlank { ask })
@@ -2367,6 +2383,22 @@ fun MamiScreen() {
                             }
                         }
                     }.start()
+                }
+                val cm = connectorMedia
+                if (cm != null) {
+                    when (cm.second) {
+                        "video" -> {
+                            holder.play(listOf(cm.first), 0)
+                            addMsg(false, "הנה הסרטון מהמחבר (נשמר ב-Movies/Mami) ▶️")
+                        }
+                        "audio" -> {
+                            addMsg(false, "המחבר יצר קובץ שמע ושמרתי אותו ב-Music/Mami: " + cm.first.name)
+                        }
+                        else -> {
+                            genImage = cm.first
+                            addMsg(false, "הנה התמונה מהמחבר (נשמרה ב-Pictures/Mami) 🖼️")
+                        }
+                    }
                 }
                 val no = noteOp
                 if (no != null) {
