@@ -153,7 +153,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "case_convert" || a.type == "sort_lines" || a.type == "json_pretty" ||
         a.type == "number_to_words" || a.type == "lorem" || a.type == "slugify" ||
         a.type == "stats" || a.type == "percent_change" || a.type == "gcd_lcm" ||
-        a.type == "prime_check" || a.type == "factorial" || a.type == "word_frequency"
+        a.type == "prime_check" || a.type == "factorial" || a.type == "word_frequency" ||
+        a.type == "date_diff" || a.type == "age_calc" || a.type == "day_of_week" ||
+        a.type == "timestamp" || a.type == "palindrome" || a.type == "count_occurrences"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -478,6 +480,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "prime_check" -> primeCheck(a.query.ifBlank { a.text })
             "factorial" -> factorialTool(a.query.ifBlank { a.text })
             "word_frequency" -> wordFrequency(a.text.ifBlank { a.query })
+            "date_diff" -> dateDiff(a.query.ifBlank { a.text })
+            "age_calc" -> ageCalc(a.query.ifBlank { a.text })
+            "day_of_week" -> dayOfWeekTool(a.query.ifBlank { a.text })
+            "timestamp" -> timestampTool(a.query.ifBlank { a.text })
+            "palindrome" -> palindromeTool(a.text.ifBlank { a.query })
+            "count_occurrences" -> countOccurrences(a.query, a.text)
             else -> null
         }
     } catch (e: Exception) {
