@@ -159,7 +159,11 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "id_check" || a.type == "random_color" || a.type == "shuffle" ||
         a.type == "leet" || a.type == "flip_text" || a.type == "extract_info" ||
         a.type == "fibonacci" || a.type == "luhn" || a.type == "phone_format" ||
-        a.type == "acronym" || a.type == "scramble" || a.type == "magic8"
+        a.type == "acronym" || a.type == "scramble" || a.type == "magic8" ||
+        a.type == "temp_convert" || a.type == "bmi" || a.type == "vat" ||
+        a.type == "discount" || a.type == "compound_interest" || a.type == "dice" ||
+        a.type == "random_number" || a.type == "pick_random" || a.type == "speed_calc" ||
+        a.type == "zodiac"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -502,6 +506,16 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "acronym" -> acronym(a.text.ifBlank { a.query })
             "scramble" -> scramble(a.text.ifBlank { a.query })
             "magic8" -> magic8()
+            "temp_convert" -> convertTemp(a.query.ifBlank { a.text })
+            "bmi" -> calcBmi(a.query.ifBlank { a.text })
+            "vat" -> calcVat(a.query.ifBlank { a.text })
+            "discount" -> calcDiscount(a.query.ifBlank { a.text })
+            "compound_interest" -> compoundInterest(a.query.ifBlank { a.text })
+            "dice" -> rollDice(a.query.ifBlank { a.text })
+            "random_number" -> randomNumber(a.query.ifBlank { a.text })
+            "pick_random" -> pickRandom(a.text.ifBlank { a.query })
+            "speed_calc" -> speedCalc(a.query.ifBlank { a.text })
+            "zodiac" -> zodiacSign(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
