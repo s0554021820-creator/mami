@@ -151,7 +151,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "base64" || a.type == "hash" || a.type == "url_encode" || a.type == "color_convert" ||
         a.type == "caesar" || a.type == "binary_text" || a.type == "uuid" ||
         a.type == "case_convert" || a.type == "sort_lines" || a.type == "json_pretty" ||
-        a.type == "number_to_words" || a.type == "lorem" || a.type == "slugify"
+        a.type == "number_to_words" || a.type == "lorem" || a.type == "slugify" ||
+        a.type == "stats" || a.type == "percent_change" || a.type == "gcd_lcm" ||
+        a.type == "prime_check" || a.type == "factorial" || a.type == "word_frequency"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -470,6 +472,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "number_to_words" -> numberToWordsHe(a.query.ifBlank { a.text })
             "lorem" -> loremIpsum(a.query.ifBlank { a.text })
             "slugify" -> slugify(a.text.ifBlank { a.query })
+            "stats" -> statsTool(a.query.ifBlank { a.text })
+            "percent_change" -> percentChange(a.query.ifBlank { a.text })
+            "gcd_lcm" -> gcdLcm(a.query.ifBlank { a.text })
+            "prime_check" -> primeCheck(a.query.ifBlank { a.text })
+            "factorial" -> factorialTool(a.query.ifBlank { a.text })
+            "word_frequency" -> wordFrequency(a.text.ifBlank { a.query })
             else -> null
         }
     } catch (e: Exception) {
