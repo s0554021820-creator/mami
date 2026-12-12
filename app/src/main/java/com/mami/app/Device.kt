@@ -165,7 +165,10 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "random_number" || a.type == "pick_random" || a.type == "speed_calc" ||
         a.type == "zodiac" || a.type == "water_intake" || a.type == "bmr" ||
         a.type == "time_convert" || a.type == "split_bill" ||
-        a.type == "quick_count" || a.type == "pet_age" || a.type == "tip_split"
+        a.type == "quick_count" || a.type == "pet_age" || a.type == "tip_split" ||
+        a.type == "password_strength" || a.type == "storage_convert" || a.type == "angle_convert" ||
+        a.type == "fuel_cost" || a.type == "electricity_cost" || a.type == "days_until" ||
+        a.type == "numerology"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -525,6 +528,13 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "quick_count" -> quickCount(a.text.ifBlank { a.query })
             "pet_age" -> petAge(a.query.ifBlank { a.text })
             "tip_split" -> tipSplit(a.query.ifBlank { a.text })
+            "password_strength" -> passwordStrength(a.text.ifBlank { a.query })
+            "storage_convert" -> storageConvert(a.query.ifBlank { a.text })
+            "angle_convert" -> angleConvert(a.query.ifBlank { a.text })
+            "fuel_cost" -> fuelCost(a.query.ifBlank { a.text })
+            "electricity_cost" -> electricityCost(a.query.ifBlank { a.text })
+            "days_until" -> daysUntil(a.query.ifBlank { a.text })
+            "numerology" -> numerology(a.text.ifBlank { a.query })
             else -> null
         }
     } catch (e: Exception) {
