@@ -164,7 +164,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "discount" || a.type == "compound_interest" || a.type == "dice" ||
         a.type == "random_number" || a.type == "pick_random" || a.type == "speed_calc" ||
         a.type == "zodiac" || a.type == "water_intake" || a.type == "bmr" ||
-        a.type == "time_convert" || a.type == "split_bill" || a.type == "currency" ||
+        a.type == "time_convert" || a.type == "split_bill" ||
         a.type == "quick_count" || a.type == "pet_age" || a.type == "tip_split"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
@@ -522,7 +522,6 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "bmr" -> calcBmr(a.query.ifBlank { a.text })
             "time_convert" -> timeConvert(a.query.ifBlank { a.text })
             "split_bill" -> splitBill(a.query.ifBlank { a.text })
-            "currency" -> currencyNote(a.query.ifBlank { a.text })
             "quick_count" -> quickCount(a.text.ifBlank { a.query })
             "pet_age" -> petAge(a.query.ifBlank { a.text })
             "tip_split" -> tipSplit(a.query.ifBlank { a.text })

@@ -70,17 +70,6 @@ fun splitBill(q: String): String {
     return "חלוקת ${hFmt(total)} ₪ בין $people אנשים:\nכל אחד משלם: ${hFmt(each)} ₪"
 }
 
-// המרת מטבע לפי שער שניתן, או הסבר
-fun currencyNote(q: String): String {
-    val nums = hNums(q)
-    if (nums.size >= 2) {
-        val amount = nums[0]
-        val rate = nums[1]
-        return "${hFmt(amount)} × שער ${hFmt(rate)} = ${hFmt(amount * rate)}"
-    }
-    return "כדי להמיר מטבע בזמן אמת אני צריכה חיבור לאינטרנט עם שער עדכני. תגיד לי את הסכום והשער ואחשב, או בקש ממני לחפש את השער הנוכחי."
-}
-
 // ספירת מילים/תווים/משפטים (מהיר)
 fun quickCount(q: String): String {
     val text = q.trim()
