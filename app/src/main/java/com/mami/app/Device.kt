@@ -127,6 +127,13 @@ fun readBackup(name: String): String? {
     }
 }
 
+// האם המשתמש ביקש פענוח/המרה הפוכה (לעומת קידוד).
+fun wantsDecode(a: MamiAction): Boolean {
+    // בודקים את שדות ההנחיה (app/query), לא את ה-payload עצמו (text)
+    val s = (a.app + " " + a.query).lowercase()
+    return s.contains("decode") || s.contains("פענ")
+}
+
 fun isAuto(a: MamiAction): Boolean =
     a.type == "flashlight" || a.type == "volume" || a.type == "media" ||
         a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel" ||
@@ -140,7 +147,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "gematria" || a.type == "hebrew_date" ||
         a.type == "text_stats" || a.type == "ring_phone" || a.type == "share_location" ||
         a.type == "loan_calc" || a.type == "percent" || a.type == "tip_calc" ||
-        a.type == "roman" || a.type == "base_convert" || a.type == "morse" || a.type == "reverse_text"
+        a.type == "roman" || a.type == "base_convert" || a.type == "morse" || a.type == "reverse_text" ||
+        a.type == "base64" || a.type == "hash" || a.type == "url_encode" || a.type == "color_convert" ||
+        a.type == "caesar" || a.type == "binary_text" || a.type == "uuid"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -446,6 +455,13 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "base_convert" -> baseConvert(a.query.ifBlank { a.text })
             "morse" -> morseConvert(a.text.ifBlank { a.query })
             "reverse_text" -> reverseText(a.text.ifBlank { a.query })
+            "base64" -> base64Tool(a.text.ifBlank { a.query }, wantsDecode(a))
+            "hash" -> hashTool(a.text.ifBlank { a.query }, a.app)
+            "url_encode" -> urlTool(a.text.ifBlank { a.query }, wantsDecode(a))
+            "color_convert" -> colorConvert(a.query.ifBlank { a.text })
+            "caesar" -> caesarTool(a.text, a.query)
+            "binary_text" -> binaryTextTool(a.text.ifBlank { a.query }, wantsDecode(a))
+            "uuid" -> uuidTool()
             else -> null
         }
     } catch (e: Exception) {
