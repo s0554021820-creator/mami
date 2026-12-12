@@ -444,7 +444,7 @@ fun fetchUrlText(url: String, maxChars: Int = 6000): String? {
 // קורא למחבר/סקיל חיצוני: שולח את הקלט ב-POST (JSON) לכתובת שהמשתמש הגדיר,
 // ומחזיר את גוף התשובה (טקסט או JSON) חתוך לאורך סביר. זה מה שמאפשר לחבר
 // שירותים/סקילים מהאינטרנט למאמי - בדיוק כמו מחבר בקלוד.
-fun callSkillEndpoint(url: String, input: String, maxChars: Int = 6000): String? {
+fun callSkillEndpoint(url: String, input: String, maxChars: Int = 6000, auth: String = ""): String? {
     return try {
         val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
         val conn = java.net.URL(fixed).openConnection() as java.net.HttpURLConnection
@@ -454,6 +454,17 @@ fun callSkillEndpoint(url: String, input: String, maxChars: Int = 6000): String?
         conn.doOutput = true
         conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
         conn.setRequestProperty("Accept", "application/json, text/plain, */*")
+        // אימות למחבר (כמו מחבר מאובטח בקלוד): אם יש "שם: ערך" נשלח ככותרת מותאמת,
+        // אחרת נשלח כ-Authorization (למשל "Bearer sk-...").
+        val a = auth.trim()
+        if (a.isNotEmpty()) {
+            val idx = a.indexOf(':')
+            if (idx in 1 until a.length - 1 && !a.substring(0, idx).contains(' ')) {
+                conn.setRequestProperty(a.substring(0, idx).trim(), a.substring(idx + 1).trim())
+            } else {
+                conn.setRequestProperty("Authorization", a)
+            }
+        }
         val body = org.json.JSONObject().put("input", input).put("query", input).toString()
         conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode

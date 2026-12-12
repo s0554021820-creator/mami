@@ -138,7 +138,7 @@ data class MacroButton(
 // סקיל = מיומנות. אם url ריק - זו מיומנות טקסטואלית (הוראות שמאמי קוראת).
 // אם url מלא - זה "מחבר" חי מהאינטרנט: מאמי שולחת אליו את הקלט ב-POST ומקבלת
 // תוצאה, בדיוק כמו מחבר/כלי בקלוד. ככה אפשר לחבר כל שירות/סקיל חיצוני למאמי.
-data class Skill(val id: Long, val title: String, val text: String, val url: String = "")
+data class Skill(val id: Long, val title: String, val text: String, val url: String = "", val auth: String = "")
 
 // גוונים מעודנים ומאופקים (לא צבעי "סוכריות") לכפתורים האישיים.
 val ButtonPalette = listOf<Long>(
@@ -207,7 +207,7 @@ fun loadSkills(p: SharedPreferences): List<Skill> {
     val out = ArrayList<Skill>()
     for (i in 0 until arr.length()) {
         val o = arr.optJSONObject(i) ?: continue
-        out.add(Skill(o.optLong("id"), o.optString("t"), o.optString("x"), o.optString("u")))
+        out.add(Skill(o.optLong("id"), o.optString("t"), o.optString("x"), o.optString("u"), o.optString("a")))
     }
     return out
 }
@@ -215,7 +215,7 @@ fun loadSkills(p: SharedPreferences): List<Skill> {
 fun saveSkills(p: SharedPreferences, list: List<Skill>) {
     val arr = JSONArray()
     for (s in list) {
-        arr.put(JSONObject().put("id", s.id).put("t", s.title).put("x", s.text).put("u", s.url))
+        arr.put(JSONObject().put("id", s.id).put("t", s.title).put("x", s.text).put("u", s.url).put("a", s.auth))
     }
     p.edit().putString("skills", arr.toString()).apply()
 }

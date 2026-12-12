@@ -560,7 +560,7 @@ fun MamiScreen() {
                 if (a.query.isBlank() || (a.text.isBlank() && url.isBlank())) {
                     "לא הבנתי איזה סקיל להוסיף"
                 } else {
-                    skills = skills + Skill(System.currentTimeMillis(), a.query, a.text, url)
+                    skills = skills + Skill(System.currentTimeMillis(), a.query, a.text, url, a.app.trim())
                     saveSkills(dataPrefs, skills)
                     if (url.isNotBlank())
                         "חיברתי את המחבר \"" + a.query + "\" ✅ עכשיו אפשר להפעיל אותו ישירות מהצ'ט (פשוט תבקש ממני)."
@@ -789,7 +789,7 @@ fun MamiScreen() {
                             it.url.isNotBlank() && a.query.isNotBlank() && it.title.contains(a.query.trim(), ignoreCase = true)
                         }
                         if (sk == null) "לא מצאתי מחבר בשם \"" + a.query + "\""
-                        else callSkillEndpoint(sk.url, a.text.ifBlank { ask }) ?: "המחבר \"" + sk.title + "\" לא הגיב"
+                        else callSkillEndpoint(sk.url, a.text.ifBlank { ask }, 6000, sk.auth) ?: "המחבר \"" + sk.title + "\" לא הגיב"
                     }
                     isResearchAction(a) -> researchResult(a, keyNow, ask)
                     else -> null
@@ -1011,7 +1011,7 @@ fun MamiScreen() {
                         }
                         extras.add(
                             if (sk == null) "לא מצאתי מחבר בשם \"" + act.query + "\". אפשר להוסיף אותו בהגדרות ← סקילים."
-                            else callSkillEndpoint(sk.url, act.text.ifBlank { ask })?.let { "המחבר \"" + sk.title + "\": " + it }
+                            else callSkillEndpoint(sk.url, act.text.ifBlank { ask }, 6000, sk.auth)?.let { "המחבר \"" + sk.title + "\": " + it }
                                 ?: "המחבר \"" + sk.title + "\" לא הגיב כרגע"
                         )
                     }
