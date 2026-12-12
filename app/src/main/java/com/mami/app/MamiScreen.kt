@@ -835,6 +835,7 @@ fun MamiScreen() {
             var transcribeReq: String? = null
             var audioTextReq: String? = null
             var deepThinkReq: String? = null
+            var translateReq: Pair<String, String>? = null // (טקסט, שפת יעד)
             var recordSecondsReq: Int = 0
             var colorsReq: Boolean = false
             var shareReq: Pair<List<File>, String>? = null
@@ -1229,6 +1230,7 @@ fun MamiScreen() {
                     "shop_photo" -> shopPhotoReq = act.query.ifBlank { act.text }
                     "text_to_audio" -> audioTextReq = act.text.ifBlank { act.query }.ifBlank { ask }
                     "deep_think" -> deepThinkReq = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "translate" -> translateReq = Pair(act.text.ifBlank { act.query }.ifBlank { ask }, act.app.ifBlank { "אנגלית" })
                     "record_audio" -> recordSecondsReq = if (act.seconds > 0) act.seconds else 15
                     "save_code" -> {
                         val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
@@ -1792,6 +1794,23 @@ fun MamiScreen() {
                         mainHandler.post {
                             status = ""
                             addMsg(false, ans.ifBlank { "לא הצלחתי להפיק תשובה כרגע. נסה שוב." })
+                        }
+                    }.start()
+                }
+                val trans = translateReq
+                if (trans != null) {
+                    status = "מתרגמת..."
+                    Thread {
+                        val instruction = "תרגמי את הטקסט הבא ל" + trans.second + ". " +
+                            "החזירי אך ורק את התרגום עצמו ב-say, בלי הסברים, בלי מרכאות ובלי actions.\n\nהטקסט: " + trans.first
+                        val raw = askAI(
+                            emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
+                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                        )
+                        val ans = parseReply(raw).say
+                        mainHandler.post {
+                            status = ""
+                            addMsg(false, ans.ifBlank { "לא הצלחתי לתרגם כרגע. נסה שוב." })
                         }
                     }.start()
                 }
