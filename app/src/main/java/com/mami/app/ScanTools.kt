@@ -41,19 +41,16 @@ fun decodeQrFromImage(bmp: Bitmap): String? {
     }
 }
 
-// יוצר מסמך PDF שבו כל תמונה היא עמוד (סורק מסמכים). מחזיר את קובץ ה-PDF או null.
-fun imagesToPdf(images: List<File>, title: String): File? {
+// ליבה: מצייר רשימת ביטמפים ל-PDF, עמוד לכל ביטמפ. מחזיר את הקובץ או null.
+private fun bitmapsToPdf(bitmaps: List<Bitmap>, title: String): File? {
     return try {
-        if (images.isEmpty()) return null
+        if (bitmaps.isEmpty()) return null
         val pageW = 1240
         val pageH = 1754
         val margin = 40
         val doc = PdfDocument()
         var pageIndex = 0
-        var added = 0
-        for (img in images.take(60)) {
-            val bmp = try { android.graphics.BitmapFactory.decodeFile(img.absolutePath) } catch (e: Exception) { null }
-                ?: continue
+        for (bmp in bitmaps.take(80)) {
             pageIndex++
             val info = PdfDocument.PageInfo.Builder(pageW, pageH, pageIndex).create()
             val page = doc.startPage(info)
@@ -69,15 +66,10 @@ fun imagesToPdf(images: List<File>, title: String): File? {
             val dst = android.graphics.RectF(left, top, left + drawW, top + drawH)
             canvas.drawBitmap(bmp, null, dst, Paint(Paint.FILTER_BITMAP_FLAG))
             doc.finishPage(page)
-            added++
         }
-        if (added == 0) {
-            doc.close()
-            return null
-        }
-        val safe = title.ifBlank { "סריקה" }
+        val safe = title.ifBlank { "מסמך" }
             .filter { it.isLetterOrDigit() || it == ' ' || it == '-' }
-            .trim().take(40).ifBlank { "סריקה" }
+            .trim().take(40).ifBlank { "מסמך" }
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Mami")
         dir.mkdirs()
         val f = File(dir, safe.replace(' ', '_') + "_" + System.currentTimeMillis() + ".pdf")
@@ -87,4 +79,52 @@ fun imagesToPdf(images: List<File>, title: String): File? {
     } catch (e: Exception) {
         null
     }
+}
+
+// רינדור כל עמודי קובץ PDF לרשימת ביטמפים.
+private fun renderPdfToBitmaps(file: File, targetW: Int = 1240): List<Bitmap> {
+    val out = ArrayList<Bitmap>()
+    try {
+        val pfd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+        val renderer = android.graphics.pdf.PdfRenderer(pfd)
+        for (i in 0 until renderer.pageCount.coerceAtMost(80)) {
+            val page = renderer.openPage(i)
+            val w = targetW
+            val h = (targetW.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            c.drawColor(Color.WHITE)
+            page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            page.close()
+            out.add(bmp)
+        }
+        renderer.close()
+        pfd.close()
+    } catch (e: Exception) {
+    }
+    return out
+}
+
+// יוצר מסמך PDF שבו כל תמונה היא עמוד (סורק מסמכים). מחזיר את קובץ ה-PDF או null.
+fun imagesToPdf(images: List<File>, title: String): File? {
+    val bmps = images.take(80).mapNotNull {
+        try { android.graphics.BitmapFactory.decodeFile(it.absolutePath) } catch (e: Exception) { null }
+    }
+    return bitmapsToPdf(bmps, title.ifBlank { "סריקה" })
+}
+
+// מאחד כמה קבצים (PDF ו/או תמונות) למסמך PDF אחד, לפי הסדר. מחזיר את הקובץ או null.
+fun mergeToPdf(files: List<File>, title: String): File? {
+    val bmps = ArrayList<Bitmap>()
+    for (f in files) {
+        val ext = f.extension.lowercase()
+        when {
+            ext == "pdf" -> bmps.addAll(renderPdfToBitmaps(f))
+            ext in setOf("jpg", "jpeg", "png", "webp", "bmp", "heic", "heif") ->
+                try { android.graphics.BitmapFactory.decodeFile(f.absolutePath) }
+                catch (e: Exception) { null }?.let { bmps.add(it) }
+        }
+        if (bmps.size > 80) break
+    }
+    return bitmapsToPdf(bmps, title.ifBlank { "מאוחד" })
 }

@@ -830,6 +830,8 @@ fun MamiScreen() {
             var scanQrReq: Boolean = false
             var shopPhotoReq: String? = null
             var transcribeReq: String? = null
+            var audioTextReq: String? = null
+            var deepThinkReq: String? = null
             var shareReq: Pair<List<File>, String>? = null
             var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
@@ -1219,6 +1221,8 @@ fun MamiScreen() {
                     "solve_photo" -> solvePhotoReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "scan_qr" -> scanQrReq = true
                     "shop_photo" -> shopPhotoReq = act.query.ifBlank { act.text }
+                    "text_to_audio" -> audioTextReq = act.text.ifBlank { act.query }.ifBlank { ask }
+                    "deep_think" -> deepThinkReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "save_code" -> {
                         val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
                         extras.add(
@@ -1333,13 +1337,28 @@ fun MamiScreen() {
                     }
                     "find_file", "list_folder", "open_file", "open_folder", "search_content", "play_folder",
                     "rename_file", "copy_file", "move_file", "delete_file", "send_file", "scan_to_pdf",
-                    "ask_document", "transcribe" -> {
+                    "merge_pdf", "ask_document", "transcribe" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
                             extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { ask }
-                            if (act.type == "transcribe") {
+                            if (act.type == "merge_pdf") {
+                                val files = resolveFilesForOp(q).filter {
+                                    val e = it.extension.lowercase()
+                                    e == "pdf" || e in setOf("jpg", "jpeg", "png", "webp", "bmp", "heic", "heif")
+                                }
+                                if (files.size < 2) {
+                                    extras.add("צריך לפחות שני קבצים (PDF או תמונות) לאיחוד. ציין תיקייה או שם משותף.")
+                                } else {
+                                    val pdf = mergeToPdf(files, act.text.ifBlank { "מאוחד" })
+                                    if (pdf == null) extras.add("לא הצלחתי לאחד את הקבצים ל-PDF")
+                                    else {
+                                        extras.add("איחדתי " + files.size + " קבצים ל-PDF אחד ושמרתי ב-Documents/Mami: " + pdf.name)
+                                        openQueue.add(pdf)
+                                    }
+                                }
+                            } else if (act.type == "transcribe") {
                                 transcribeReq = q
                             } else if (act.type == "ask_document") {
                                 val f = if (isRecentQuery(q)) findRecentFile(q) else searchFiles(q, false).firstOrNull()
@@ -1709,6 +1728,48 @@ fun MamiScreen() {
                                 web.isNullOrBlank() -> addMsg(false, "זיהיתי: " + product + "\nאבל לא הצלחתי לחפש אונליין כרגע.")
                                 else -> addMsg(false, "זיהיתי: " + product + "\n\n" + web)
                             }
+                        }
+                    }.start()
+                }
+                val atext = audioTextReq
+                if (atext != null) {
+                    val ttsNow = tts
+                    if (ttsNow == null) {
+                        addMsg(false, "הקול עדיין לא מוכן, נסה שוב בעוד רגע.")
+                    } else {
+                        status = "מכינה קובץ קול..."
+                        Thread {
+                            val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC), "Mami")
+                            dir.mkdirs()
+                            val outF = File(dir, "voice_" + System.currentTimeMillis() + ".wav")
+                            val ok = synthesizeSpeechToFile(ttsNow, atext, outF)
+                            mainHandler.post {
+                                status = ""
+                                if (ok && outF.exists()) {
+                                    addMsg(false, "הקראתי לקובץ קול ושמרתי ב-Music/Mami: " + outF.name)
+                                    openLocal(outF)
+                                } else {
+                                    addMsg(false, "לא הצלחתי ליצור קובץ קול כרגע.")
+                                }
+                            }
+                        }.start()
+                    }
+                }
+                val dthink = deepThinkReq
+                if (dthink != null) {
+                    status = "חושבת לעומק..."
+                    val eng = if (claudeKeyNow.isNotBlank()) "claude" else engineNow
+                    Thread {
+                        val instruction = "חשבי על השאלה הבאה לעומק, שלב-אחר-שלב, ותני תשובה יסודית, מנומקת ומלאה בעברית. " +
+                            "שקלי זוויות שונות והסבירי את ההיגיון. החזירי רק say, בלי actions.\n\nהשאלה: " + dthink
+                        val raw = askAI(
+                            emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
+                            eng, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                        )
+                        val ans = parseReply(raw).say
+                        mainHandler.post {
+                            status = ""
+                            addMsg(false, ans.ifBlank { "לא הצלחתי להפיק תשובה כרגע. נסה שוב." })
                         }
                     }.start()
                 }

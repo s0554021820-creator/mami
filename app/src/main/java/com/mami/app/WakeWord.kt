@@ -411,7 +411,7 @@ class WakeWordService : Service() {
                     "weather", "search", "play_youtube", "find_file", "list_folder", "open_file",
                     "open_folder", "search_content", "play_folder", "search_photos", "image", "image_ref",
                     "edit_image", "translate_image", "identify", "solve_photo", "scan_qr", "scan_to_pdf",
-                    "shop_photo", "ask_document", "transcribe",
+                    "shop_photo", "ask_document", "transcribe", "deep_think", "text_to_audio", "merge_pdf",
                     "rename_file", "copy_file", "move_file", "delete_file", "send_file", "save_code",
                     "extract_text", "make_slides", "export_slides", "video_trim", "video_merge", "create_video", "calc",
                     "drive_search", "drive_read", "calendar_list", "gmail_recent",
