@@ -159,7 +159,8 @@ fun isBackground(a: MamiAction): Boolean =
 // זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
 fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
-    "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request"
+    "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
+    "youtube_summary"
 )
 
 fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = try {
@@ -177,6 +178,8 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = t
         "calc" -> CalcEngine.tryEval(a.query)?.let { "תוצאה: " + CalcEngine.format(it) } ?: "חישוב נכשל"
         "run_code" -> CodeRunner.run(a.text.ifBlank { a.query })
         "http_request" -> httpRequest(a.url.ifBlank { a.query }, a.app, a.text)
+        "youtube_summary" -> youtubeTranscript(a.url.ifBlank { a.query })
+            ?: "לא הצלחתי לקבל תמלול מהסרטון (ייתכן שאין לו כתוביות זמינות)."
         else -> null
     }
 } catch (e: Exception) {
