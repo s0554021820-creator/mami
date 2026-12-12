@@ -823,6 +823,9 @@ fun MamiScreen() {
             var openFolder: File? = null
             var imagePrompt: String? = null
             var imageRefReq: String? = null
+            var editImageReq: String? = null
+            var translateImageReq: String? = null
+            var identifyReq: String? = null
             var shareReq: Pair<List<File>, String>? = null
             var wallpaperPrompt: String? = null
             var qrPrompt: String? = null
@@ -1206,6 +1209,9 @@ fun MamiScreen() {
                     }
                     "image" -> imagePrompt = act.query.ifBlank { act.text }.ifBlank { ask }
                     "image_ref" -> imageRefReq = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "edit_image" -> editImageReq = act.query.ifBlank { act.text }.ifBlank { ask }
+                    "translate_image" -> translateImageReq = act.query.ifBlank { act.text }.ifBlank { "עברית" }
+                    "identify" -> identifyReq = act.query.ifBlank { act.text }.ifBlank { ask }
                     "save_code" -> {
                         val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
                         extras.add(
@@ -1489,6 +1495,84 @@ fun MamiScreen() {
                                         "יצרתי תמונה בהשראת התמונה שלך ושמרתי ב-Pictures/Mami 🎨 (זו יצירת AI בהשראת התמונה, לא צילום של האדם עצמו.)"
                                     else "התמונה מוכנה ונשמרה בתיקיית Pictures/Mami 🎨"
                                 )
+                            }
+                        }
+                    }.start()
+                }
+                val edit = editImageReq
+                if (edit != null) {
+                    status = "עורכת את התמונה..."
+                    Thread {
+                        val ref = findRecentFile("תמונה")
+                        val bmp = try {
+                            if (ref != null) android.graphics.BitmapFactory.decodeFile(ref.absolutePath) else null
+                        } catch (e: Exception) { null }
+                        var f: File? = null
+                        var approximated = false
+                        if (bmp != null) {
+                            // קודם עריכה אמיתית (image-to-image) אם יש מפתח NVIDIA
+                            f = fetchImageEditNvidia(edit, bmp, nvidiaKeyNow)
+                            if (f == null) {
+                                // גיבוי: מתארים את התמונה ויוצרים חדשה לפי התיאור + ההוראה
+                                val desc = try { describeImage(keyNow, bmp) } catch (e: Exception) { null }
+                                val prompt = if (!desc.isNullOrBlank()) desc + ". " + edit + ". High quality, detailed." else edit
+                                f = fetchImage(prompt, true, nvidiaKeyNow)
+                                approximated = true
+                            }
+                        }
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                bmp == null -> addMsg(false, "לא מצאתי תמונה אחרונה לערוך. צלם או שמור תמונה ונסה שוב.")
+                                f == null -> addMsg(false, "לא הצלחתי לערוך את התמונה כרגע. נסה שוב בעוד רגע.")
+                                else -> {
+                                    genImage = f
+                                    addMsg(
+                                        false,
+                                        if (approximated)
+                                            "ערכתי ושמרתי ב-Pictures/Mami 🎨 (עשיתי זאת ביצירה מחדש לפי התמונה וההוראה - לעריכה מדויקת יותר ששומרת על התמונה המקורית צריך מפתח NVIDIA)."
+                                        else "ערכתי את התמונה ושמרתי ב-Pictures/Mami 🎨"
+                                    )
+                                }
+                            }
+                        }
+                    }.start()
+                }
+                val timg = translateImageReq
+                if (timg != null) {
+                    status = "קוראת ומתרגמת את התמונה..."
+                    Thread {
+                        val ref = findRecentFile("תמונה")
+                        val bmp = try {
+                            if (ref != null) android.graphics.BitmapFactory.decodeFile(ref.absolutePath) else null
+                        } catch (e: Exception) { null }
+                        val q = "קרא את כל הטקסט בתמונה ותרגם אותו ל" + timg + ". תן רק את התרגום, בלי הסברים. אם אין טקסט, כתוב: אין טקסט בתמונה."
+                        val answer = if (bmp != null) try { askAboutImage(keyNow, bmp, q) } catch (e: Exception) { null } else null
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                bmp == null -> addMsg(false, "לא מצאתי תמונה אחרונה. צלם את מה שרוצים לתרגם ונסה שוב.")
+                                answer.isNullOrBlank() -> addMsg(false, "לא הצלחתי לקרוא/לתרגם את התמונה כרגע. נסה שוב.")
+                                else -> addMsg(false, answer)
+                            }
+                        }
+                    }.start()
+                }
+                val idq = identifyReq
+                if (idq != null) {
+                    status = "מזהה מה בתמונה..."
+                    Thread {
+                        val ref = findRecentFile("תמונה")
+                        val bmp = try {
+                            if (ref != null) android.graphics.BitmapFactory.decodeFile(ref.absolutePath) else null
+                        } catch (e: Exception) { null }
+                        val answer = if (bmp != null) try { askAboutImage(keyNow, bmp, idq) } catch (e: Exception) { null } else null
+                        mainHandler.post {
+                            status = ""
+                            when {
+                                bmp == null -> addMsg(false, "לא מצאתי תמונה אחרונה. צלם את מה שרוצים לזהות ונסה שוב.")
+                                answer.isNullOrBlank() -> addMsg(false, "לא הצלחתי לזהות כרגע. נסה שוב.")
+                                else -> addMsg(false, answer)
                             }
                         }
                     }.start()

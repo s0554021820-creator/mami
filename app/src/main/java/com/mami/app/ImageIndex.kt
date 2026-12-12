@@ -112,6 +112,43 @@ fun describeImage(key: String, bmp: Bitmap): String? {
     }
 }
 
+// שאלה חופשית על תמונה (למשל "מה הצמח הזה?", "איזו חיה זו?", "כמה קלוריות במנה הזו?").
+fun askAboutImage(key: String, bmp: Bitmap, question: String): String? {
+    val k = key.ifBlank { BuildConfig.GROQ_API_KEY }
+    if (k.isBlank()) return null
+    val small = if (bmp.width > 768 || bmp.height > 768) {
+        val scale = 768f / maxOf(bmp.width, bmp.height)
+        Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true)
+    } else {
+        bmp
+    }
+    val b64 = bitmapToBase64Jpeg(small)
+    val q = question.ifBlank { "מה רואים בתמונה הזו? תאר והסבר בעברית." }
+    val content = JSONArray()
+        .put(JSONObject().put("type", "text").put("text", q + " ענה בעברית, בקצרה וברור."))
+        .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$b64")))
+    val messages = JSONArray().put(JSONObject().put("role", "user").put("content", content))
+    val conn = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer $k")
+        conn.doOutput = true
+        val body = JSONObject().put("model", VISION_MODEL).put("messages", messages)
+        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) return null
+        val text = conn.inputStream.bufferedReader().use { it.readText() }
+        JSONObject(text).getJSONArray("choices").getJSONObject(0)
+            .getJSONObject("message").optString("content", "").trim().ifEmpty { null }
+    } catch (e: Exception) {
+        null
+    } finally {
+        conn.disconnect()
+    }
+}
+
 fun extractTextFromImage(key: String, bmp: Bitmap): String? {
     val k = key.ifBlank { BuildConfig.GROQ_API_KEY }
     if (k.isBlank()) return null

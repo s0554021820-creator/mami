@@ -5,10 +5,13 @@ import android.net.Uri
 import android.os.Environment
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.graphics.Matrix
 import androidx.media3.common.MediaItem
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -108,12 +111,25 @@ fun composeNarratedVideoMulti(context: Context, scenes: List<Triple<File, File, 
             onDone(null)
             return
         }
-        val videoItems = scenes.map { (image, _, dur) ->
+        val videoItems = scenes.mapIndexed { idx, triple ->
+            val (image, _, dur) = triple
             val item = MediaItem.Builder()
                 .setUri(Uri.fromFile(image))
                 .setImageDurationMs(dur)
                 .build()
-            EditedMediaItem.Builder(item).build()
+            // אפקט "קן ברנס": זום איטי פנימה/החוצה כדי שהתמונה לא תהיה סטטית.
+            // מתחלף בכיוון בין סצנות כדי לתת תחושת תנועה. תמיד scale>=1 כדי שלא
+            // ייווצרו שוליים שחורים. דורש Looper - רץ כאן על הת'רד הראשי.
+            val zoomIn = idx % 2 == 0
+            val durUs = (dur * 1000L).coerceAtLeast(1L)
+            val kenBurns = MatrixTransformation { presentationTimeUs ->
+                val p = (presentationTimeUs.toFloat() / durUs).coerceIn(0f, 1f)
+                val scale = if (zoomIn) 1f + 0.12f * p else 1.12f - 0.12f * p
+                Matrix().apply { postScale(scale, scale) }
+            }
+            EditedMediaItem.Builder(item)
+                .setEffects(Effects(emptyList(), listOf(kenBurns)))
+                .build()
         }
         val audioItems = scenes.map { (_, audio, _) ->
             val item = MediaItem.Builder()

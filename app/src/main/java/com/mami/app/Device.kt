@@ -776,6 +776,52 @@ fun fetchImageNvidia(prompt: String, key: String, highQuality: Boolean = false):
     }
 }
 
+// עריכת תמונה קיימת לפי הוראה (image-to-image) דרך NVIDIA FLUX Kontext.
+// שומר על הדמות/ההרכב ומשנה לפי ההוראה (למשל "תחליף רקע", "תוסיף כובע").
+// מחזיר File או null (אז נופלים חזרה לתיאור+יצירה מחדש).
+fun fetchImageEditNvidia(instruction: String, bmp: android.graphics.Bitmap, key: String): File? {
+    if (key.isBlank()) return null
+    return try {
+        val b64in = bitmapToBase64Jpeg(bmp, 85)
+        val body = org.json.JSONObject().apply {
+            put("prompt", instruction)
+            put("image", "data:image/jpeg;base64,$b64in")
+            put("steps", 50)
+            put("seed", (0..999999).random())
+        }.toString()
+        val conn = java.net.URL("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-kontext-dev")
+            .openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 20000
+        conn.readTimeout = 180000
+        conn.doOutput = true
+        conn.setRequestProperty("Authorization", "Bearer " + key)
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Accept", "application/json")
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        try {
+            if (conn.responseCode !in 200..299) return null
+            val resp = conn.inputStream.bufferedReader().use { it.readText() }
+            val arts = org.json.JSONObject(resp).optJSONArray("artifacts") ?: return null
+            if (arts.length() == 0) return null
+            var b64 = arts.getJSONObject(0).optString("base64", "")
+            if (b64.isBlank()) return null
+            val comma = b64.indexOf(",")
+            if (b64.startsWith("data:") && comma > 0) b64 = b64.substring(comma + 1)
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Mami")
+            dir.mkdirs()
+            val f = File(dir, "mami_edit_" + System.currentTimeMillis() + ".jpg")
+            f.outputStream().use { it.write(bytes) }
+            if (f.length() < 1000) null else f
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun fetchImage(prompt: String, highQuality: Boolean = false, nvidiaKey: String = ""): File? {
     // קודם מנסים NVIDIA (איכות גבוהה) אם יש מפתח, אחרת / כגיבוי - pollinations החינמי.
     fetchImageNvidia(prompt, nvidiaKey, highQuality)?.let { return it }
