@@ -92,6 +92,20 @@ fun geocodePlace(context: Context, name: String): Pair<Double, Double>? {
 // המיקום הנוכחי ככתובת קריאה, או null. חוסם (לקרוא מ-thread רקע). דורש הרשאת מיקום.
 @SuppressLint("MissingPermission")
 @Suppress("DEPRECATION")
+// מחזיר את הקואורדינטות הנוכחיות (lat,lng) מהמיקום האחרון הידוע, או null.
+fun currentLatLng(context: Context): Pair<Double, Double>? {
+    if (!hasLocationPermission(context)) return null
+    return try {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val loc = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+            .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } }
+            .maxByOrNull { it.time } ?: return null
+        Pair(loc.latitude, loc.longitude)
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun currentAddress(context: Context): String? {
     if (!hasLocationPermission(context)) return null
     return try {

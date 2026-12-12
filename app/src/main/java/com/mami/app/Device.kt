@@ -138,7 +138,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "battery_status" || a.type == "storage_info" || a.type == "network_info" ||
         a.type == "password_gen" || a.type == "unit_convert" || a.type == "add_event" ||
         a.type == "gematria" || a.type == "hebrew_date" ||
-        a.type == "text_stats" || a.type == "ring_phone"
+        a.type == "text_stats" || a.type == "ring_phone" || a.type == "share_location"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -436,6 +436,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "hebrew_date" -> hebrewDateToday()
             "text_stats" -> textStats(a.text.ifBlank { a.query })
             "ring_phone" -> ringPhone(context, if (a.seconds > 0) a.seconds else 15)
+            "share_location" -> shareLocation(context)
             else -> null
         }
     } catch (e: Exception) {

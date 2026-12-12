@@ -1,6 +1,7 @@
 package com.mami.app
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.os.Build
@@ -18,6 +19,23 @@ fun textStats(text: String): String {
     val sentences = t.split(Regex("[.!?׃]+")).count { it.isNotBlank() }
     val lines = t.split("\n").size
     return "ספירה:\n• מילים: $words\n• תווים: $chars (בלי רווחים: $charsNoSpace)\n• משפטים: $sentences\n• שורות: $lines"
+}
+
+// שיתוף המיקום הנוכחי כקישור Google Maps, דרך תפריט השיתוף של המכשיר.
+fun shareLocation(context: Context): String {
+    val ll = currentLatLng(context)
+        ?: return "לא הצלחתי לאתר את המיקום (ודא שהמיקום/GPS דלוק ושנתת הרשאת מיקום, ונסה שוב)."
+    val link = "https://maps.google.com/?q=" + ll.first + "," + ll.second
+    return try {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "המיקום שלי: " + link)
+        }
+        launchIntent(context, Intent.createChooser(send, "שתף מיקום"))
+        "פתחתי שיתוף של המיקום שלך 📍 (" + link + ")"
+    } catch (e: Exception) {
+        "המיקום שלך: " + link
+    }
 }
 
 // משמיע צליל חזק ומרטיט את המכשיר כדי לאתר אותו ("מצא את הטלפון").
