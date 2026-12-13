@@ -604,6 +604,25 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 val token = loadApiKey(context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE), "github_token")
                 githubWriteFile(token, a.app, a.query, a.text, a.contact)
             }
+            "gmail_send" -> {
+                val acc = googleSignedInAccount(context)
+                    ?: return "אני לא מחוברת לגוגל מייל לשליחה. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\"."
+                if (a.contact.isBlank()) return "לא קיבלתי כתובת מייל לשלוח אליה"
+                val token = googleAccessToken(context, acc, GMAIL_SEND_SCOPE)
+                    ?: return "לא הצלחתי להתחבר לגוגל מייל כרגע לשליחה (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת שליחה)"
+                val ok = gmailSendMessage(token, a.contact, a.query.ifBlank { "הודעה ממאמי" }, a.text)
+                if (ok) "שלחתי מייל אל " + a.contact else "לא הצלחתי לשלוח את המייל"
+            }
+            "drive_save" -> {
+                val acc = googleSignedInAccount(context)
+                    ?: return "אני לא מחוברת לגוגל דרייב. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\"."
+                if (a.text.isBlank()) return "אין לי תוכן לשמור בדרייב."
+                val token = googleAccessToken(context, acc, DRIVE_FILE_SCOPE)
+                    ?: return "לא הצלחתי להתחבר לגוגל דרייב כרגע (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת כתיבה לדרייב)."
+                val link = driveCreateTextFile(token, a.query, a.text)
+                if (link == null) "לא הצלחתי לשמור את הקובץ בדרייב."
+                else "שמרתי את הקובץ בגוגל דרייב" + (if (link.startsWith("http")) ": $link" else " בשם \"$link\"")
+            }
             "telegram_send" -> {
                 val token = loadApiKey(context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE), "telegram_token")
                 telegramSend(token, a.contact.ifBlank { a.query }, a.text)
