@@ -180,7 +180,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "aspect_ratio" || a.type == "stock_profit" || a.type == "cagr" ||
         a.type == "risk_position" || a.type == "dividend_yield" || a.type == "gpa" ||
         a.type == "grade_needed" || a.type == "quadratic" || a.type == "score_calc" ||
-        a.type == "study_time"
+        a.type == "study_time" || a.type == "roi" || a.type == "rule_of_72" ||
+        a.type == "inflation_adjust" || a.type == "pe_ratio" || a.type == "break_even_avg" ||
+        a.type == "portfolio_alloc"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -582,6 +584,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "quadratic" -> quadratic(a.query.ifBlank { a.text })
             "score_calc" -> scoreCalc(a.query.ifBlank { a.text })
             "study_time" -> studyTime(a.query.ifBlank { a.text })
+            "roi" -> roiCalc(a.query.ifBlank { a.text })
+            "rule_of_72" -> ruleOf72(a.query.ifBlank { a.text })
+            "inflation_adjust" -> inflationAdjust(a.query.ifBlank { a.text })
+            "pe_ratio" -> peRatio(a.query.ifBlank { a.text })
+            "break_even_avg" -> breakEvenAvg(a.query.ifBlank { a.text })
+            "portfolio_alloc" -> portfolioAlloc(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
