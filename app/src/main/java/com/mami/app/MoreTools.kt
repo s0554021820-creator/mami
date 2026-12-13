@@ -1,64 +1,138 @@
 package com.mami.app
 
-// עוד כלים אופליין: אימות ת"ז ישראלית, צבע אקראי, ערבוב רשימה,
-// כתב "ליט", היפוך טקסט (הפוך), וחילוץ אימיילים/קישורים/טלפונים.
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.roundToInt
 
-// אימות מספר תעודת זהות ישראלי (אלגוריתם ספרת ביקורת).
-fun checkIsraeliId(query: String): String {
-    val digits = query.filter { it.isDigit() }
-    if (digits.isEmpty() || digits.length > 9) return "תני לי מספר תעודת זהות (עד 9 ספרות)."
-    val padded = digits.padStart(9, '0')
-    var sum = 0
-    for (i in 0 until 9) {
-        var n = (padded[i] - '0') * (if (i % 2 == 0) 1 else 2)
-        if (n > 9) n -= 9
-        sum += n
+// עוד כלי חישוב מיידיים (בלי רשת).
+
+private fun mtNums(s: String): List<Double> =
+    Regex("-?\\d+(?:[.,]\\d+)?").findAll(s).map { it.value.replace(",", ".").toDouble() }.toList()
+
+private fun mtFx(d: Double): String =
+    if (d == d.toLong().toDouble()) d.toLong().toString()
+    else String.format(Locale.US, "%.2f", d).trimEnd('0').trimEnd('.')
+
+// מדד חום (Heat Index) - תחושת חום לפי טמפ' (°C) ולחות יחסית (%)
+fun heatIndex(q: String): String {
+    val n = mtNums(q)
+    if (n.size < 2) return "צריך טמפרטורה ולחות באחוזים. דוגמה: \"32 מעלות לחות 70\""
+    val tC = n[0]; val rh = n[1]
+    if (tC < 27) return "בטמפ' ${mtFx(tC)}°C מדד החום לא משמעותי - התחושה דומה לטמפ' האמיתית."
+    val tF = tC * 9 / 5 + 32
+    val hiF = -42.379 + 2.04901523 * tF + 10.14333127 * rh - 0.22475541 * tF * rh -
+        0.00683783 * tF * tF - 0.05481717 * rh * rh + 0.00122874 * tF * tF * rh +
+        0.00085282 * tF * rh * rh - 0.00000199 * tF * tF * rh * rh
+    val hiC = (hiF - 32) * 5 / 9
+    return "בטמפ' ${mtFx(tC)}°C עם ${mtFx(rh)}% לחות, התחושה היא כמו ${hiC.roundToInt()}°C."
+}
+
+// נקודת טל (Dew Point) לפי טמפ' ולחות
+fun dewPoint(q: String): String {
+    val n = mtNums(q)
+    if (n.size < 2) return "צריך טמפרטורה ולחות באחוזים. דוגמה: \"25 מעלות לחות 60\""
+    val tC = n[0]; val rh = n[1]
+    val a = 17.27; val b = 237.7
+    val alpha = (a * tC) / (b + tC) + ln(rh / 100.0)
+    val dp = (b * alpha) / (a - alpha)
+    return "נקודת הטל: ${mtFx(dp)}°C (הטמפ' שבה יתחיל עיבוי/טל בלחות הזו)."
+}
+
+// זמן הורדה לפי גודל קובץ (MB/GB) ומהירות (Mbps)
+fun downloadTime(q: String): String {
+    val n = mtNums(q)
+    if (n.size < 2) return "צריך גודל קובץ ומהירות. דוגמה: \"קובץ 700 MB במהירות 50 מגהביט\""
+    val t = q.lowercase()
+    val sizeMB = if ("gb" in t || "ג'יגה" in q || "גיגה" in q) n[0] * 1024 else n[0]
+    val mbps = n[1]
+    if (mbps <= 0) return "מהירות לא תקינה"
+    val seconds = (sizeMB * 8) / mbps
+    val txt = when {
+        seconds < 60 -> "${mtFx(seconds)} שניות"
+        seconds < 3600 -> "${mtFx(seconds / 60)} דקות"
+        else -> "${mtFx(seconds / 3600)} שעות"
     }
-    return if (sum % 10 == 0) "תעודת הזהות " + digits + " תקינה ✓"
-    else "תעודת הזהות " + digits + " אינה תקינה ✗ (ספרת הביקורת לא מתאימה)"
+    return "הורדת קובץ של ${mtFx(sizeMB)} MB במהירות ${mtFx(mbps)} מגהביט/שנייה תיקח בערך $txt."
 }
 
-fun randomColor(): String {
-    val rnd = java.util.Random()
-    val r = rnd.nextInt(256); val g = rnd.nextInt(256); val b = rnd.nextInt(256)
-    return "צבע אקראי: " + String.format("#%02X%02X%02X", r, g, b) + " (rgb($r, $g, $b))"
+// זמן קריאה לפי מספר מילים (ברירת מחדל 200 מילים לדקה)
+fun readingTime(q: String): String {
+    val n = mtNums(q)
+    val words = n.firstOrNull() ?: return "צריך מספר מילים. דוגמה: \"1500 מילים\""
+    val minutes = words / 200.0
+    val txt = if (minutes < 1) "פחות מדקה" else "${mtFx(minutes)} דקות"
+    return "קריאת $words מילים תיקח בערך $txt (בקצב קריאה ממוצע)."
 }
 
-fun shuffleList(text: String): String {
-    val items = text.split("\n", ",", "،").map { it.trim() }.filter { it.isNotBlank() }
-    if (items.size < 2) return "תני לי רשימה (מופרדת בפסיקים או בשורות) לערבוב."
-    return "ערבבתי:\n" + items.shuffled().joinToString("\n")
+// הטלת מטבע
+fun coinFlip(): String =
+    if (Math.random() < 0.5) "יצא: עץ 🪙" else "יצא: פלי 🪙"
+
+// המרת מידת נעליים בין EU / US / UK (בקירוב, לפי אורך)
+fun shoeSize(q: String): String {
+    val n = mtNums(q)
+    val v = n.firstOrNull() ?: return "צריך מידה ומערכת. דוגמה: \"42 EU ל-US\""
+    val t = q.lowercase()
+    // ממירים הכל ל-EU כבסיס
+    val eu = when {
+        "us" in t -> v + 33
+        "uk" in t -> v + 33.5
+        else -> v // EU
+    }
+    val us = eu - 33
+    val uk = eu - 33.5
+    return "מידת נעל (בקירוב):\n• EU ${mtFx(eu)}\n• US ${mtFx(us)}\n• UK ${mtFx(uk)}\n(המרה מקורבת - כדאי לבדוק מול טבלת היצרן.)"
 }
 
-private val leetMap = mapOf('a' to "4", 'e' to "3", 'i' to "1", 'o' to "0", 's' to "5", 't' to "7", 'l' to "1", 'b' to "8", 'g' to "9")
-fun leetSpeak(text: String): String {
-    if (text.isBlank()) return "מה להמיר?"
-    return "ליט: " + text.lowercase().map { leetMap[it] ?: it.toString() }.joinToString("")
+// חלוקת זהב - מחלק מספר לשני חלקים ביחס הזהב (1.618)
+fun goldenRatio(q: String): String {
+    val v = mtNums(q).firstOrNull() ?: return "צריך מספר. דוגמה: \"100\""
+    val phi = 1.6180339887
+    val large = v / phi
+    val small = v - large
+    return "חלוקת ${mtFx(v)} ביחס הזהב (φ=1.618):\n• חלק גדול: ${mtFx(large)}\n• חלק קטן: ${mtFx(small)}\n(היחס ${mtFx(large)} / ${mtFx(small)} ≈ 1.618)"
 }
 
-private val flipMap = mapOf(
-    'a' to 'ɐ', 'b' to 'q', 'c' to 'ɔ', 'd' to 'p', 'e' to 'ǝ', 'f' to 'ɟ', 'g' to 'ƃ', 'h' to 'ɥ',
-    'i' to 'ᴉ', 'j' to 'ɾ', 'k' to 'ʞ', 'l' to 'l', 'm' to 'ɯ', 'n' to 'u', 'o' to 'o', 'p' to 'd',
-    'q' to 'b', 'r' to 'ɹ', 's' to 's', 't' to 'ʇ', 'u' to 'n', 'v' to 'ʌ', 'w' to 'ʍ', 'x' to 'x',
-    'y' to 'ʎ', 'z' to 'z',
-    '1' to 'Ɩ', '2' to 'ᄅ', '3' to 'Ɛ', '4' to 'ㄣ', '5' to 'ϛ', '6' to '9', '7' to 'ㄥ', '8' to '8', '9' to '6', '0' to '0',
-    '.' to '˙', ',' to '\'', '?' to '¿', '!' to '¡', '(' to ')', ')' to '('
-)
-fun flipText(text: String): String {
-    if (text.isBlank()) return "מה להפוך?"
-    return "הפוך (upside down): " + text.lowercase().map { flipMap[it] ?: it }.joinToString("").reversed()
+// פישוט יחס a:b
+fun ratioSimplify(q: String): String {
+    val n = mtNums(q)
+    if (n.size < 2) return "צריך שני מספרים. דוגמה: \"יחס 1920 ל-1080\""
+    var a = n[0].toLong(); var b = n[1].toLong()
+    if (a == 0L || b == 0L) return "ערכים לא תקינים"
+    fun gcd(x: Long, y: Long): Long { var p = abs(x); var q2 = abs(y); while (q2 != 0L) { val r = p % q2; p = q2; q2 = r }; return p }
+    val g = gcd(a, b)
+    return "היחס ${n[0].toLong()}:${n[1].toLong()} מפושט הוא ${a / g}:${b / g}"
 }
 
-// חילוץ אימיילים, קישורים ומספרי טלפון מטקסט.
-fun extractInfo(text: String): String {
-    if (text.isBlank()) return "תני לי טקסט שממנו לחלץ."
-    val emails = Regex("[\\w.+-]+@[\\w-]+\\.[\\w.-]+").findAll(text).map { it.value }.distinct().toList()
-    val urls = Regex("https?://[^\\s]+").findAll(text).map { it.value }.distinct().toList()
-    val phones = Regex("0\\d{1,2}[-\\s]?\\d{7}|\\+972[-\\s]?\\d{1,2}[-\\s]?\\d{7}").findAll(text).map { it.value }.distinct().toList()
-    val parts = ArrayList<String>()
-    if (emails.isNotEmpty()) parts.add("אימיילים:\n" + emails.joinToString("\n") { "• " + it })
-    if (urls.isNotEmpty()) parts.add("קישורים:\n" + urls.joinToString("\n") { "• " + it })
-    if (phones.isNotEmpty()) parts.add("טלפונים:\n" + phones.joinToString("\n") { "• " + it })
-    return if (parts.isEmpty()) "לא מצאתי אימיילים, קישורים או מספרי טלפון בטקסט."
-    else parts.joinToString("\n\n")
+// פירוק לגורמים ראשוניים
+fun primeFactors(q: String): String {
+    val v = mtNums(q).firstOrNull()?.toLong() ?: return "צריך מספר שלם. דוגמה: \"360\""
+    if (v < 2) return "צריך מספר שלם גדול מ-1"
+    var num = v
+    val factors = ArrayList<Long>()
+    var d = 2L
+    while (d * d <= num) {
+        while (num % d == 0L) { factors.add(d); num /= d }
+        d++
+    }
+    if (num > 1) factors.add(num)
+    val grouped = factors.groupingBy { it }.eachCount()
+        .entries.joinToString(" × ") { if (it.value > 1) "${it.key}^${it.value}" else "${it.key}" }
+    return "פירוק $v לגורמים ראשוניים:\n$v = ${factors.joinToString(" × ")}" +
+        (if (factors.size > 1) "\nבחזקות: $grouped" else " (ראשוני)")
+}
+
+// גיל בכוכבי לכת אחרים (אורך שנה שונה)
+fun planetAge(q: String): String {
+    val years = mtNums(q).firstOrNull() ?: return "צריך גיל בשנים. דוגמה: \"30\""
+    val periods = mapOf(
+        "מרקורי" to 0.2408467, "ונוס" to 0.61519726, "מאדים" to 1.8808158,
+        "צדק" to 11.862615, "שבתאי" to 29.447498, "אורנוס" to 84.016846, "נפטון" to 164.79132
+    )
+    val sb = StringBuilder("אם אתה בן ${mtFx(years)} על כדור הארץ, הגיל שלך הוא:\n")
+    for ((planet, p) in periods) {
+        sb.append("• ").append(planet).append(": ").append(mtFx(years / p)).append(" שנים\n")
+    }
+    return sb.toString().trimEnd()
 }

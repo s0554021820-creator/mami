@@ -176,6 +176,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "pressure_convert" || a.type == "power_convert" || a.type == "energy_convert" ||
         a.type == "fuel_efficiency" || a.type == "resistor_color" || a.type == "wind_chill" ||
         a.type == "unit_price" || a.type == "grade_letter" || a.type == "wind_direction" || a.type == "typing_speed" ||
+        a.type == "heat_index" || a.type == "dew_point" || a.type == "download_time" || a.type == "reading_time" ||
+        a.type == "coin_flip" || a.type == "shoe_size" || a.type == "golden_ratio" || a.type == "ratio_simplify" ||
+        a.type == "prime_factors" || a.type == "planet_age" ||
         a.type == "lottery" || a.type == "team_split" || a.type == "savings_goal" ||
         a.type == "sleep_calc" || a.type == "calories_burned" ||
         a.type == "scale_convert" || a.type == "concrete_calc" || a.type == "paint_calc" ||
@@ -583,6 +586,16 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "grade_letter" -> gradeLetter(a.query.ifBlank { a.text })
             "wind_direction" -> windDirection(a.query.ifBlank { a.text })
             "typing_speed" -> typingSpeed(a.query.ifBlank { a.text })
+            "heat_index" -> heatIndex(a.query.ifBlank { a.text })
+            "dew_point" -> dewPoint(a.query.ifBlank { a.text })
+            "download_time" -> downloadTime(a.query.ifBlank { a.text })
+            "reading_time" -> readingTime(a.query.ifBlank { a.text })
+            "coin_flip" -> coinFlip()
+            "shoe_size" -> shoeSize(a.query.ifBlank { a.text })
+            "golden_ratio" -> goldenRatio(a.query.ifBlank { a.text })
+            "ratio_simplify" -> ratioSimplify(a.query.ifBlank { a.text })
+            "prime_factors" -> primeFactors(a.query.ifBlank { a.text })
+            "planet_age" -> planetAge(a.query.ifBlank { a.text })
             "lottery" -> lottery(a.query.ifBlank { a.text })
             "team_split" -> teamSplit(a.text.ifBlank { a.query })
             "savings_goal" -> savingsGoal(a.query.ifBlank { a.text })
