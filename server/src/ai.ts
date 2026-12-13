@@ -115,6 +115,32 @@ async function claudeChat(
   return typeof txt === "string" && txt.trim() ? txt.trim() : null;
 }
 
+// בדיקה עצמית: מדווח אילו מפתחות קיימים, ומנסה קריאה קטנה לכל מנוע.
+// מחזיר רק סטטוס (ללא ערכי מפתחות). לשימוש אבחון מהדפדפן.
+export async function selfTest(env: Env): Promise<any> {
+  const present = {
+    groq: !!env.GROQ_API_KEY,
+    nvidia: !!env.NVIDIA_API_KEY,
+    gemini: !!env.GEMINI_API_KEY,
+    claude: !!env.CLAUDE_API_KEY,
+  };
+  const msg: ChatMsg[] = [{ role: "user", content: "say hi in one word" }];
+  const tests: Record<string, string> = {};
+  for (const name of ["groq", "nvidia", "gemini", "claude"] as const) {
+    if (!present[name]) {
+      tests[name] = "no key";
+      continue;
+    }
+    try {
+      const t = await runEngine(name, env, { messages: msg, max_tokens: 16 });
+      tests[name] = t ? "ok" : "failed (null) - key invalid or model error";
+    } catch (e: any) {
+      tests[name] = "error: " + (e?.message || String(e));
+    }
+  }
+  return { ok: true, keys: present, tests };
+}
+
 // מריץ מנוע יחיד. מחזיר טקסט או null (אז ננסה את הבא בתור).
 async function runEngine(
   name: string,

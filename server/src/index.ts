@@ -1,7 +1,7 @@
 import { Env } from "./env";
 import { json, text, cors, readJson } from "./http";
 import { checkAppToken, deviceId } from "./auth";
-import { chat, ChatRequest } from "./ai";
+import { chat, selfTest, ChatRequest } from "./ai";
 import { saveBlob, loadBlob, listScheduled, putScheduled } from "./store";
 import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
@@ -32,6 +32,14 @@ export default {
     // Webhook של טלגרם - אימות עצמאי (secret token), לא דרך מפתח האפליקציה.
     if (path === "/telegram/webhook" && req.method === "POST") {
       return await handleTelegramWebhook(req, env);
+    }
+
+    // בדיקה עצמית לאבחון (איזה מנוע עובד). מאשרים טוקן בכותרת או ב-?token= (לנוחות דפדפן).
+    if (path === "/ai/selftest" && req.method === "GET") {
+      const qToken = url.searchParams.get("token") || "";
+      const okToken = checkAppToken(req, env) || (!!env.APP_TOKEN && qToken === env.APP_TOKEN);
+      if (!okToken) return json(env, { ok: false, error: "unauthorized" }, 401);
+      return json(env, await selfTest(env));
     }
 
     // כל השאר דורש מפתח אפליקציה (אם הוגדר)
