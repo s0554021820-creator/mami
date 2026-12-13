@@ -183,6 +183,46 @@ fun driveCreateTextFile(token: String, name: String, content: String, mime: Stri
     }
 }
 
+// יוצר מסמך Google Docs אמיתי וניתן לעריכה (לא קובץ טקסט), ע"י העלאת הטקסט
+// עם mimeType של מסמך גוגל - דרייב ממיר אותו אוטומטית למסמך. מחזיר קישור לצפייה/עריכה.
+fun driveCreateGoogleDoc(token: String, name: String, content: String): String? {
+    val fileName = if (name.isBlank()) "מאמי_${System.currentTimeMillis()}" else name
+    val boundary = "mamidoc" + System.currentTimeMillis()
+    val metaJson = JSONObject()
+        .put("name", fileName)
+        .put("mimeType", "application/vnd.google-apps.document")
+        .toString()
+    val body = buildString {
+        append("--").append(boundary).append("\r\n")
+        append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+        append(metaJson).append("\r\n")
+        append("--").append(boundary).append("\r\n")
+        append("Content-Type: text/plain; charset=UTF-8\r\n\r\n")
+        append(content).append("\r\n")
+        append("--").append(boundary).append("--")
+    }
+    val url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=" +
+        Uri.encode("id,name,webViewLink")
+    val conn = URL(url).openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) return null
+        val resp = conn.inputStream.bufferedReader().use { it.readText() }
+        val o = JSONObject(resp)
+        o.optString("webViewLink", "").ifBlank { o.optString("name", fileName) }
+    } catch (e: Exception) {
+        null
+    } finally {
+        conn.disconnect()
+    }
+}
+
 data class CalendarEventEntry(val summary: String, val start: String)
 
 fun calendarUpcomingEvents(token: String, maxResults: Int = 10): List<CalendarEventEntry> {

@@ -973,6 +973,25 @@ fun MamiScreen() {
                             }
                         }
                     }
+                    "google_doc" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת לגוגל. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else if (act.text.isBlank()) {
+                            extras.add("אין לי תוכן ליצירת מסמך.")
+                        } else {
+                            val token = googleAccessToken(context, acc, DRIVE_FILE_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר לגוגל כרגע (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת כתיבה לדרייב).")
+                            } else {
+                                val link = driveCreateGoogleDoc(token, act.query, act.text)
+                                extras.add(
+                                    if (link == null) "לא הצלחתי ליצור את המסמך בגוגל דוקס."
+                                    else "יצרתי מסמך Google Docs ניתן לעריכה" + (if (link.startsWith("http")) ": $link" else " בשם \"$link\"")
+                                )
+                            }
+                        }
+                    }
                     "calendar_list" -> {
                         val acc = googleSignedInAccount(context)
                         if (acc == null) {
