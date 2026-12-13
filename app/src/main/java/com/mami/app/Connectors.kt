@@ -224,6 +224,127 @@ fun gmailRecentMessages(token: String, query: String = "", maxResults: Int = 8):
     return out
 }
 
+// מפענחת את גוף ההודעה המלא (text/plain, ואם אין אז HTML מנוקה) מתוך payload של Gmail.
+private fun gmailDecodePart(part: JSONObject): String {
+    val mime = part.optString("mimeType", "")
+    val bodyData = part.optJSONObject("body")?.optString("data", "") ?: ""
+    if (bodyData.isNotBlank() && (mime == "text/plain")) {
+        return try {
+            String(android.util.Base64.decode(bodyData, android.util.Base64.URL_SAFE), Charsets.UTF_8)
+        } catch (e: Exception) { "" }
+    }
+    // חיפוש רקורסיבי בתוך parts
+    val parts = part.optJSONArray("parts") ?: return run {
+        // אם אין text/plain אבל יש HTML - ננקה תגיות
+        if (bodyData.isNotBlank() && mime == "text/html") {
+            try {
+                val html = String(android.util.Base64.decode(bodyData, android.util.Base64.URL_SAFE), Charsets.UTF_8)
+                html.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
+            } catch (e: Exception) { "" }
+        } else ""
+    }
+    // קודם text/plain, אם אין אז HTML
+    for (i in 0 until parts.length()) {
+        val p = parts.getJSONObject(i)
+        if (p.optString("mimeType") == "text/plain") {
+            val t = gmailDecodePart(p)
+            if (t.isNotBlank()) return t
+        }
+    }
+    for (i in 0 until parts.length()) {
+        val t = gmailDecodePart(parts.getJSONObject(i))
+        if (t.isNotBlank()) return t
+    }
+    return ""
+}
+
+// קוראת את המייל המלא הראשון שמתאים לשאילתה (נושא + שולח + גוף מלא).
+fun gmailReadFull(token: String, query: String, maxChars: Int = 8000): String? {
+    val listUrl = "https://www.googleapis.com/gmail/v1/users/me/messages?maxResults=1" +
+        (if (query.isNotBlank()) "&q=" + Uri.encode(query) else "")
+    var conn = URL(listUrl).openConnection() as HttpURLConnection
+    val id: String
+    try {
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        if (conn.responseCode !in 200..299) return null
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        val arr = JSONObject(body).optJSONArray("messages") ?: return null
+        if (arr.length() == 0) return ""
+        id = arr.getJSONObject(0).getString("id")
+    } catch (e: Exception) {
+        return null
+    } finally {
+        conn.disconnect()
+    }
+    conn = URL("https://www.googleapis.com/gmail/v1/users/me/messages/$id?format=full").openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        if (conn.responseCode !in 200..299) return null
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        val o = JSONObject(body)
+        val payload = o.optJSONObject("payload") ?: return o.optString("snippet", "")
+        val headers = payload.optJSONArray("headers") ?: JSONArray()
+        var subject = ""; var from = ""; var date = ""
+        for (i in 0 until headers.length()) {
+            val h = headers.getJSONObject(i)
+            when (h.optString("name")) {
+                "Subject" -> subject = h.optString("value", "")
+                "From" -> from = h.optString("value", "")
+                "Date" -> date = h.optString("value", "")
+            }
+        }
+        val text = gmailDecodePart(payload).ifBlank { o.optString("snippet", "") }
+        buildString {
+            append("מאת: ").append(from).append("\n")
+            append("נושא: ").append(subject).append("\n")
+            if (date.isNotBlank()) append("תאריך: ").append(date).append("\n")
+            append("\n").append(text.take(maxChars))
+        }
+    } catch (e: Exception) {
+        null
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// אירועי יומן ליום/טווח מסוים (ברירת מחדל: היום). dayIso בפורמט YYYY-MM-DD.
+fun calendarEventsForDay(token: String, dayIso: String): List<CalendarEventEntry> {
+    val zone = java.time.ZoneId.systemDefault()
+    val day = try { java.time.LocalDate.parse(dayIso) } catch (e: Exception) { java.time.LocalDate.now() }
+    val timeMin = day.atStartOfDay(zone).toOffsetDateTime().toString()
+    val timeMax = day.plusDays(1).atStartOfDay(zone).toOffsetDateTime().toString()
+    val url = "https://www.googleapis.com/calendar/v3/calendars/primary/events?" +
+        "timeMin=" + Uri.encode(timeMin) + "&timeMax=" + Uri.encode(timeMax) +
+        "&maxResults=20&singleEvents=true&orderBy=startTime"
+    val conn = URL(url).openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        if (conn.responseCode !in 200..299) return emptyList()
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        val arr = JSONObject(body).optJSONArray("items") ?: JSONArray()
+        val out = ArrayList<CalendarEventEntry>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val start = o.optJSONObject("start")?.let { it.optString("dateTime", it.optString("date", "")) } ?: ""
+            out.add(CalendarEventEntry(o.optString("summary", "(ללא כותרת)"), start))
+        }
+        out
+    } catch (e: Exception) {
+        emptyList()
+    } finally {
+        conn.disconnect()
+    }
+}
+
 // שליחת מייל אמיתי דרך Gmail API (לא רק קריאה). בונה הודעת MIME פשוטה ומקודדת
 // Base64url כמו שגוגל דורשת. זו פעולה בלתי הפיכה - נשלח בפועל ברגע שמאמי מחליטה
 // לקרוא לפעולה הזו, בלי אישור נוסף במסך - חשוב לדעת את זה.

@@ -951,6 +951,24 @@ fun MamiScreen() {
                             }
                         }
                     }
+                    "calendar_day" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת ליומן גוגל. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, CALENDAR_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר ליומן גוגל כרגע.")
+                            } else {
+                                val dayStr = act.day.ifBlank { java.time.LocalDate.now().toString() }
+                                val events = calendarEventsForDay(token, dayStr)
+                                extras.add(
+                                    if (events.isEmpty()) "אין אירועים ביומן בתאריך $dayStr"
+                                    else "אירועים ל-$dayStr:\n" + events.joinToString("\n") { "• " + it.summary + " — " + it.start }
+                                )
+                            }
+                        }
+                    }
                     "gmail_recent" -> {
                         val acc = googleSignedInAccount(context)
                         if (acc == null) {
@@ -964,6 +982,26 @@ fun MamiScreen() {
                                 extras.add(
                                     if (msgs.isEmpty()) "לא מצאתי מיילים מתאימים"
                                     else "מיילים אחרונים:\n" + msgs.joinToString("\n\n") { "מאת: " + it.from + "\nנושא: " + it.subject + "\n" + it.snippet }
+                                )
+                            }
+                        }
+                    }
+                    "gmail_read" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת לגוגל מייל. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, GMAIL_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר לגוגל מייל כרגע.")
+                            } else {
+                                val full = gmailReadFull(token, act.query.ifBlank { ask })
+                                extras.add(
+                                    when {
+                                        full == null -> "לא הצלחתי לקרוא את המייל כרגע."
+                                        full.isBlank() -> "לא מצאתי מייל מתאים."
+                                        else -> "תוכן המייל:\n" + full
+                                    }
                                 )
                             }
                         }
