@@ -3738,7 +3738,7 @@ fun MamiScreen() {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("ברירת מחדל: meta/llama-3.3-70b-instruct. אפשר להעתיק שם מודל אחר מהקטלוג שלהם.", color = SubColor, fontSize = 11.sp)
+                        Text("ברירת מחדל: google/gemma-3-12b-it. אפשר להעתיק שם מודל אחר מהקטלוג שלהם.", color = SubColor, fontSize = 11.sp)
                     }
 
                     Spacer(Modifier.height(14.dp))

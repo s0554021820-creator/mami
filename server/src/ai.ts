@@ -27,10 +27,10 @@ export interface ChatResult {
   error?: string;
 }
 
-const GROQ_MODEL = "llama-3.3-70b-versatile";
-const GEMINI_MODEL = "gemini-2.0-flash";
-const CLAUDE_MODEL = "claude-3-5-haiku-latest";
-const NVIDIA_MODEL = "meta/llama-3.1-70b-instruct";
+const GROQ_MODEL = "openai/gpt-oss-120b";
+const GEMINI_MODEL = "gemini-2.5-flash";
+const CLAUDE_MODEL = "claude-haiku-5-5";
+const NVIDIA_MODEL = "google/gemma-3-12b-it";
 
 // --- Groq / NVIDIA (תואמי OpenAI) ---
 async function openaiCompatible(

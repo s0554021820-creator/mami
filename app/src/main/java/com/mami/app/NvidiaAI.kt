@@ -9,7 +9,7 @@ import java.net.URL
 // מפתח אחד של NVIDIA נותן גישה למגוון מודלים חזקים (לא כולל Gemini - זה מודל של גוגל
 // בלבד). ה-API תואם לפורמט של OpenAI, אותו דבר ש-Groq משתמש בו, אז ההודעות
 // (system + היסטוריה + שאלה) נבנות באותה צורה בדיוק.
-const val NVIDIA_DEFAULT_MODEL = "meta/llama-3.3-70b-instruct"
+const val NVIDIA_DEFAULT_MODEL = "google/gemma-3-12b-it"
 
 fun nvidiaMessagesFromHistory(system: String, history: List<ChatMsg>, question: String): JSONArray {
     val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
