@@ -176,7 +176,47 @@ export async function selfTest(env: Env): Promise<any> {
 
   tests.gemini = env.GEMINI_API_KEY ? "has key" : "no key";
 
-  return { ok: true, keys: present, keyInfo, tests };
+  // רשימת המודלים הזמינים אצל כל ספק (כדי לבחור שם מודל עדכני).
+  const models: Record<string, any> = {};
+  async function listModels(name: string, ep: string, headers: any, pick: (d: any) => string[]) {
+    try {
+      const r = await fetch(ep, { headers });
+      if (!r.ok) {
+        models[name] = "HTTP " + r.status;
+        return;
+      }
+      const d: any = await r.json();
+      models[name] = pick(d).slice(0, 40);
+    } catch (e: any) {
+      models[name] = "err: " + (e?.message || String(e));
+    }
+  }
+  if (env.GROQ_API_KEY) {
+    await listModels(
+      "groq",
+      "https://api.groq.com/openai/v1/models",
+      { Authorization: `Bearer ${env.GROQ_API_KEY.trim()}` },
+      (d) => (d?.data || []).map((m: any) => m.id)
+    );
+  }
+  if (env.NVIDIA_API_KEY) {
+    await listModels(
+      "nvidia",
+      "https://integrate.api.nvidia.com/v1/models",
+      { Authorization: `Bearer ${env.NVIDIA_API_KEY.trim()}` },
+      (d) => (d?.data || []).map((m: any) => m.id)
+    );
+  }
+  if (env.CLAUDE_API_KEY) {
+    await listModels(
+      "claude",
+      "https://api.anthropic.com/v1/models",
+      { "x-api-key": env.CLAUDE_API_KEY.trim(), "anthropic-version": "2023-06-01" },
+      (d) => (d?.data || []).map((m: any) => m.id)
+    );
+  }
+
+  return { ok: true, keys: present, keyInfo, tests, models };
 }
 
 // מריץ מנוע יחיד. מחזיר טקסט או null (אז ננסה את הבא בתור).
