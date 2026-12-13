@@ -187,7 +187,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "time_between" || a.type == "time_add" || a.type == "week_number" ||
         a.type == "area_unit" || a.type == "speed_unit" || a.type == "volume_unit" ||
         a.type == "remove_duplicates" || a.type == "add_line_numbers" || a.type == "trim_text" ||
-        a.type == "email_valid" || a.type == "card_type" || a.type == "reverse_words"
+        a.type == "email_valid" || a.type == "card_type" || a.type == "reverse_words" ||
+        a.type == "action_items" || a.type == "extract_dates" || a.type == "extract_numbers" ||
+        a.type == "checklist" || a.type == "csv_table"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -612,6 +614,11 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "email_valid" -> emailValid(a.query.ifBlank { a.text })
             "card_type" -> cardType(a.query.ifBlank { a.text })
             "reverse_words" -> reverseWords(a.text.ifBlank { a.query })
+            "action_items" -> actionItems(a.text.ifBlank { a.query })
+            "extract_dates" -> extractDates(a.text.ifBlank { a.query })
+            "extract_numbers" -> extractNumbers(a.text.ifBlank { a.query })
+            "checklist" -> checklist(a.text.ifBlank { a.query })
+            "csv_table" -> csvTable(a.text.ifBlank { a.query })
             else -> null
         }
     } catch (e: Exception) {
