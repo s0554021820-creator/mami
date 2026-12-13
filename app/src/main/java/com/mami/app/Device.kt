@@ -173,7 +173,11 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "weight_convert" || a.type == "nato_spell" || a.type == "leap_year" ||
         a.type == "contrast_check" || a.type == "color_name" || a.type == "planet_weight" ||
         a.type == "lottery" || a.type == "team_split" || a.type == "savings_goal" ||
-        a.type == "sleep_calc" || a.type == "calories_burned"
+        a.type == "sleep_calc" || a.type == "calories_burned" ||
+        a.type == "scale_convert" || a.type == "concrete_calc" || a.type == "paint_calc" ||
+        a.type == "tiles_calc" || a.type == "stairs_calc" || a.type == "cmyk_convert" ||
+        a.type == "hsl_convert" || a.type == "color_complement" || a.type == "dpi_calc" ||
+        a.type == "aspect_ratio"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -556,6 +560,16 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "savings_goal" -> savingsGoal(a.query.ifBlank { a.text })
             "sleep_calc" -> sleepCalc(a.query.ifBlank { a.text })
             "calories_burned" -> caloriesBurned(a.query.ifBlank { a.text })
+            "scale_convert" -> scaleConvert(a.query.ifBlank { a.text })
+            "concrete_calc" -> concreteCalc(a.query.ifBlank { a.text })
+            "paint_calc" -> paintCalc(a.query.ifBlank { a.text })
+            "tiles_calc" -> tilesCalc(a.query.ifBlank { a.text })
+            "stairs_calc" -> stairsCalc(a.query.ifBlank { a.text })
+            "cmyk_convert" -> cmykConvert(a.query.ifBlank { a.text })
+            "hsl_convert" -> hslConvert(a.query.ifBlank { a.text })
+            "color_complement" -> colorComplement(a.query.ifBlank { a.text })
+            "dpi_calc" -> dpiCalc(a.query.ifBlank { a.text })
+            "aspect_ratio" -> aspectRatio(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
