@@ -73,8 +73,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -215,6 +220,68 @@ fun UserBubble(text: String) {
     }
 }
 
+// ממיר Markdown פשוט לטקסט מעוצב: **מודגש**, *נטוי*, כותרות (#), ותבליטים (-, *).
+// כך שמאמי יכולה לכתוב עם הדגשות ואמוג'ים והמשתמש יראה עיצוב אמיתי, לא כוכביות.
+fun mamiMarkdown(raw: String): AnnotatedString {
+    // רשת ביטחון אחרונה: אם נשארו רצפי בריחה כטקסט, ממירים לשורות אמיתיות
+    val text = raw.replace("\\n", "\n").replace("\\t", " ").replace("\\r", "")
+    return buildAnnotatedString {
+        val lines = text.split("\n")
+        for ((idx, lineRaw) in lines.withIndex()) {
+            var line = lineRaw
+            var headerBold = false
+            // כותרות ## / # -> שורה מודגשת (בלי הסימן)
+            val hdr = Regex("^\\s{0,3}#{1,6}\\s+").find(line)
+            if (hdr != null) { line = line.substring(hdr.range.last + 1); headerBold = true }
+            // תבליטים בתחילת שורה: -, *, • -> •
+            val bullet = Regex("^(\\s*)[-*•]\\s+").find(line)
+            if (bullet != null) {
+                append(bullet.groupValues[1])
+                append("• ")
+                line = line.substring(bullet.range.last + 1)
+            }
+            if (headerBold) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(line) }
+            } else {
+                appendInline(line)
+            }
+            if (idx != lines.lastIndex) append("\n")
+        }
+    }
+}
+
+// מעבד הדגשות בתוך שורה: **מודגש** / __מודגש__ ו-*נטוי* / _נטוי_.
+private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(line: String) {
+    var i = 0
+    val n = line.length
+    while (i < n) {
+        // מודגש: ** או __
+        if (i + 1 < n && ((line[i] == '*' && line[i + 1] == '*') || (line[i] == '_' && line[i + 1] == '_'))) {
+            val marker = line.substring(i, i + 2)
+            val end = line.indexOf(marker, i + 2)
+            if (end > i + 1) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.substring(i + 2, end)) }
+                i = end + 2
+                continue
+            }
+        }
+        // נטוי: *בודד* בלבד (לא _ כדי לא לשבור snake_case/קבצים/כתובות)
+        if (line[i] == '*') {
+            val end = line.indexOf('*', i + 1)
+            if (end > i && end - i > 1) {
+                val inner = line.substring(i + 1, end)
+                if (inner.isNotBlank() && (!inner.contains(' ') || inner.length < 40)) {
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inner) }
+                    i = end + 1
+                    continue
+                }
+            }
+        }
+        append(line[i])
+        i++
+    }
+}
+
 @Composable
 fun AssistantText(text: String) {
     val context = LocalContext.current
@@ -224,7 +291,7 @@ fun AssistantText(text: String) {
     ) {
         Box(modifier = Modifier.padding(top = 4.dp, end = 12.dp)) { OrbDot(22.dp) }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text, color = TextColor, fontSize = 17.sp, lineHeight = 26.sp)
+            Text(mamiMarkdown(text), color = TextColor, fontSize = 17.sp, lineHeight = 26.sp)
             if (text.trim().length > 1) {
                 Spacer(Modifier.height(6.dp))
                 Text(

@@ -101,6 +101,7 @@ private val SYSTEM_PROMPT_1 = """את מאמי, עוזרת קולית אישית
 החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד:
 {"say":"...","remember":[],"actions":[]}
 say: התשובה. חשוב: כשאין פעולות (actions ריק) וזו שאלת ידע/הסבר/עצה - עני בהרחבה, לעומק ובצורה מלאה: הסבירי, תני דוגמאות, חלקי לנקודות או שלבים כשמתאים, ואל תקצרי. קצרה רק כשזו באמת שאלה טריוויאלית של מילה-שתיים או כשיש פעולה שמתבצעת (אז תארי בקצרה מה את עושה). אל תכתבי מראי מקומות או ציטוטים. אם המשתמש מבקש משהו שאפשר להמחיש - שקלי להציע הסבר באמצעות אנימציה (make_animation). אם המשתמש רוצה טקסט מוכן להעתקה (קוד, הודעה, רשימה) - כתבי אותו ישירות ב-say, והאפליקציה מציגה כפתור העתקה לכל תשובה.
+עיצוב התשובה (חשוב מאוד - שהתשובה תיראה נקייה ומסודרת כמו בעוזר מודרני, לא צפופה ולא עם סימנים מיותרים): בתוך say כתבי טקסט רגיל וקריא. לכותרת/נושא השתמשי ב-**מודגש** (למשל **ספורט:**). לרשימה השתמשי בתבליטים: שורה שמתחילה ב-"- ". הפרידי בין נושאים בשורה ריקה אחת. הוסיפי אמוג'י אחד מתאים פה ושם (לא בכל שורה) כדי שיהיה חברותי. כללים: אסור בהחלט לכתוב את התווים \n או \t כטקסט - עברי שורה אמיתית בלבד. אל תשתמשי ב-### או ב-* בודד לכוכביות מיותרות. אל תציפי בסימנים. תמיד סיימי את התשובה בצורה שלמה - משפט סיום או שאלה קצרה שמזמינה להמשיך ("רוצה שארחיב על משהו?") - ולעולם אל תעצרי באמצע מילה או משפט.
 remember: משפטים קצרים לזכור לצמיתות. היי יזומה: בכל פעם שהמשתמש חושף עובדה קבועה על עצמו - שם, בני משפחה, מקום עבודה/לימודים, העדפות, אלרגיות, יעדים, הרגלים, אנשי קשר חשובים - הוסיפי אותה כאן גם בלי שביקש במפורש, במשפט קצר אחד לכל עובדה. אל תחזרי על מה שכבר זכור. אם אין עובדה חדשה - השאירי ריק. (המשתמש יכול לבקש "תשכחי ש..." ואז משתמשים ב-forget.)
 actions: מערך פעולות. כל פעולה: {"type":"...","contact":"","text":"","app":"","city":"","day":"","query":"","url":"","time":"","seconds":0}
 מצב סוכן (רב-שלבי): כשאת משתמשת בכלי מחקר (search, read_url, wiki, weather, currency, convert_units, date_calc, calc) - אני מריצה אותו ומחזירה לך את התוצאה בהודעה הבאה, ואת ממשיכה. לכן מותר וכדאי לעבוד צעד-אחר-צעד: בקשי כלי אחד, קראי את התוצאה, ואז החליטי אם צריך עוד כלי או שאפשר לענות. כשיש לך מספיק מידע - החזירי say סופי ומלא בלי actions. חלקי משימות מורכבות (חיפוש ואז קריאת דף ואז סיכום) לצעדים כאלה.
@@ -525,6 +526,7 @@ fun groqOnce(key: String, model: String, messages: JSONArray, search: Boolean): 
         conn.setRequestProperty("User-Agent", "MamiApp/0.2")
         conn.doOutput = true
         val body = JSONObject().put("model", model).put("messages", messages)
+            .put("max_tokens", 2048)   // מספיק כדי שתשובות ארוכות ומסודרות יסתיימו יפה ולא ייחתכו באמצע
         if (model.startsWith("openai/")) body.put("reasoning_effort", "low")
         if (search) body.put("tools", JSONArray().put(JSONObject().put("type", "browser_search")))
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -947,6 +949,24 @@ private fun unescapeJsonText(s: String): String =
     s.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "")
         .replace("\\\"", "\"").replace("\\/", "/").replace("\\\\", "\\")
 
+// מנקה טקסט תשובה שהמודל לעיתים מחזיר עם רצפי בריחה כפולים (\n, \t כטקסט ממש),
+// backslash-ים תלושים, ורווחי שורה מיותרים - כדי שהתצוגה תהיה נקייה ומסודרת
+// כמו ב-Gemini, בלי סימנים מיותרים. לא נוגע ב-** (זה מטופל בשכבת העיצוב).
+fun cleanSay(s: String): String {
+    var t = s
+    // רצפי בריחה שנשארו כטקסט (כשה-JSON הגיע עם \\n וכו')
+    t = t.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\t", " ").replace("\\r", "")
+    // backslash לפני מרכאות/לוכסן שנשאר תלוש
+    t = t.replace("\\\"", "\"").replace("\\/", "/")
+    // backslash בודד בתחילת/סוף שורה (שארית מ-JSON שבור)
+    t = t.replace(Regex("(?m)^\\\\+"), "").replace(Regex("\\\\+$"), "")
+    // יותר מדי שורות ריקות רצופות -> שורה ריקה אחת
+    t = t.replace(Regex("\n{3,}"), "\n\n")
+    // רווחים בסוף שורות
+    t = t.replace(Regex("(?m)[ \\t]+$"), "")
+    return t.trim()
+}
+
 // חילוץ best-effort של הטקסט שמאמי אמורה לומר, גם כש-ה-JSON שהמודל החזיר שבור
 // (למשל מרכאות לא מוברחות בתוך כותרות חדשות). מונע מצב שבו כל ה-JSON הגולמי
 // עם הסוגריים וה-\n מוצג למשתמש כמו שהוא.
@@ -978,10 +998,10 @@ private fun salvageSay(raw: String): String {
 fun parseReply(raw: String): Parsed {
     val start = raw.indexOf('{')
     val end = raw.lastIndexOf('}')
-    if (start < 0 || end <= start) return Parsed(raw, emptyList(), emptyList())
+    if (start < 0 || end <= start) return Parsed(cleanSay(raw), emptyList(), emptyList())
     return try {
         val obj = JSONObject(raw.substring(start, end + 1))
-        val say = obj.optString("say", "").ifBlank { salvageSay(raw) }
+        val say = cleanSay(obj.optString("say", "").ifBlank { salvageSay(raw) })
         val actions = ArrayList<MamiAction>()
         val arr = obj.optJSONArray("actions")
         if (arr != null) {
@@ -1002,7 +1022,7 @@ fun parseReply(raw: String): Parsed {
         }
         Parsed(say, actions, facts)
     } catch (e: Exception) {
-        Parsed(salvageSay(raw), emptyList(), emptyList())
+        Parsed(cleanSay(salvageSay(raw)), emptyList(), emptyList())
     }
 }
 
@@ -1428,6 +1448,26 @@ fun launchIntent(context: Context, intent: Intent) {
     context.startActivity(intent)
 }
 
+// כשחסרה הרשאת נגישות (שליטה/קריאת מסך) - פותחים ישר את מסך ההגדרה במקום רק להגיד איפה.
+fun accessibilityOff(context: Context): String {
+    return try {
+        launchIntent(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        "כדי לשלוט במסך או לקרוא אותו אני צריכה הרשאת נגישות. פתחתי לך את ההגדרות: מצא את \"מאמי\" ברשימה, הפעל את המתג, חזור אליי ובקש שוב."
+    } catch (e: Exception) {
+        "כדי לשלוט במסך אני צריכה הרשאת נגישות: הגדרות > נגישות > מאמי."
+    }
+}
+
+// כשחסרה הרשאת "הצגה מעל אפליקציות אחרות" - פותחים ישר את מסך ההגדרה.
+fun overlayOff(context: Context): String {
+    return try {
+        launchIntent(context, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+        "כדי לצייר על המסך איפה ללחוץ אני צריכה הרשאת \"הצגה מעל אפליקציות אחרות\". פתחתי לך את ההגדרה: הפעל את המתג של מאמי, חזור אליי ובקש שוב."
+    } catch (e: Exception) {
+        "כדי לצייר על המסך אני צריכה הרשאת \"הצגה מעל אפליקציות אחרות\" בהגדרות."
+    }
+}
+
 fun openApp(context: Context, name: String): Boolean {
     val pm = context.packageManager
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -1589,44 +1629,44 @@ fun runAction(context: Context, a: MamiAction): String {
             }
             "screen_tap" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 // מהבהבים עיגול על היעד כדי שהמשתמש יראה איפה נלחץ
                 if (Settings.canDrawOverlays(context)) svc.highlightText(a.query)
                 if (svc.tapText(a.query)) "לחצתי על \"${a.query}\"" else "לא מצאתי על המסך את \"${a.query}\""
             }
             "screen_type" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 if (svc.typeText(a.text)) "הקלדתי" else "לא מצאתי שדה טקסט פעיל להקליד בו"
             }
             "screen_scroll" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 if (svc.scrollForward()) "גללתי" else "לא מצאתי אזור לגלול בו"
             }
             "screen_back" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 svc.doBack(); "חזרה"
             }
             "screen_home" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 svc.doHome(); "חזרתי למסך הבית"
             }
             "screen_recents" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 svc.doRecents(); "פתחתי את האפליקציות האחרונות"
             }
             "screen_scroll_back" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 if (svc.scrollBackward()) "גללתי אחורה" else "לא מצאתי אזור לגלול בו"
             }
             "screen_long_press" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 if (svc.longPressText(a.query)) "לחצתי לחיצה ארוכה על \"${a.query}\"" else "לא מצאתי על המסך את \"${a.query}\""
             }
             "screen_wait" -> {
@@ -1635,7 +1675,7 @@ fun runAction(context: Context, a: MamiAction): String {
             }
             "screenshot" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 if (Build.VERSION.SDK_INT < 30) {
                     "צילום מסך אוטומטי נתמך רק באנדרואיד 11 ומעלה. אפשר לצלם ידנית עם כפתורי עוצמת קול + הפעלה."
                 } else if (svc.takeScreenshotGlobal()) {
@@ -1646,9 +1686,9 @@ fun runAction(context: Context, a: MamiAction): String {
             }
             "highlight" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                    ?: return accessibilityOff(context)
                 if (!Settings.canDrawOverlays(context)) {
-                    return "כדי לצייר על המסך איפה ללחוץ אני צריכה הרשאת \"הצגה מעל אפליקציות אחרות\". אפשר להפעיל אותה בהגדרות."
+                    return overlayOff(context)
                 }
                 if (svc.highlightText(a.query, a.text.ifBlank { a.query }))
                     "סימנתי על המסך איפה ללחוץ: \"${a.query}\""

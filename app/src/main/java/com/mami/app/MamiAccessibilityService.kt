@@ -121,11 +121,33 @@ class MamiAccessibilityService : AccessibilityService() {
         return true
     }
 
+    // קוראת את המסך *כולו* - מכל החלונות הפתוחים, לא רק החלון הפעיל.
+    // חשוב: כשחלונית מאמי פתוחה מעל אפליקציה אחרת, rootInActiveWindow מחזיר את
+    // החלון של מאמי בלבד. לכן אנחנו עוברים על כל החלונות (windows) ומדלגים על
+    // החלון/שכבת-העל של מאמי עצמה, כדי שמאמי "תראה" את מה שמאחוריה על המסך.
     fun readScreen(): List<String> {
         val out = mutableListOf<String>()
-        collect(rootInActiveWindow) { n ->
+        val visit: (AccessibilityNodeInfo) -> Unit = { n ->
             n.text?.let { if (it.isNotBlank()) out.add(it.toString()) }
             n.contentDescription?.let { if (it.isNotBlank()) out.add(it.toString()) }
+        }
+        var readAny = false
+        try {
+            val wins = windows
+            if (wins != null && wins.isNotEmpty()) {
+                for (w in wins) {
+                    val root = try { w.root } catch (e: Exception) { null } ?: continue
+                    val pkg = root.packageName?.toString() ?: ""
+                    if (pkg == packageName) continue       // מדלגים על החלון של מאמי עצמה
+                    if (pkg == "com.android.systemui") continue
+                    collect(root, visit)
+                    readAny = true
+                }
+            }
+        } catch (e: Exception) {}
+        if (!readAny) {
+            // גיבוי: החלון הפעיל (ייתכן שזו מאמי עצמה אם אין חלון אחר)
+            collect(rootInActiveWindow, visit)
         }
         return out.distinct()
     }

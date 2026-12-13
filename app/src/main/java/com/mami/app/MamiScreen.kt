@@ -886,7 +886,10 @@ fun MamiScreen() {
                     if (lines.isEmpty()) break
                     val followup = "המשך לבקשה: \"" + ask + "\".\n" +
                         "הרצתי בשבילך את הכלים והנה התוצאות:\n" + lines.joinToString("\n\n") + "\n\n" +
-                        "המשיכי לפי המידע הזה. אם יש מספיק מידע כדי לענות - החזירי say סופי ומלא בלי actions נוספים. " +
+                        "חשוב: התוצאות האלה הן אמיתיות וטריות - נשלפו ממקורות חיים ברגע זה (מנועי חדשות כמו Google News, חיפוש רשת, מזג אוויר, בורסה, יוטיוב, GitHub וכו'). " +
+                        "הציגי אותן בביטחון ובאופן ישיר כמידע עדכני. אל תוסיפי הסתייגויות כמו \"אני לא יכולה לאמת\" או \"ייתכן שהמידע לא מעודכן\" - המידע הזה כן מעודכן והבאת אותו בעצמך עכשיו. " +
+                        "רק אל תמציאי פרטים שלא מופיעים בתוצאות. את יכולה (ורצוי) לעצב את התשובה יפה: כותרות עם **מודגש**, תבליטים, ואמוג'ים מתאימים. " +
+                        "אם יש מספיק מידע כדי לענות - החזירי say סופי ומלא בלי actions נוספים. " +
                         "אם צריך עוד כלי - החזירי עוד action אחד."
                     raw = askAI(hist, followup, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
                     step++
@@ -1325,7 +1328,7 @@ fun MamiScreen() {
                     "screen_read" -> {
                         val svc = MamiAccessibilityService.instance
                         extras.add(
-                            if (svc == null) "הרשאת הנגישות לא מופעלת. אפשר להפעיל ב: הגדרות > נגישות"
+                            if (svc == null) accessibilityOff(context)
                             else svc.readScreen().joinToString("\n").ifBlank { "לא מצאתי טקסט גלוי על המסך" }
                         )
                     }
@@ -1434,7 +1437,7 @@ fun MamiScreen() {
                     "extract_text" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לקרוא תמונות קיימות אני צריכה את ההרשאה \"גישה לכל הקבצים\".")
+                            extras.add("כדי לקרוא תמונות קיימות אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { act.text }
                             val f = if (q.isBlank() || isRecentQuery(q)) {
@@ -1460,7 +1463,7 @@ fun MamiScreen() {
                     "video_trim" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\".")
+                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query
                             val f = if (q.isBlank() || isRecentQuery(q)) {
@@ -1481,7 +1484,7 @@ fun MamiScreen() {
                     "video_merge" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\".")
+                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val d = searchFiles(act.query, true).firstOrNull()
                             if (d == null) {
@@ -1506,7 +1509,7 @@ fun MamiScreen() {
                     "search_photos" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לחפש בתמונות אני צריכה את ההרשאה \"גישה לכל הקבצים\".")
+                            extras.add("כדי לחפש בתמונות אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val res = searchPhotoIndex(context, act.query.ifBlank { ask })
                             if (res.isEmpty()) {

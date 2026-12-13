@@ -45,7 +45,7 @@ fun claudeOnce(apiKey: String, model: String, system: String, messages: JSONArra
         conn.doOutput = true
         val body = JSONObject()
             .put("model", model)
-            .put("max_tokens", 1024)
+            .put("max_tokens", 2048)
             .put("system", system)
             .put("messages", messages)
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }

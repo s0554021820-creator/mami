@@ -39,6 +39,7 @@ fun nvidiaOnce(apiKey: String, model: String, messages: JSONArray): Pair<Int, St
         conn.setRequestProperty("Authorization", "Bearer $apiKey")
         conn.doOutput = true
         val body = JSONObject().put("model", model).put("messages", messages)
+            .put("max_tokens", 2048)
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
