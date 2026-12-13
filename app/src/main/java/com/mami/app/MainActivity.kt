@@ -287,6 +287,7 @@ search: query, מידע עדכני מהאינטרנט. ב-say כתבי "בודק
 read_url: url כתובת מלאה (עם https) של דף אינטרנט ספציפי שהמשתמש נתן או ביקש לקרוא - בשונה מ-search שהוא חיפוש כללי. קוראת את תוכן הדף בפועל ועונה על בסיסו. לכל תשובה יש כפתור העתקה, אז אם המשתמש אומר "תקראי את האתר ותעתיקי לי" - החזירי read_url והתוכן יהיה ניתן להעתקה.
 news: query = נושא החדשות אם צוין (ריק = מבזק כללי לפי מדורים). מביאה כותרות עדכניות מ-Google News (לכלליות - מחולק למדורים: ישראל, עולם, כלכלה, טכנולוגיה, ספורט). השתמשי כשמבקשים "מה החדשות", "כותרות היום", "חדשות על X". חשוב: אחרי שהכותרות חוזרות הגישי מבזק עשיר ומסודר בעברית - כותרות-מדור מודגשות, ותחת כל אחת 2-4 שורות פירוט (לא רק כותרת יבשה), בלי להמציא פרטים שאין בכותרות, וסיימי בשאלה אם להרחיב על נושא מסוים. אל תעני בשורה אחת דלה.
 youtube_summary: url = כתובת סרטון יוטיוב (youtube.com/watch או youtu.be). שולפת את התמלול של הסרטון ואז מסכמת אותו. השתמשי כשמבקשים "תסכמי לי את הסרטון הזה", "על מה הסרטון". אחרי שהתמלול חוזר, כתבי סיכום ברור בעברית של עיקרי הדברים.
+tiktok: url = קישור לסרטון טיקטוק (כולל קישור מקוצר vm.tiktok.com). מביאה את פרטי הסרטון (יוצר + כיתוב) דרך טיקטוק, כדי שמאמי תתאר על מה הוא ותציע לפתוח. השתמשי כשמדביקים קישור טיקטוק או מבקשים "מה יש בסרטון הזה". אחרי שהפרטים חוזרים, תארי בקצרה והציעי לפתוח עם open_url. אין תמלול מלא מטיקטוק, אז אל תמציאי תוכן שלא בכיתוב.
 youtube_latest: query = שם יוצר/ערוץ/אדם ביוטיוב. מאתרת את הסרטון העדכני ביותר שלו, מביאה את התמלול ואז מסכמת. השתמשי כשמבקשים "תראי לי את הסרטון החדש של X ותסכמי", "מה היוצר X העלה לאחרונה", "סכמי את הסרטון האחרון של X". אחרי שהתמלול חוזר, כתבי סיכום ברור בעברית; אם המשתמש רוצה לצפות, הציעי או הפעילי play_youtube עם ה-url שחזר.
 clone_site: שכפול/חיקוי אתר. url = כתובת אתר הייחוס, text = שינויים שהמשתמש רוצה (למשל "בעברית", "בצבעים כחולים", אופציונלי). מאמי קוראת את האתר ובונה דף HTML עצמאי שנראה ומרגיש דומה, ופותחת אותו בדפדפן שלה. השתמשי בזה כשהמשתמש אומר "תבני לי אתר כמו זה", "תעשי לי כזה", "תשכפלי את האתר הזה" ומצרף קישור.
 export_pdf: query כותרת למסמך, text תוכן המסמך המלא. יוצרת קובץ PDF אמיתי מהתוכן ושומרת אותו במכשיר. השתמשי בזה כשהמשתמש מבקש ליצור מסמך, קובץ, דוח, מכתב וכו' לשמירה או שיתוף - כתבי את כל התוכן המבוקש בשדה text, לא רק תקציר.
@@ -325,6 +326,8 @@ flashlight: text on, off, sos (הבהוב מורס SOS), או strobe/הבהוב 
 briefing_add: time שעה בפורמט HH:mm (למשל 07:00), city עיר למזג אוויר (אופציונלי - אם ריק, התדרוך פשוט לא יכלול מזג אוויר). קובעת "תדרוך בוקר" יומי חוזר - התראה אחת שמשלבת מזג אוויר + שאר התזכורות הפעילות + (אם מחוברים לגוגל) האירועים הקרובים ביומן גוגל, הכול יחד. אותם חששות כמו reminder_add לגבי דיוק התזמון.
 expense_add: query הסכום (מספר בלבד, למשל "50" או "50.5"), city קטגוריה (למשל "אוכל", "תחבורה" - ברירת מחדל "כללי"), text הערה חופשית (אופציונלי). רושמת הוצאה חדשה ברשימה מקומית במכשיר.
 expense_summary: מציגה סיכום הוצאות של החודש הקלנדרי הנוכחי, לפי קטגוריה.
+whatsapp_open: פתיחת צ'אט בוואטסאפ בלי לשלוח כלום. contact = איש קשר (ואז נפתח צ'אט ישיר איתו), או query = שם לחיפוש בוואטסאפ. השתמשי כשמבקשים "תפתחי צ'אט חדש בוואטסאפ", "תפתחי וואטסאפ עם X". אם אין מספר - נפתחת וואטסאפ ואפשר להמשיך עם screen_tap על "חיפוש" ו-screen_type.
+social_profile: פתיחת פרופיל ברשת חברתית כדי שהמשתמש ילחץ "עקוב". app = הפלטפורמה (tiktok/instagram/youtube/facebook/x), query = שם המשתמש. השתמשי כשמבקשים "תעקבי אחרי X באינסטגרם/טיקטוק" - מסבירה שהמעקב עצמו בלחיצת המשתמש (מדיניות הרשתות אוסרת מעקב אוטומטי).
 whatsapp_recent: contact שם השולח שממנו להציג הודעות שנלכדו (דורש הרשאת גישה להתראות בהגדרות). מציגה את ההודעות האחרונות שנשמרו ממנו.
 whatsapp_export: contact שם השולח שממנו לייצא את ההודעות שנלכדו לקובץ CSV/אקסל.
 whatsapp_reply: contact שם השולח שאליו להשיב (חייב להתאים לשם שמופיע בהתראה), text תוכן התשובה המלאה. שולחת תשובה אמיתית בוואטסאפ בלי לפתוח את האפליקציה בכלל - עובד רק כל עוד ההתראה המקורית ממנו עדיין פעילה. תמיד דורש אישור (לא אוטומטי).
@@ -987,6 +990,8 @@ fun describe(a: MamiAction): String = when (a.type) {
     "sms" -> "לשלוח SMS ל${a.contact}: \"${a.text}\""
     "whatsapp" -> "לשלוח בוואטסאפ ל${a.contact}: \"${a.text}\""
     "whatsapp_reply" -> "להשיב בוואטסאפ ל${a.contact} (בשקט, בלי לפתוח את האפליקציה): \"${a.text}\""
+    "whatsapp_open" -> "לפתוח צ'אט בוואטסאפ" + (if (a.contact.isNotBlank()) " עם ${a.contact}" else "")
+    "social_profile" -> "לפתוח פרופיל של ${a.query.ifBlank { a.contact }} ב-${a.app}"
     "screen_tap" -> "ללחוץ על \"${a.query}\" על המסך"
     "screen_type" -> "להקליד \"${a.text}\" בשדה הפעיל במסך"
     "screen_scroll" -> "לגלול במסך הנוכחי"
@@ -1005,6 +1010,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "navigate" -> "לנווט אל ${a.query}"
     "youtube" -> "לחפש ביוטיוב: ${a.query}"
     "youtube_latest" -> "למצוא ולסכם את הסרטון האחרון של ${a.query.ifBlank { a.text }}"
+    "tiktok" -> "לבדוק את סרטון הטיקטוק ולתאר אותו"
     "alarm" -> "להגדיר שעון מעורר ל-${a.time}"
     "timer" -> "להגדיר טיימר ל-" + fmtSeconds(a.seconds)
     "add_event" -> "להוסיף ליומן: \"${a.text.ifBlank { a.query }}\"" + if (a.time.isNotBlank()) " (${a.time})" else ""
@@ -1482,6 +1488,44 @@ fun runAction(context: Context, a: MamiAction): String {
                     "השבתי בוואטסאפ ל${a.contact}"
                 } else {
                     "לא מצאתי התראת וואטסאפ פעילה מ${a.contact} להשיב אליה (אולי כבר נפתחה/נסגרה, או שאין הרשאת גישה להתראות)"
+                }
+            }
+            "whatsapp_open" -> {
+                val who = a.contact.ifBlank { a.query.ifBlank { a.text } }
+                val phone = if (a.contact.isNotBlank()) resolvePhone(context, a.contact) else null
+                if (phone != null) {
+                    val url = "https://wa.me/" + waNumber(phone)
+                    launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    "פתחתי צ'אט בוואטסאפ עם ${a.contact}"
+                } else {
+                    val launch = context.packageManager.getLaunchIntentForPackage("com.whatsapp")
+                    if (launch == null) {
+                        "וואטסאפ לא מותקן במכשיר"
+                    } else {
+                        launchIntent(context, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        if (who.isNotBlank())
+                            "פתחתי את וואטסאפ. כדי לפתוח צ'אט עם \"$who\", אפשר לומר לי \"תלחצי על חיפוש\" ואז \"תכתבי $who\", או לפתוח ידנית."
+                        else "פתחתי את וואטסאפ"
+                    }
+                }
+            }
+            "social_profile" -> {
+                val user = a.query.ifBlank { a.contact.ifBlank { a.text } }.removePrefix("@").trim()
+                val plat = a.app.lowercase()
+                val url = when {
+                    a.url.isNotBlank() -> a.url
+                    plat.contains("tiktok") || plat.contains("טיקטוק") -> "https://www.tiktok.com/@$user"
+                    plat.contains("insta") || plat.contains("אינסט" ) -> "https://www.instagram.com/$user"
+                    plat.contains("youtube") || plat.contains("יוטיוב") -> "https://www.youtube.com/@$user"
+                    plat.contains("facebook") || plat.contains("פייסבוק") -> "https://www.facebook.com/$user"
+                    plat.contains("x") || plat.contains("twitter") || plat.contains("טוויטר") -> "https://x.com/$user"
+                    else -> ""
+                }
+                if (url.isBlank()) {
+                    "לא הבנתי איזה פרופיל לפתוח (צריך שם משתמש ופלטפורמה)"
+                } else {
+                    launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    "פתחתי את הפרופיל של @$user. כדי לעקוב - לחץ/י על כפתור 'עקוב' במסך (מטעמי מדיניות הרשתות, מעקב אוטומטי לא מתאפשר)."
                 }
             }
             "screen_tap" -> {

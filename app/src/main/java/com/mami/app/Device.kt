@@ -142,6 +142,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
         a.type == "find_contact" ||
+        a.type == "whatsapp_open" || a.type == "social_profile" ||
         a.type == "battery_status" || a.type == "storage_info" || a.type == "network_info" ||
         a.type == "password_gen" || a.type == "unit_convert" || a.type == "add_event" ||
         a.type == "gematria" || a.type == "hebrew_date" ||

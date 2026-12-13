@@ -160,7 +160,7 @@ fun isBackground(a: MamiAction): Boolean =
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
 fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
     "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
-    "youtube_summary", "youtube_latest", "news",
+    "youtube_summary", "youtube_latest", "news", "tiktok",
     "shabbat_times", "zmanim", "jewish_holidays", "hebrew_convert",
     "stock_quote", "market_news", "social_stocks", "crypto_quote"
 )
@@ -196,6 +196,7 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = t
         }
         "news" -> fetchHeadlines(a.query.ifBlank { a.text })
             ?: "לא הצלחתי להביא כותרות חדשות כרגע."
+        "tiktok" -> tiktokInfo(a.url.ifBlank { a.query.ifBlank { a.text } })
         "shabbat_times" -> shabbatTimes(a.city.ifBlank { a.query })
         "zmanim" -> zmanimToday(a.city.ifBlank { a.query })
         "jewish_holidays" -> jewishHolidays(a.query.ifBlank { a.text })
