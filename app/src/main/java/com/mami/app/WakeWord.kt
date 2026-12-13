@@ -113,10 +113,18 @@ class WakeApproveReceiver : BroadcastReceiver() {
             val json = prefs.getString(WAKE_PENDING_PREF, "") ?: ""
             prefs.edit().remove(WAKE_PENDING_PREF).apply()
             val list = wakeActionsFromJson(json)
-            for (a in list) {
-                val r = runAction(context, a)
-                logAction(prefs, describe(a) + " -> " + r)
-            }
+            // פעולות רשת (מייל, דרייב, GitHub, טלגרם) אסור להריץ על הת'רד הראשי.
+            val done = goAsync()
+            Thread {
+                try {
+                    for (a in list) {
+                        val r = runAction(context, a)
+                        logAction(prefs, describe(a) + " -> " + r)
+                    }
+                } finally {
+                    done.finish()
+                }
+            }.start()
         } else {
             prefs.edit().remove(WAKE_PENDING_PREF).apply()
         }

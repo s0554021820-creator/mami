@@ -606,8 +606,14 @@ fun MamiScreen() {
 
     fun runOne(a: MamiAction) {
         // פעולות GitHub שמבצעות כתיבה דורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
-        if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send") {
-            status = if (a.type == "telegram_send") "שולחת בטלגרם..." else "עובדת מול GitHub..."
+        if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send" ||
+            a.type == "gmail_send" || a.type == "drive_save") {
+            status = when (a.type) {
+                "telegram_send" -> "שולחת בטלגרם..."
+                "gmail_send" -> "שולחת מייל..."
+                "drive_save" -> "שומרת בדרייב..."
+                else -> "עובדת מול GitHub..."
+            }
             Thread {
                 val res = runAction(context, a)
                 mainHandler.post {
@@ -1002,25 +1008,7 @@ fun MamiScreen() {
                             }
                         }
                     }
-                    "drive_save" -> {
-                        val acc = googleSignedInAccount(context)
-                        if (acc == null) {
-                            extras.add("אני לא מחוברת לגוגל דרייב. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
-                        } else if (act.text.isBlank()) {
-                            extras.add("אין לי תוכן לשמור בדרייב.")
-                        } else {
-                            val token = googleAccessToken(context, acc, DRIVE_FILE_SCOPE)
-                            if (token == null) {
-                                extras.add("לא הצלחתי להתחבר לגוגל דרייב כרגע (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת כתיבה לדרייב).")
-                            } else {
-                                val link = driveCreateTextFile(token, act.query, act.text)
-                                extras.add(
-                                    if (link == null) "לא הצלחתי לשמור את הקובץ בדרייב."
-                                    else "שמרתי את הקובץ בגוגל דרייב" + (if (link.startsWith("http")) ": $link" else " בשם \"$link\"")
-                                )
-                            }
-                        }
-                    }
+                    "gmail_send", "drive_save" -> toRun.add(act) // כתיבה לחשבון גוגל - עוברת דרך שלב האישור
                     "google_doc" -> {
                         val acc = googleSignedInAccount(context)
                         if (acc == null) {
@@ -1109,22 +1097,6 @@ fun MamiScreen() {
                                         else -> "תוכן המייל:\n" + full
                                     }
                                 )
-                            }
-                        }
-                    }
-                    "gmail_send" -> {
-                        val acc = googleSignedInAccount(context)
-                        if (acc == null) {
-                            extras.add("אני לא מחוברת לגוגל מייל לשליחה. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
-                        } else if (act.contact.isBlank()) {
-                            extras.add("לא קיבלתי כתובת מייל לשלוח אליה")
-                        } else {
-                            val token = googleAccessToken(context, acc, GMAIL_SEND_SCOPE)
-                            if (token == null) {
-                                extras.add("לא הצלחתי להתחבר לגוגל מייל כרגע לשליחה (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת שליחה)")
-                            } else {
-                                val ok = gmailSendMessage(token, act.contact, act.query.ifBlank { "הודעה ממאמי" }, act.text)
-                                extras.add(if (ok) "שלחתי מייל אל " + act.contact else "לא הצלחתי לשלוח את המייל")
                             }
                         }
                     }
