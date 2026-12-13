@@ -596,6 +596,14 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "ratio_simplify" -> ratioSimplify(a.query.ifBlank { a.text })
             "prime_factors" -> primeFactors(a.query.ifBlank { a.text })
             "planet_age" -> planetAge(a.query.ifBlank { a.text })
+            "github_create_issue" -> {
+                val token = loadApiKey(context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE), "github_token")
+                githubCreateIssue(token, a.app.ifBlank { a.query }, a.query, a.text)
+            }
+            "github_write" -> {
+                val token = loadApiKey(context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE), "github_token")
+                githubWriteFile(token, a.app, a.query, a.text, a.contact)
+            }
             "lottery" -> lottery(a.query.ifBlank { a.text })
             "team_split" -> teamSplit(a.text.ifBlank { a.query })
             "savings_goal" -> savingsGoal(a.query.ifBlank { a.text })

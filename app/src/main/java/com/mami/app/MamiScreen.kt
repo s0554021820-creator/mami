@@ -162,10 +162,11 @@ fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
     "search", "read_url", "read_article", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
     "youtube_summary", "youtube_latest", "news", "tiktok",
     "shabbat_times", "zmanim", "jewish_holidays", "hebrew_convert",
-    "stock_quote", "market_news", "social_stocks", "crypto_quote"
+    "stock_quote", "market_news", "social_stocks", "crypto_quote",
+    "github_repos", "github_read", "github_commits", "github_issues", "github_search"
 )
 
-fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = try {
+fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: String = ""): String? = try {
     when (a.type) {
         "search" -> searchWeb(a.query.ifBlank { fallbackAsk }, key)
         "read_url" -> if (a.url.isNotBlank()) (fetchUrlText(a.url) ?: "לא הצלחתי לקרוא את הדף") else "אין כתובת"
@@ -206,6 +207,11 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = t
         "market_news" -> marketNews(a.query.ifBlank { a.text })
         "social_stocks" -> socialStocks(a.query.ifBlank { a.text })
         "crypto_quote" -> cryptoQuote(a.query.ifBlank { a.text })
+        "github_repos" -> githubRepos(ghToken)
+        "github_read" -> githubReadFile(ghToken, a.app.ifBlank { a.query }, a.query.ifBlank { a.text })
+        "github_commits" -> githubCommits(ghToken, a.app.ifBlank { a.query })
+        "github_issues" -> githubIssues(ghToken, a.app.ifBlank { a.query })
+        "github_search" -> githubSearch(ghToken, a.query.ifBlank { a.text })
         else -> null
     }
 } catch (e: Exception) {
@@ -402,6 +408,8 @@ fun MamiScreen() {
     var nvidiaKeyInput by remember { mutableStateOf("") }
     var savedGeminiKey by remember { mutableStateOf(loadApiKey(prefs, "gemini_api_key")) }
     var geminiKeyInput by remember { mutableStateOf("") }
+    var savedGithubKey by remember { mutableStateOf(loadApiKey(prefs, "github_token")) }
+    var githubKeyInput by remember { mutableStateOf("") }
     var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
     var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq") }
     var factInput by remember { mutableStateOf("") }
@@ -588,6 +596,19 @@ fun MamiScreen() {
     }
 
     fun runOne(a: MamiAction) {
+        // פעולות GitHub שמבצעות כתיבה דורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
+        if (a.type == "github_create_issue" || a.type == "github_write") {
+            status = "עובדת מול GitHub..."
+            Thread {
+                val res = runAction(context, a)
+                mainHandler.post {
+                    status = ""
+                    addMsg(false, res)
+                    logAction(dataPrefs, describe(a) + " -> " + res)
+                }
+            }.start()
+            return
+        }
         val r = when (a.type) {
             "create_button" -> {
                 val label = a.query.ifBlank { a.text }.take(20)
@@ -797,6 +818,7 @@ fun MamiScreen() {
         pending = emptyList()
         status = if (attFile != null) "קוראת את הקובץ המצורף..." else "חושבת..."
         val keyNow = savedKey
+        val ghTokenNow = loadApiKey(prefs, "github_token")
         // זיכרון שיחה חכם: אם השיחה ארוכה מחלון ההיסטוריה, מוסיפים תקציר
         // דחוס של ההודעות הישנות כעובדת-הקשר (לא נשמר לצמיתות) כדי שמאמי "תזכור".
         val factsNow = run {
@@ -847,7 +869,7 @@ fun MamiScreen() {
                         if (sk == null) "לא מצאתי מחבר בשם \"" + a.query + "\""
                         else callSkillEndpoint(sk.url, a.text.ifBlank { ask }, 6000, sk.auth) ?: "המחבר \"" + sk.title + "\" לא הגיב"
                     }
-                    isResearchAction(a) -> researchResult(a, keyNow, ask)
+                    isResearchAction(a) -> researchResult(a, keyNow, ask, ghTokenNow)
                     else -> null
                 }
                 var step = 0
@@ -3795,6 +3817,41 @@ fun MamiScreen() {
                         OutlinedButton(onClick = {
                             googleSignInLauncher.launch(googleSignInIntent(context))
                         }) { Text("התחברות לחשבון גוגל") }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    Text("GitHub", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "חברי את מאמי ל-GitHub והיא תוכל לנהל אותו כמו קלוד: לראות ריפוזיטוריז, לקרוא קבצים וקוד, קומיטים ו-issues, לחפש, לפתוח issue ולשמור/לעדכן קבצים (קומיט). צריך טוקן אישי: נכנסים ל-github.com/settings/tokens, יוצרים Personal Access Token עם הרשאת repo, ומדביקים כאן.",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (savedGithubKey.isBlank()) "לא מחוברת ל-GitHub" else "מחוברת ✓ (טוקן שמור ומוצפן)",
+                        color = if (savedGithubKey.isBlank()) SubColor else AccentColor, fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = githubKeyInput,
+                        onValueChange = { githubKeyInput = it },
+                        label = { Text("GitHub Personal Access Token") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = {
+                            val cleaned = githubKeyInput.trim()
+                            if (cleaned.isNotBlank()) {
+                                saveApiKey(prefs, cleaned, "github_token")
+                                savedGithubKey = cleaned
+                                githubKeyInput = ""
+                            }
+                        }) { Text("חבר את GitHub") }
+                        if (savedGithubKey.isNotBlank()) {
+                            OutlinedButton(onClick = {
+                                saveApiKey(prefs, "", "github_token")
+                                savedGithubKey = ""
+                            }) { Text("נתק") }
+                        }
                     }
 
                     }
