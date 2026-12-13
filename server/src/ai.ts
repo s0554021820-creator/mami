@@ -1,0 +1,180 @@
+import { Env } from "./env";
+
+// ========================================================================
+// פרוקסי AI: האפליקציה שולחת הודעות, השרת קורא למנוע עם *המפתחות שלו* (מוסתרים),
+// עם fallback אוטומטי בין מנועים. כך אפשר לתת מחברים/AI מובנים בלי שהמשתמש
+// יביא מפתח, והמפתחות אף פעם לא יושבים על המכשיר.
+// ========================================================================
+
+export interface ChatMsg {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface ChatRequest {
+  engine?: string; // auto | groq | gemini | claude | nvidia
+  order?: string; // למשל "claude,groq,gemini"
+  system?: string;
+  messages?: ChatMsg[];
+  max_tokens?: number;
+  model?: string;
+}
+
+export interface ChatResult {
+  ok: boolean;
+  text?: string;
+  engine?: string;
+  error?: string;
+}
+
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GEMINI_MODEL = "gemini-2.0-flash";
+const CLAUDE_MODEL = "claude-3-5-haiku-latest";
+const NVIDIA_MODEL = "meta/llama-3.1-70b-instruct";
+
+// --- Groq / NVIDIA (תואמי OpenAI) ---
+async function openaiCompatible(
+  endpoint: string,
+  key: string,
+  model: string,
+  messages: ChatMsg[],
+  maxTokens: number
+): Promise<string | null> {
+  const resp = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
+  });
+  if (!resp.ok) return null;
+  const data: any = await resp.json();
+  const txt = data?.choices?.[0]?.message?.content;
+  return typeof txt === "string" && txt.trim() ? txt.trim() : null;
+}
+
+// --- Gemini ---
+async function geminiChat(
+  key: string,
+  model: string,
+  system: string,
+  messages: ChatMsg[],
+  maxTokens: number
+): Promise<string | null> {
+  const contents = messages
+    .filter((m) => m.role !== "system")
+    .map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }],
+    }));
+  const body: any = {
+    contents,
+    generationConfig: { maxOutputTokens: maxTokens },
+  };
+  const sysText = [system, ...messages.filter((m) => m.role === "system").map((m) => m.content)]
+    .filter(Boolean)
+    .join("\n");
+  if (sysText) body.systemInstruction = { parts: [{ text: sysText }] };
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) return null;
+  const data: any = await resp.json();
+  const parts = data?.candidates?.[0]?.content?.parts;
+  const txt = Array.isArray(parts) ? parts.map((p: any) => p?.text || "").join("") : "";
+  return txt.trim() ? txt.trim() : null;
+}
+
+// --- Claude ---
+async function claudeChat(
+  key: string,
+  model: string,
+  system: string,
+  messages: ChatMsg[],
+  maxTokens: number
+): Promise<string | null> {
+  const sysText = [system, ...messages.filter((m) => m.role === "system").map((m) => m.content)]
+    .filter(Boolean)
+    .join("\n");
+  const msgs = messages
+    .filter((m) => m.role !== "system")
+    .map((m) => ({ role: m.role, content: m.content }));
+  const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({ model, max_tokens: maxTokens, system: sysText || undefined, messages: msgs }),
+  });
+  if (!resp.ok) return null;
+  const data: any = await resp.json();
+  const txt = data?.content?.[0]?.text;
+  return typeof txt === "string" && txt.trim() ? txt.trim() : null;
+}
+
+// מריץ מנוע יחיד. מחזיר טקסט או null (אז ננסה את הבא בתור).
+async function runEngine(
+  name: string,
+  env: Env,
+  req: ChatRequest
+): Promise<string | null> {
+  const messages = req.messages || [];
+  const system = req.system || "";
+  const maxTokens = req.max_tokens && req.max_tokens > 0 ? Math.min(req.max_tokens, 4096) : 2048;
+  try {
+    switch (name) {
+      case "groq":
+        if (!env.GROQ_API_KEY) return null;
+        return await openaiCompatible(
+          "https://api.groq.com/openai/v1/chat/completions",
+          env.GROQ_API_KEY,
+          req.model || GROQ_MODEL,
+          system ? [{ role: "system", content: system }, ...messages] : messages,
+          maxTokens
+        );
+      case "nvidia":
+        if (!env.NVIDIA_API_KEY) return null;
+        return await openaiCompatible(
+          "https://integrate.api.nvidia.com/v1/chat/completions",
+          env.NVIDIA_API_KEY,
+          req.model || NVIDIA_MODEL,
+          system ? [{ role: "system", content: system }, ...messages] : messages,
+          maxTokens
+        );
+      case "gemini":
+        if (!env.GEMINI_API_KEY) return null;
+        return await geminiChat(env.GEMINI_API_KEY, req.model || GEMINI_MODEL, system, messages, maxTokens);
+      case "claude":
+        if (!env.CLAUDE_API_KEY) return null;
+        return await claudeChat(env.CLAUDE_API_KEY, req.model || CLAUDE_MODEL, system, messages, maxTokens);
+      default:
+        return null;
+    }
+  } catch {
+    return null;
+  }
+}
+
+// נקודת הכניסה: בוחר מנוע לפי engine/order, עם fallback אוטומטי.
+export async function chat(env: Env, req: ChatRequest): Promise<ChatResult> {
+  if (!req.messages || req.messages.length === 0) {
+    return { ok: false, error: "no messages" };
+  }
+  let order: string[];
+  if (req.engine && req.engine !== "auto") {
+    order = [req.engine];
+  } else if (req.order) {
+    order = req.order.split(",").map((s) => s.trim()).filter(Boolean);
+  } else {
+    // ברירת מחדל: מה שיש לו מפתח, לפי סדר העדפה
+    order = ["claude", "groq", "gemini", "nvidia"];
+  }
+  for (const name of order) {
+    const text = await runEngine(name, env, req);
+    if (text) return { ok: true, text, engine: name };
+  }
+  return { ok: false, error: "no engine available (check server keys / API errors)" };
+}

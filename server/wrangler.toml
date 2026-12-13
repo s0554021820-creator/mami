@@ -1,0 +1,21 @@
+# הגדרות ה-Worker של מאמי ב-Cloudflare.
+# אחרי שמתקינים wrangler ומתחברים, פורסים עם: npm run deploy
+name = "mami-server"
+main = "src/index.ts"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+# אחסון מפתח-ערך: לזיכרון/סנכרון/גיבוי בין מכשירים, ולתזכורות מתוזמנות.
+# חשוב: צריך ליצור את ה-KV פעם אחת ולהדביק כאן את ה-id שמתקבל (ראו README).
+[[kv_namespaces]]
+binding = "MAMI_KV"
+id = "REPLACE_WITH_KV_ID"
+
+# הפעלה מתוזמנת ("מאמי יוזמת" - בוקר טוב/תזכורות). ברירת מחדל: כל 15 דקות.
+[triggers]
+crons = ["*/15 * * * *"]
+
+# משתנים לא-סודיים (אפשר לשנות כאן). סודות (מפתחות API) נשמרים בנפרד עם
+# "wrangler secret put" ולא נכתבים בקובץ הזה. ראו README.
+[vars]
+ALLOW_ORIGIN = "*"
