@@ -124,21 +124,59 @@ export async function selfTest(env: Env): Promise<any> {
     gemini: !!env.GEMINI_API_KEY,
     claude: !!env.CLAUDE_API_KEY,
   };
-  const msg: ChatMsg[] = [{ role: "user", content: "say hi in one word" }];
   const tests: Record<string, string> = {};
-  for (const name of ["groq", "nvidia", "gemini", "claude"] as const) {
-    if (!present[name]) {
-      tests[name] = "no key";
-      continue;
-    }
+  const trim = (s: string) => s.replace(/\s+/g, " ").slice(0, 300);
+
+  // בודק גם אם במפתח יש רווח/שורה נוספת (סיבה נפוצה לכישלון כל המפתחות).
+  const keyInfo: Record<string, string> = {};
+  for (const [n, k] of [
+    ["groq", env.GROQ_API_KEY],
+    ["nvidia", env.NVIDIA_API_KEY],
+    ["claude", env.CLAUDE_API_KEY],
+  ] as const) {
+    if (k) keyInfo[n] = `len=${k.length}, trimmed_len=${k.trim().length}, starts=${k.slice(0, 3)}`;
+  }
+
+  async function rawTest(name: string, ep: string, headers: any, body: any): Promise<string> {
     try {
-      const t = await runEngine(name, env, { messages: msg, max_tokens: 16 });
-      tests[name] = t ? "ok" : "failed (null) - key invalid or model error";
+      const r = await fetch(ep, { method: "POST", headers, body: JSON.stringify(body) });
+      const txt = await r.text();
+      return r.ok ? "ok (" + r.status + ")" : "HTTP " + r.status + ": " + trim(txt);
     } catch (e: any) {
-      tests[name] = "error: " + (e?.message || String(e));
+      return "fetch error: " + (e?.message || String(e));
     }
   }
-  return { ok: true, keys: present, tests };
+
+  if (env.GROQ_API_KEY) {
+    tests.groq = await rawTest(
+      "groq",
+      "https://api.groq.com/openai/v1/chat/completions",
+      { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY.trim()}` },
+      { model: GROQ_MODEL, max_tokens: 16, messages: [{ role: "user", content: "hi" }] }
+    );
+  } else tests.groq = "no key";
+
+  if (env.NVIDIA_API_KEY) {
+    tests.nvidia = await rawTest(
+      "nvidia",
+      "https://integrate.api.nvidia.com/v1/chat/completions",
+      { "Content-Type": "application/json", Authorization: `Bearer ${env.NVIDIA_API_KEY.trim()}` },
+      { model: NVIDIA_MODEL, max_tokens: 16, messages: [{ role: "user", content: "hi" }] }
+    );
+  } else tests.nvidia = "no key";
+
+  if (env.CLAUDE_API_KEY) {
+    tests.claude = await rawTest(
+      "claude",
+      "https://api.anthropic.com/v1/messages",
+      { "Content-Type": "application/json", "x-api-key": env.CLAUDE_API_KEY.trim(), "anthropic-version": "2023-06-01" },
+      { model: CLAUDE_MODEL, max_tokens: 16, messages: [{ role: "user", content: "hi" }] }
+    );
+  } else tests.claude = "no key";
+
+  tests.gemini = env.GEMINI_API_KEY ? "has key" : "no key";
+
+  return { ok: true, keys: present, keyInfo, tests };
 }
 
 // מריץ מנוע יחיד. מחזיר טקסט או null (אז ננסה את הבא בתור).
