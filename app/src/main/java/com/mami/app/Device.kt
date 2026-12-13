@@ -189,7 +189,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "remove_duplicates" || a.type == "add_line_numbers" || a.type == "trim_text" ||
         a.type == "email_valid" || a.type == "card_type" || a.type == "reverse_words" ||
         a.type == "action_items" || a.type == "extract_dates" || a.type == "extract_numbers" ||
-        a.type == "checklist" || a.type == "csv_table"
+        a.type == "checklist" || a.type == "csv_table" ||
+        a.type == "heart_rate_zones" || a.type == "one_rep_max" || a.type == "macros" ||
+        a.type == "ideal_weight" || a.type == "timezone_diff" || a.type == "word_to_pages"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -619,6 +621,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "extract_numbers" -> extractNumbers(a.text.ifBlank { a.query })
             "checklist" -> checklist(a.text.ifBlank { a.query })
             "csv_table" -> csvTable(a.text.ifBlank { a.query })
+            "heart_rate_zones" -> heartRateZones(a.query.ifBlank { a.text })
+            "one_rep_max" -> oneRepMax(a.query.ifBlank { a.text })
+            "macros" -> macros(a.query.ifBlank { a.text })
+            "ideal_weight" -> idealWeight(a.query.ifBlank { a.text })
+            "timezone_diff" -> timezoneDiff(a.query.ifBlank { a.text })
+            "word_to_pages" -> wordToPages(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
