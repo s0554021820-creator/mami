@@ -3,6 +3,8 @@ import { json, text, cors, readJson } from "./http";
 import { checkAppToken, deviceId } from "./auth";
 import { chat, ChatRequest } from "./ai";
 import { saveBlob, loadBlob, listScheduled, putScheduled } from "./store";
+import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
+import { weather, news } from "./tools";
 
 // ========================================================================
 // ה-Worker הראשי של מאמי. נקודות קצה:
@@ -25,6 +27,11 @@ export default {
 
     if (path === "/" || path === "/health") {
       return json(env, { ok: true, service: "mami-server", time: Date.now() });
+    }
+
+    // Webhook של טלגרם - אימות עצמאי (secret token), לא דרך מפתח האפליקציה.
+    if (path === "/telegram/webhook" && req.method === "POST") {
+      return await handleTelegramWebhook(req, env);
     }
 
     // כל השאר דורש מפתח אפליקציה (אם הוגדר)
@@ -54,6 +61,19 @@ export default {
       if (!name) return json(env, { ok: false, error: "need name" }, 400);
       const value = await loadBlob(env, deviceId(req), name);
       return json(env, { ok: true, value });
+    }
+
+    // --- כלים מובנים (בלי מפתח מהמשתמש) ---
+    if (path === "/tools/weather" && req.method === "GET") {
+      return json(env, { ok: true, text: await weather(url.searchParams.get("city") || "") });
+    }
+    if (path === "/tools/news" && req.method === "GET") {
+      return json(env, { ok: true, text: await news(url.searchParams.get("topic") || "") });
+    }
+
+    // --- רישום ה-webhook של טלגרם (קוראים פעם אחת אחרי הפריסה) ---
+    if (path === "/telegram/setup" && req.method === "GET") {
+      return await setTelegramWebhook(env, url.origin);
     }
 
     return json(env, { ok: false, error: "not found" }, 404);

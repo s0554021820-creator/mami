@@ -4,11 +4,23 @@
 הוא מחביא את המפתחות, נותן AI/מחברים מובנים בלי שהמשתמש יביא מפתח, ובהמשך גם
 התראות push, webhook לטלגרם, וסנכרון בין מכשירים.
 
-## מה כבר יש (שלב 1)
+## מה כבר יש
 - `GET /health` — בדיקה שהשרת חי.
 - `POST /ai/chat` — פרוקסי ל-AI (Groq / Gemini / Claude / NVIDIA) עם המפתחות של השרת ו-fallback אוטומטי.
 - `POST /sync/save` + `GET /sync/load` — גיבוי/סנכרון בענן לפי מכשיר.
+- `GET /tools/weather?city=...` + `GET /tools/news?topic=...` — כלים מובנים בלי מפתח (Open-Meteo, Google News).
+- `POST /telegram/webhook` — מאמי עונה בטלגרם לבד (צריך להגדיר טוקן בוט ולרשום webhook).
 - `scheduled()` — תשתית ל"מאמי יוזמת" (תזכורות/בוקר טוב), תתמלא בשלב ה-push.
+
+### הפעלת טלגרם-עונה-לבד (אחרי הפריסה)
+1. הגדר את הטוקן של הבוט (מ-@BotFather) ואת סוד ה-webhook:
+```
+npx wrangler secret put TELEGRAM_BOT_TOKEN
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # בחר מחרוזת אקראית
+```
+2. פרוס מחדש: `npx wrangler deploy`
+3. רשום את ה-webhook — פתח בדפדפן פעם אחת: `https://<הכתובת-שלך>/telegram/setup`
+מעכשיו כל הודעה לבוט → מאמי עונה לבד.
 
 ---
 
