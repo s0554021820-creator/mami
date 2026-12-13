@@ -8,10 +8,12 @@ function blobKey(device: string, name: string): string {
 }
 
 export async function saveBlob(env: Env, device: string, name: string, value: string): Promise<void> {
+  if (!env.MAMI_KV) return;
   await env.MAMI_KV.put(blobKey(device, name), value);
 }
 
 export async function loadBlob(env: Env, device: string, name: string): Promise<string | null> {
+  if (!env.MAMI_KV) return null;
   return await env.MAMI_KV.get(blobKey(device, name));
 }
 
@@ -30,6 +32,7 @@ export interface ScheduledItem {
 const SCHED_KEY = "sched:all";
 
 export async function listScheduled(env: Env): Promise<ScheduledItem[]> {
+  if (!env.MAMI_KV) return [];
   const raw = await env.MAMI_KV.get(SCHED_KEY);
   if (!raw) return [];
   try {
@@ -40,6 +43,7 @@ export async function listScheduled(env: Env): Promise<ScheduledItem[]> {
 }
 
 export async function putScheduled(env: Env, items: ScheduledItem[]): Promise<void> {
+  if (!env.MAMI_KV) return;
   await env.MAMI_KV.put(SCHED_KEY, JSON.stringify(items));
 }
 

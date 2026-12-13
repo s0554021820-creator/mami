@@ -1,0 +1,73 @@
+name: Deploy Server
+
+# פריסת השרת של מאמי ל-Cloudflare Workers - אוטומטי, מהטלפון.
+# מריצים ידנית מ-github.com (לשונית Actions) או בכל דחיפה שמשנה קבצים ב-server/.
+#
+# לפני ההרצה הראשונה צריך להוסיף Secrets (ב-github.com: Settings → Secrets and
+# variables → Actions → New repository secret):
+#   חובה: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, APP_TOKEN
+#   מפתחי AI (לפחות אחד): GROQ_API_KEY, NVIDIA_API_KEY, CLAUDE_API_KEY
+#   אופציונלי: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
+# כל secret שלא הוגדר - פשוט מדולג, השרת עובד בלעדיו.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'server/**'
+      - '.github/workflows/deploy-server.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Deploy Worker
+        run: npx wrangler deploy
+
+      # מגדירים את הסודות אחרי הפריסה (אז ה-Worker כבר קיים). כל סוד ריק מדולג.
+      - name: Set secrets
+        env:
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+        run: |
+          put_secret() {
+            local name="$1"
+            local value="$2"
+            if [ -n "$value" ]; then
+              echo "Setting $name"
+              printf '%s' "$value" | npx wrangler secret put "$name"
+            else
+              echo "Skipping $name (empty)"
+            fi
+          }
+          put_secret APP_TOKEN "$APP_TOKEN"
+          put_secret GROQ_API_KEY "$GROQ_API_KEY"
+          put_secret NVIDIA_API_KEY "$NVIDIA_API_KEY"
+          put_secret CLAUDE_API_KEY "$CLAUDE_API_KEY"
+          put_secret GEMINI_API_KEY "$GEMINI_API_KEY"
+          put_secret TELEGRAM_BOT_TOKEN "$TELEGRAM_BOT_TOKEN"
+          put_secret TELEGRAM_WEBHOOK_SECRET "$TELEGRAM_WEBHOOK_SECRET"

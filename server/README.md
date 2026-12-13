@@ -7,70 +7,99 @@
 ## מה כבר יש
 - `GET /health` — בדיקה שהשרת חי.
 - `POST /ai/chat` — פרוקסי ל-AI (Groq / Gemini / Claude / NVIDIA) עם המפתחות של השרת ו-fallback אוטומטי.
-- `POST /sync/save` + `GET /sync/load` — גיבוי/סנכרון בענן לפי מכשיר.
+- `POST /sync/save` + `GET /sync/load` — גיבוי/סנכרון בענן לפי מכשיר (דורש KV, ראו למטה).
 - `GET /tools/weather?city=...` + `GET /tools/news?topic=...` — כלים מובנים בלי מפתח (Open-Meteo, Google News).
-- `POST /telegram/webhook` — מאמי עונה בטלגרם לבד (צריך להגדיר טוקן בוט ולרשום webhook).
+- `POST /telegram/webhook` — מאמי עונה בטלגרם לבד (צריך טוקן בוט ולרשום webhook).
 - `scheduled()` — תשתית ל"מאמי יוזמת" (תזכורות/בוקר טוב), תתמלא בשלב ה-push.
 
-### הפעלת טלגרם-עונה-לבד (אחרי הפריסה)
-1. הגדר את הטוקן של הבוט (מ-@BotFather) ואת סוד ה-webhook:
+---
+
+# ⭐ דרך א' — פריסה מהטלפון (מומלץ, בלי מחשב)
+
+הכול קורה ב-github.com ובדפדפן. GitHub יפרוס את השרת בשבילך.
+
+### 1. חשבון Cloudflare (פעם אחת, חינם)
+- היכנס ל-https://dash.cloudflare.com/sign-up וצור חשבון.
+- אחרי ההתחברות, ב-URL של לוח הבקרה תראה את ה-**Account ID** (מחרוזת ארוכה).
+  אפשר גם: בלוח הבקרה → Workers & Pages → בצד ימין כתוב **Account ID**. העתק אותו.
+
+### 2. צור API Token של Cloudflare
+- פתח https://dash.cloudflare.com/profile/api-tokens
+- **Create Token** → בחר את התבנית **Edit Cloudflare Workers** → Continue → Create Token.
+- העתק את הטוקן (מוצג פעם אחת בלבד).
+
+### 3. הוסף את ה-Secrets ל-GitHub
+ב-github.com, בתוך המאגר `mami`:
+**Settings → Secrets and variables → Actions → New repository secret**.
+הוסף אחד-אחד (השם משמאל, הערך מימין):
+
+חובה:
+- `CLOUDFLARE_API_TOKEN` — הטוקן משלב 2.
+- `CLOUDFLARE_ACCOUNT_ID` — ה-Account ID משלב 1.
+- `APP_TOKEN` — סיסמה אקראית שתמציא (למשל 20 תווים). האפליקציה תשלח אותה כדי להזדהות מול השרת.
+
+מפתחי AI (הוסף לפחות אחד — מומלץ את השלושה שיש לך):
+- `GROQ_API_KEY`
+- `NVIDIA_API_KEY`
+- `CLAUDE_API_KEY`
+- `GEMINI_API_KEY` (אופציונלי)
+
+אופציונלי (לטלגרם, בהמשך):
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`
+
+### 4. הרץ את הפריסה
+ב-github.com → לשונית **Actions** → בצד שמאל בחר **Deploy Server** →
+כפתור **Run workflow** → **Run workflow**.
+המתן ~דקה שהריבוע יהפוך ירוק (✓).
+
+### 5. מצא את כתובת השרת
+- בלוח הבקרה של Cloudflare → **Workers & Pages** → `mami-server` → הכתובת מסוג
+  `https://mami-server.<שם-שלך>.workers.dev`.
+- בדוק: פתח בדפדפן `https://.../health` — צריך להחזיר `{"ok":true,...}`.
+
+### 6. חבר את האפליקציה
+באפליקציית מאמי: **הגדרות → מחברים → שרת מאמי** — הדבק את ה-URL ואת ה-`APP_TOKEN`.
+**ושלח לי את ה-URL** כאן בצ'אט כדי שאוודא הכול ואמשיך לשלבים הבאים.
+
+> כל שינוי עתידי בקוד השרת שאני דוחף → GitHub מפרוס מחדש אוטומטית. אתה לא צריך לעשות כלום.
+
+---
+
+# דרך ב' — פריסה ממחשב (אם יש לך מחשב ואתה מעדיף)
+
+בתוך התיקייה `server`:
 ```
-npx wrangler secret put TELEGRAM_BOT_TOKEN
-npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # בחר מחרוזת אקראית
+npm install
+npx wrangler login          # ייפתח דפדפן, לחץ Allow
+npx wrangler secret put APP_TOKEN        # סיסמה אקראית
+npx wrangler secret put GROQ_API_KEY     # רק אלה שיש לך
+npx wrangler secret put NVIDIA_API_KEY
+npx wrangler secret put CLAUDE_API_KEY
+npx wrangler deploy
 ```
-2. פרוס מחדש: `npx wrangler deploy`
-3. רשום את ה-webhook — פתח בדפדפן פעם אחת: `https://<הכתובת-שלך>/telegram/setup`
+בסוף תקבל כתובת `https://mami-server.<שם>.workers.dev`.
+
+---
+
+## סנכרון/גיבוי בין מכשירים (KV) — אופציונלי, בהמשך
+הפריסה הראשונה עובדת גם בלי זה. כדי להפעיל:
+1. Cloudflare → Workers & Pages → KV → **Create a namespace**, בשם `MAMI_KV`. העתק את ה-`id`.
+2. ערוך `server/wrangler.toml` (אפשר דרך github.com מהטלפון: פתח את הקובץ → ✏️),
+   בטל את ההערה (מחק `# `) מהשורות של `[[kv_namespaces]]` והחלף `REPLACE_WITH_KV_ID` ב-id.
+3. commit → GitHub יפרוס מחדש לבד.
+
+## טלגרם-עונה-לבד — אופציונלי, בהמשך
+1. ב-GitHub הוסף Secrets: `TELEGRAM_BOT_TOKEN` (מ-@BotFather) ו-`TELEGRAM_WEBHOOK_SECRET` (מחרוזת אקראית).
+2. הרץ שוב את ה-Deploy Server (Actions).
+3. פתח בדפדפן פעם אחת: `https://<הכתובת-שלך>/telegram/setup`.
 מעכשיו כל הודעה לבוט → מאמי עונה לבד.
 
 ---
 
-## איך מעלים לאוויר — צעד אחר צעד (מה שרק אתה יכול לעשות)
-
-### 1. חשבון Cloudflare (פעם אחת, חינם)
-היכנס ל-https://dash.cloudflare.com/sign-up וצור חשבון.
-
-### 2. התקנת הכלי והתחברות
-במחשב, בתוך התיקייה `server`:
-```
-npm install
-npx wrangler login
-```
-(ייפתח דפדפן לאישור — לחץ Allow.)
-
-### 3. יצירת אחסון (KV) — פעם אחת
-```
-npx wrangler kv namespace create MAMI_KV
-```
-העתק את ה-`id` שמתקבל, ופתח את `wrangler.toml` — החלף את
-`REPLACE_WITH_KV_ID` ב-id הזה.
-
-### 4. הגדרת הסודות (המפתחות — לא נכתבים בקוד)
-הרץ רק את אלה שיש לך (לפחות אחד ממנועי ה-AI):
-```
-npx wrangler secret put APP_TOKEN        # בחר סיסמה אקראית - האפליקציה תשלח אותה
-npx wrangler secret put GROQ_API_KEY
-npx wrangler secret put GEMINI_API_KEY
-npx wrangler secret put CLAUDE_API_KEY
-npx wrangler secret put NVIDIA_API_KEY
-```
-(כל פקודה תבקש להדביק את הערך.)
-
-### 5. פרסום
-```
-npx wrangler deploy
-```
-בסוף תקבל כתובת כמו `https://mami-server.<שם>.workers.dev`.
-**שמור את הכתובת ואת ה-APP_TOKEN** — נזין אותם באפליקציית מאמי (בהגדרות > מחברים > שרת מאמי).
-
-### 6. בדיקה
-פתח בדפדפן `https://.../health` — אמור להחזיר `{"ok":true,...}`.
-
----
-
 ## מה אני (קלוד) צריך ממך כדי להמשיך לשלבים הבאים
-- **אחרי שתפרוס** — תן לי את הכתובת (ה-URL) כדי שאחבר אליה את האפליקציה.
-- **לטלגרם webhook** — נשתמש בטוקן הבוט שכבר יצרת (@BotFather).
-- **ל-push ("מאמי יוזמת")** — צריך פרויקט Firebase (אסביר צעד-אחר-צעד כשנגיע).
+- **אחרי שתפרוס** — תן לי את הכתובת (ה-URL) כדי שאחבר אליה את האפליקציה ואוודא.
+- **לטלגרם webhook** — טוקן בוט מ-@BotFather.
+- **ל-push ("מאמי יוזמת")** — פרויקט Firebase (אסביר צעד-אחר-צעד כשנגיע).
 - **לווידאו AI / טלפוניה** — מפתח של שירות מתאים (אסביר ואומר בדיוק מה לפתוח).
 
-כל שאר הקוד — אני כותב. אתה רק פותח חשבונות, מדביק מפתחות, ולוחץ deploy.
+כל שאר הקוד — אני כותב. אתה רק פותח חשבונות, מדביק מפתחות ב-GitHub, ולוחץ Run.
