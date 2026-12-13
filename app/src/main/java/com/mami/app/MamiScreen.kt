@@ -419,6 +419,10 @@ fun MamiScreen() {
     var githubKeyInput by remember { mutableStateOf("") }
     var savedTelegramKey by remember { mutableStateOf(loadApiKey(prefs, "telegram_token")) }
     var telegramKeyInput by remember { mutableStateOf("") }
+    var savedServerUrl by remember { mutableStateOf(prefs.getString("mami_server_url", "") ?: "") }
+    var serverUrlInput by remember { mutableStateOf(prefs.getString("mami_server_url", "") ?: "") }
+    var serverTokenInput by remember { mutableStateOf("") }
+    var savedServerToken by remember { mutableStateOf(loadApiKey(prefs, "mami_server_token")) }
     var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
     var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq") }
     var factInput by remember { mutableStateOf("") }
@@ -851,6 +855,8 @@ fun MamiScreen() {
         val geminiKeyNow = savedGeminiKey
         val nvidiaModelNow = nvidiaModelInput
         val engineOrderNow = engineOrder
+        val serverUrlNow = prefs.getString("mami_server_url", "") ?: ""
+        val serverTokenNow = loadApiKey(prefs, "mami_server_token")
         val notesNow = notes
         val remindersNow = reminders
         val expensesNow = expenses
@@ -864,7 +870,7 @@ fun MamiScreen() {
                     "$ask\n(לתשומת לבך: לא הצלחתי לקרוא את תוכן הקובץ המצורף \"$attName\")"
                 }
             } else ask
-            var raw = askAI(hist, askForAI, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+            var raw = askAI(hist, askForAI, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
             // מצב סוכן: אם מאמי השתמשה בכלי חיפוש/חישוב, מריצים אותו, מחזירים את
             // התוצאה ל-AI, והוא ממשיך צעד-אחר-צעד עד שיש לו תשובה סופית - כמו קלוד.
             if (agentModeNow) {
@@ -901,7 +907,7 @@ fun MamiScreen() {
                         "רק אל תמציאי פרטים שלא מופיעים בתוצאות. את יכולה (ורצוי) לעצב את התשובה יפה: כותרות עם **מודגש**, תבליטים, ואמוג'ים מתאימים. " +
                         "אם יש מספיק מידע כדי לענות - החזירי say סופי ומלא בלי actions נוספים. " +
                         "אם צריך עוד כלי - החזירי עוד action אחד."
-                    raw = askAI(hist, followup, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+                    raw = askAI(hist, followup, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
                     step++
                 }
             }
@@ -1576,7 +1582,7 @@ fun MamiScreen() {
                                             "\n\nהמשתמש מבקש: " + question + "\nענה בעברית בהתבסס על תוכן הקובץ בלבד. החזר רק say, בלי actions."
                                         val raw = askAI(
                                             emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
-                                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow
                                         )
                                         val ans = parseReply(raw).say
                                         extras.add(if (ans.isBlank()) "לא הצלחתי לנתח את הקובץ" else ans)
@@ -1981,7 +1987,7 @@ fun MamiScreen() {
                             "שקלי זוויות שונות והסבירי את ההיגיון. החזירי רק say, בלי actions.\n\nהשאלה: " + dthink
                         val raw = askAI(
                             emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
-                            eng, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                            eng, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow
                         )
                         val ans = parseReply(raw).say
                         mainHandler.post {
@@ -1998,7 +2004,7 @@ fun MamiScreen() {
                             "החזירי אך ורק את התרגום עצמו ב-say, בלי הסברים, בלי מרכאות ובלי actions.\n\nהטקסט: " + trans.first
                         val raw = askAI(
                             emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
-                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow
                         )
                         val ans = parseReply(raw).say
                         mainHandler.post {
@@ -2015,7 +2021,7 @@ fun MamiScreen() {
                             "השתמשי ב-console.log כדי להדפיס את התוצאות. החזירי ב-say אך ורק את הקוד עצמו, בלי הסברים, בלי markdown ובלי actions.\n\nהמשימה: " + clab
                         val raw = askAI(
                             emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
-                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow
                         )
                         var code = parseReply(raw).say.trim()
                         // ניקוי גדרות markdown אם המודל הוסיף
@@ -2036,7 +2042,7 @@ fun MamiScreen() {
                             "החזירי רק את הסיכום ב-say, בלי actions.\n\nהטקסט:\n" + sumTxt
                         val raw = askAI(
                             emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
-                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow
                         )
                         val ans = parseReply(raw).say
                         mainHandler.post {
@@ -2054,7 +2060,7 @@ fun MamiScreen() {
                             "שמרי על השפה המקורית של הטקסט. החזירי רק את הטקסט המשוכתב ב-say, בלי הסברים ובלי actions.\n\nהטקסט:\n" + rew.first
                         val raw = askAI(
                             emptyList<ChatMsg>(), instruction, keyNow, factsNow, deviceNow, skillsNow,
-                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                            engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow
                         )
                         val ans = parseReply(raw).say
                         mainHandler.post {
@@ -2256,7 +2262,7 @@ fun MamiScreen() {
                                     "בני עכשיו דף HTML אחד עצמאי ומלא (עם <!DOCTYPE html>, <meta charset=\"UTF-8\"> ו-viewport, CSS מוטמע ב-<style>, responsive, הכל בקובץ אחד בלי קבצים חיצוניים) שנראה ומרגיש דומה לאתר הזה: אותו מבנה, סקשנים, כותרות, טקסטים וסגנון כללי. " +
                                     (if (extra.isNotBlank()) "בנוסף, שינויים שהמשתמש ביקש: " + extra + ". " else "") +
                                     "החזירי JSON תקין עם action יחיד: {\"say\":\"בניתי אתר בהשראת האתר\",\"actions\":[{\"type\":\"build_site\",\"query\":\"כותרת האתר\",\"text\":\"כאן קוד ה-HTML המלא\"}]}"
-                                val raw = askAI(hist, instruction, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+                                val raw = askAI(hist, instruction, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
                                 val p = parseReply(raw)
                                 val siteAct = p.actions.firstOrNull {
                                     it.type == "build_site" || it.type == "make_game" ||
@@ -2292,7 +2298,7 @@ fun MamiScreen() {
                                 "אני עורכת מחקר מעמיק על: \"" + topic + "\". הנה מידע ראשוני:\n" + overview.take(2500) +
                                     "\n\nתני לי 5 שאלות-משנה ספציפיות וחשובות שכדאי לחקור כדי לכסות את הנושא לעומק. " +
                                     "כל שאלה בשורה נפרדת, בלי מספור ובלי actions. רק 5 השורות.",
-                                keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                                keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow
                             )
                             val subQs = parseReply(subRaw).say.split("\n")
                                 .map { it.trim().trimStart('-', '•', '*', '.', ' ') }
@@ -2317,7 +2323,7 @@ fun MamiScreen() {
                                 "על סמך כל המחקר הבא, כתבי דוח מקיף, מסודר ומעמיק בעברית על \"" + topic + "\". " +
                                     "כלול כותרות משנה, נקודות עיקריות, עובדות חשובות, ולסיום מסקנה קצרה. היי יסודית ומדויקת, אל תמציאי. " +
                                     "החזירי say בלבד עם הדוח המלא, בלי actions.\n\nהמחקר:\n\"\"\"\n" + findings.toString().take(7000) + "\n\"\"\"",
-                                keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow
+                                keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow
                             )
                             val report = parseReply(reportRaw).say.ifBlank { overview }
                             // שמירת הדוח כקובץ טקסט שאפשר לשמור/לשתף
@@ -2406,7 +2412,7 @@ fun MamiScreen() {
                                 "תני סיכום חכם ומאוחד: מה הדברים החשובים, מה דחוף או דורש תגובה, וקבצי לפי מקור/נושא/שולח. " +
                                 "אם יש כמה מקורות (הודעות, מייל, התראות) - ציני בקצרה מכל אחד. אל תמציאי. הנה החומר:\n\"\"\"\n" +
                                 material + "\n\"\"\"\n" + "החזירי say בלבד עם הסיכום, בלי actions."
-                            val raw2 = askAI(hist, instruction, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow)
+                            val raw2 = askAI(hist, instruction, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
                             val say = parseReply(raw2).say.ifBlank { "לא הצלחתי לסכם כרגע." }
                             mainHandler.post {
                                 status = ""
@@ -3920,6 +3926,52 @@ fun MamiScreen() {
                             OutlinedButton(onClick = {
                                 saveApiKey(prefs, "", "telegram_token")
                                 savedTelegramKey = ""
+                            }) { Text("נתק") }
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    Text("שרת מאמי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "חיברת שרת מאמי משלך? הדבק כאן את הכתובת (ה-URL) ואת מפתח האפליקציה (APP_TOKEN), ומאמי תעביר דרכו את ה-AI — כך המפתחות מוסתרים ואפשר ליהנות מ-AI מובנה. אם לא זמין, מאמי חוזרת אוטומטית למנועים המקומיים. (להקמת שרת: ראה תיקיית server בקוד.)",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (savedServerUrl.isBlank()) "לא מחוברת לשרת" else "מחוברת לשרת ✓",
+                        color = if (savedServerUrl.isBlank()) SubColor else AccentColor, fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = serverUrlInput,
+                        onValueChange = { serverUrlInput = it },
+                        label = { Text("כתובת השרת (https://...workers.dev)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = serverTokenInput,
+                        onValueChange = { serverTokenInput = it },
+                        label = { Text("APP_TOKEN (אם הגדרת)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = {
+                            val u = serverUrlInput.trim().trimEnd('/')
+                            prefs.edit().putString("mami_server_url", u).apply()
+                            savedServerUrl = u
+                            if (serverTokenInput.trim().isNotBlank()) {
+                                saveApiKey(prefs, serverTokenInput.trim(), "mami_server_token")
+                                savedServerToken = serverTokenInput.trim()
+                                serverTokenInput = ""
+                            }
+                            addMsg(false, if (u.isBlank()) "ניקיתי את כתובת השרת." else "שמרתי. אני אשתמש בשרת שלך ל-AI (עם גיבוי מקומי).")
+                        }) { Text("שמור שרת") }
+                        if (savedServerUrl.isNotBlank()) {
+                            OutlinedButton(onClick = {
+                                prefs.edit().putString("mami_server_url", "").apply()
+                                saveApiKey(prefs, "", "mami_server_token")
+                                savedServerUrl = ""; savedServerToken = ""; serverUrlInput = ""
                             }) { Text("נתק") }
                         }
                     }

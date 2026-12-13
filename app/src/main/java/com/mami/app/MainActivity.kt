@@ -622,7 +622,9 @@ fun askAI(
     claudeModel: String = CLAUDE_HAIKU_MODEL,
     nvidiaKey: String = "",
     nvidiaModel: String = NVIDIA_DEFAULT_MODEL,
-    engineOrder: String = "claude,nvidia,groq"
+    engineOrder: String = "claude,nvidia,groq",
+    serverUrl: String = "",
+    serverToken: String = ""
 ): String {
     val system = buildSystemPrompt(facts, device, skills)
     val groqMessages = JSONArray()
@@ -640,6 +642,13 @@ fun askAI(
         }
     }
     groqMessages.put(JSONObject().put("role", "user").put("content", question))
+
+    // אם מוגדר שרת מאמי - מנסים אותו קודם (המפתחות מוסתרים בשרת). אם נכשל, ממשיכים
+    // למנועים המקומיים כגיבוי, כך שתמיד תהיה תשובה.
+    if (serverUrl.isNotBlank()) {
+        val r = serverChat(serverUrl, serverToken, groqMessages)
+        if (r != null) return r
+    }
 
     if (engine == "claude") {
         return claudeChat(claudeKey, claudeModel, system, claudeMessagesFromHistory(history, question))

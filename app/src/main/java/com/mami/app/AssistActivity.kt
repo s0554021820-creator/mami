@@ -318,10 +318,12 @@ class AssistActivity : ComponentActivity() {
         val nvidiaKey = loadApiKey(prefs, "nvidia_api_key")
         val nvidiaModel = prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL
         val engineOrder = prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq"
+        val serverUrl = prefs.getString("mami_server_url", "") ?: ""
+        val serverToken = loadApiKey(prefs, "mami_server_token")
         val question = if (screenContext.isBlank()) text
             else "תוכן המסך שהמשתמש רואה כרגע:\n\"\"\"\n" + screenContext + "\n\"\"\"\n\nהבקשה: " + text
         Thread {
-            val raw = askAI(emptyList(), question, key, facts, device, "", engine, claudeKey, claudeModel, nvidiaKey, nvidiaModel, engineOrder)
+            val raw = askAI(emptyList(), question, key, facts, device, "", engine, claudeKey, claudeModel, nvidiaKey, nvidiaModel, engineOrder, serverUrl, serverToken)
             val parsed = parseReply(raw)
             handler.post {
                 uiThinking.value = false
