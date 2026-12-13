@@ -173,6 +173,8 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "cooking_convert" || a.type == "ohms_law" || a.type == "length_convert" ||
         a.type == "weight_convert" || a.type == "nato_spell" || a.type == "leap_year" ||
         a.type == "contrast_check" || a.type == "color_name" || a.type == "planet_weight" ||
+        a.type == "pressure_convert" || a.type == "power_convert" || a.type == "energy_convert" ||
+        a.type == "fuel_efficiency" || a.type == "resistor_color" || a.type == "wind_chill" ||
         a.type == "lottery" || a.type == "team_split" || a.type == "savings_goal" ||
         a.type == "sleep_calc" || a.type == "calories_burned" ||
         a.type == "scale_convert" || a.type == "concrete_calc" || a.type == "paint_calc" ||
@@ -570,6 +572,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "contrast_check" -> contrastCheck(a.query.ifBlank { a.text })
             "color_name" -> colorName(a.query.ifBlank { a.text })
             "planet_weight" -> planetWeight(a.query.ifBlank { a.text })
+            "pressure_convert" -> pressureConvert(a.query.ifBlank { a.text })
+            "power_convert" -> powerConvert(a.query.ifBlank { a.text })
+            "energy_convert" -> energyConvert(a.query.ifBlank { a.text })
+            "fuel_efficiency" -> fuelEfficiency(a.query.ifBlank { a.text })
+            "resistor_color" -> resistorColor(a.query.ifBlank { a.text })
+            "wind_chill" -> windChill(a.query.ifBlank { a.text })
             "lottery" -> lottery(a.query.ifBlank { a.text })
             "team_split" -> teamSplit(a.text.ifBlank { a.query })
             "savings_goal" -> savingsGoal(a.query.ifBlank { a.text })
