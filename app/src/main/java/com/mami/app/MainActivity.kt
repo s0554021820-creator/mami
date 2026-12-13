@@ -629,7 +629,7 @@ fun askAI(
     val system = buildSystemPrompt(facts, device, skills)
     val groqMessages = JSONArray()
         .put(JSONObject().put("role", "system").put("content", system))
-    for (m in history.takeLast(16)) {
+    for (m in history.takeLast(10)) {
         if (m.fromUser) {
             groqMessages.put(JSONObject().put("role", "user").put("content", m.text))
         } else {

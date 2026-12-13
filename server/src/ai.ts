@@ -273,8 +273,8 @@ export async function chat(env: Env, req: ChatRequest): Promise<ChatResult> {
   } else if (req.order) {
     order = req.order.split(",").map((s) => s.trim()).filter(Boolean);
   } else {
-    // ברירת מחדל: מה שיש לו מפתח, לפי סדר העדפה
-    order = ["claude", "groq", "gemini", "nvidia"];
+    // ברירת מחדל: Groq ראשון כי הוא הכי מהיר (ספידי!), ואז Claude כגיבוי איכותי.
+    order = ["groq", "claude", "gemini", "nvidia"];
   }
   for (const name of order) {
     const text = await runEngine(name, env, req);
