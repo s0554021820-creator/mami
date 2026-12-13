@@ -329,7 +329,6 @@ fun SectionTitle(text: String) {
 // "תיקייה" מתקפלת בהגדרות: כותרת לחיצה שפותחת/סוגרת קבוצת הגדרות, כדי שההגדרות
 // יהיו מסודרות בקבוצות (תיקייה בתוך תיקייה) במקום רשימה ארוכה אחת. סגורה כברירת
 // מחדל כדי שהמסך יהיה נקי; לחיצה פותחת את הקבוצה.
-@Composable
 // מחברים מובנים מוכנים של מאמי: (שם, הוראות, אימוג'י). הוראות בלבד - עובדים מיד בלי URL/מפתח.
 val MAMI_PRESET_SKILLS: List<Triple<String, String, String>> = listOf(
     Triple("מורה פרטי", "כשהמשתמש שואל שאלת לימוד או מבקש הסבר, הסבירי בסבלנות ובצעדים קטנים, עם דוגמה פשוטה, ובסוף שאלי שאלה קצרה כדי לוודא שהבין. התאימי את הרמה לגיל/רמת הידע.", "📚"),
@@ -342,6 +341,7 @@ val MAMI_PRESET_SKILLS: List<Triple<String, String, String>> = listOf(
     Triple("יועץ קריירה", "כשמבקשים עזרה בקורות חיים, ראיון עבודה או החלטות קריירה, תני עצות מעשיות וממוקדות, נסחי יחד ניסוחים חזקים, והתבססי על מה שהמשתמש מספר על עצמו.", "💼")
 )
 
+@Composable
 fun SettingsFolder(title: String, content: @Composable () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Spacer(Modifier.height(10.dp))
