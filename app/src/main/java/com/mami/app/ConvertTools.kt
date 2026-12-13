@@ -121,3 +121,62 @@ fun windChill(q: String): String {
     val wc = 13.12 + 0.6215 * tC - 11.37 * vKmh.pow(0.16) + 0.3965 * tC * vKmh.pow(0.16)
     return "בטמפ' ${ctFx(tC)}°C עם רוח ${ctFx(vKmh)} קמ\"ש, התחושה היא כמו ${wc.roundToInt()}°C."
 }
+
+// השוואת מחיר ליחידה: איזה מוצר משתלם יותר. מצפה לשני "מחיר/כמות".
+fun unitPrice(q: String): String {
+    val pairs = Regex("(\\d+(?:[.,]\\d+)?)\\s*(?:ש\"?ח|שקל|₪|\\$)?\\s*(?:ל|/|עבור|ב-?)?\\s*(\\d+(?:[.,]\\d+)?)")
+        .findAll(q).map {
+            val price = it.groupValues[1].replace(",", ".").toDouble()
+            val qty = it.groupValues[2].replace(",", ".").toDouble()
+            Pair(price, qty)
+        }.filter { it.second > 0 }.toList()
+    if (pairs.size < 2) return "צריך שני מוצרים: \"מחיר לכמות\". דוגמה: \"12 שקל ל-500 גרם מול 20 שקל ל-900 גרם\""
+    val unit = pairs.mapIndexed { i, p -> Triple(i + 1, p.first / p.second, p) }
+    val best = unit.minByOrNull { it.second }!!
+    val lines = unit.joinToString("\n") {
+        "• מוצר ${it.first}: ${ctFx(it.third.first)} ל-${ctFx(it.third.second)} = ${ctFx(it.second)} ליחידה" +
+            (if (it.first == best.first) "  ✅ הכי משתלם" else "")
+    }
+    return "השוואת מחיר ליחידה:\n$lines"
+}
+
+// ציון באותיות לפי אחוז
+fun gradeLetter(q: String): String {
+    val v = ctNum(q) ?: return "צריך ציון באחוזים. דוגמה: \"87\""
+    val letter = when {
+        v >= 95 -> "A+ (מצוין מאוד)"
+        v >= 90 -> "A (מצוין)"
+        v >= 85 -> "B+ (טוב מאוד)"
+        v >= 80 -> "B (טוב)"
+        v >= 70 -> "C (ממוצע)"
+        v >= 60 -> "D (עובר)"
+        else -> "F (נכשל)"
+    }
+    return "ציון ${ctFx(v)} = $letter"
+}
+
+// כיוון רוח/מצפן לפי מעלות
+fun windDirection(q: String): String {
+    val v = ctNum(q) ?: return "צריך מעלות (0-360). דוגמה: \"225 מעלות\""
+    val deg = ((v % 360) + 360) % 360
+    val dirs = listOf("צפון", "צפון-מזרח", "מזרח", "דרום-מזרח", "דרום", "דרום-מערב", "מערב", "צפון-מערב")
+    val idx = ((deg + 22.5) / 45).toInt() % 8
+    return "${ctFx(deg)}° = כיוון ${dirs[idx]}"
+}
+
+// מהירות הקלדה (WPM) לפי מספר מילים וזמן בשניות
+fun typingSpeed(q: String): String {
+    val nums = Regex("\\d+(?:[.,]\\d+)?").findAll(q).map { it.value.replace(",", ".").toDouble() }.toList()
+    if (nums.size < 2) return "צריך מספר מילים וזמן בשניות. דוגמה: \"80 מילים ב-60 שניות\""
+    val words = nums[0]
+    val secs = nums[1]
+    if (secs <= 0) return "זמן לא תקין"
+    val wpm = words / (secs / 60.0)
+    val level = when {
+        wpm >= 70 -> "מהיר מאוד (מקצועי)"
+        wpm >= 50 -> "מהיר (מעל הממוצע)"
+        wpm >= 35 -> "ממוצע"
+        else -> "איטי - שווה להתאמן"
+    }
+    return "מהירות הקלדה: ${ctFx(wpm)} מילים לדקה (WPM) - $level"
+}

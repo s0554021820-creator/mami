@@ -175,6 +175,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "contrast_check" || a.type == "color_name" || a.type == "planet_weight" ||
         a.type == "pressure_convert" || a.type == "power_convert" || a.type == "energy_convert" ||
         a.type == "fuel_efficiency" || a.type == "resistor_color" || a.type == "wind_chill" ||
+        a.type == "unit_price" || a.type == "grade_letter" || a.type == "wind_direction" || a.type == "typing_speed" ||
         a.type == "lottery" || a.type == "team_split" || a.type == "savings_goal" ||
         a.type == "sleep_calc" || a.type == "calories_burned" ||
         a.type == "scale_convert" || a.type == "concrete_calc" || a.type == "paint_calc" ||
@@ -578,6 +579,10 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "fuel_efficiency" -> fuelEfficiency(a.query.ifBlank { a.text })
             "resistor_color" -> resistorColor(a.query.ifBlank { a.text })
             "wind_chill" -> windChill(a.query.ifBlank { a.text })
+            "unit_price" -> unitPrice(a.query.ifBlank { a.text })
+            "grade_letter" -> gradeLetter(a.query.ifBlank { a.text })
+            "wind_direction" -> windDirection(a.query.ifBlank { a.text })
+            "typing_speed" -> typingSpeed(a.query.ifBlank { a.text })
             "lottery" -> lottery(a.query.ifBlank { a.text })
             "team_split" -> teamSplit(a.text.ifBlank { a.query })
             "savings_goal" -> savingsGoal(a.query.ifBlank { a.text })
@@ -645,6 +650,42 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
 
 // קוראת דף אינטרנט אמיתי (לא חיפוש) ומחזירה טקסט נקי ממנו, בלי שרת משלנו -
 // ישירות מהטלפון, בדיוק כמו שחיפוש האינטרנט כבר עובד.
+// קריאת "מאמר" נקייה: מסירה תפריטים/כותרות/פוטר/סקריפטים ומעדיפה את גוף התוכן,
+// כדי שמאמי תוכל לסכם עמוד אינטרנט בצורה טובה (קריאה+סיכום אוטומטי).
+fun readArticle(url: String, maxChars: Int = 9000): String? {
+    return try {
+        val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
+        val doc = org.jsoup.Jsoup.connect(fixed)
+            .userAgent(BROWSER_UA)
+            .timeout(15000)
+            .followRedirects(true)
+            .get()
+        val title = doc.title()
+        // מסירים אלמנטים שאינם תוכן
+        doc.select("script, style, nav, header, footer, aside, form, noscript, " +
+            ".nav, .menu, .sidebar, .ad, .ads, .advertisement, .cookie, .popup, .share, .comments")
+            .remove()
+        // מעדיפים <article> או main אם קיימים
+        val main = doc.selectFirst("article") ?: doc.selectFirst("main") ?: doc.body()
+        // אוספים פסקאות וכותרות משנה כדי לשמור מבנה
+        val parts = ArrayList<String>()
+        main?.select("h1, h2, h3, p, li")?.forEach { el ->
+            val t = el.text().trim()
+            if (t.length >= 25 || el.tagName().startsWith("h")) {
+                val prefix = if (el.tagName().startsWith("h")) "\n## " else ""
+                if (t.isNotBlank()) parts.add(prefix + t)
+            }
+        }
+        var text = parts.joinToString("\n").trim()
+        if (text.length < 200) text = main?.text()?.trim() ?: ""
+        if (text.isBlank()) null
+        else ((if (title.isNotBlank()) "כותרת: $title\n\n" else "") + text).take(maxChars) +
+            "\n\nהנחיה: סכמי בעברית את עיקרי העמוד בכמה נקודות ברורות, וסיימי בשאלה אם להעמיק."
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun fetchUrlText(url: String, maxChars: Int = 6000): String? {
     return try {
         val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url

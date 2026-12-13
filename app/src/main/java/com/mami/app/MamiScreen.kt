@@ -159,7 +159,7 @@ fun isBackground(a: MamiAction): Boolean =
 // זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
 fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
-    "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
+    "search", "read_url", "read_article", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
     "youtube_summary", "youtube_latest", "news", "tiktok",
     "shabbat_times", "zmanim", "jewish_holidays", "hebrew_convert",
     "stock_quote", "market_news", "social_stocks", "crypto_quote"
@@ -169,6 +169,7 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = t
     when (a.type) {
         "search" -> searchWeb(a.query.ifBlank { fallbackAsk }, key)
         "read_url" -> if (a.url.isNotBlank()) (fetchUrlText(a.url) ?: "לא הצלחתי לקרוא את הדף") else "אין כתובת"
+        "read_article" -> if (a.url.isNotBlank()) (readArticle(a.url) ?: fetchUrlText(a.url) ?: "לא הצלחתי לקרוא את הדף") else "אין כתובת"
         "wiki" -> wikiSummary(a.query.ifBlank { fallbackAsk }) ?: "לא נמצא מידע"
         "weather" -> fetchWeather(a.city, a.day)
         "currency" -> {
