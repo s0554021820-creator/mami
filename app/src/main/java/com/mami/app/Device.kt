@@ -171,7 +171,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "numerology" || a.type == "geometry" || a.type == "coord_distance" ||
         a.type == "cooking_convert" || a.type == "ohms_law" || a.type == "length_convert" ||
         a.type == "weight_convert" || a.type == "nato_spell" || a.type == "leap_year" ||
-        a.type == "contrast_check" || a.type == "color_name" || a.type == "planet_weight"
+        a.type == "contrast_check" || a.type == "color_name" || a.type == "planet_weight" ||
+        a.type == "lottery" || a.type == "team_split" || a.type == "savings_goal" ||
+        a.type == "sleep_calc" || a.type == "calories_burned"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -549,6 +551,11 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "contrast_check" -> contrastCheck(a.query.ifBlank { a.text })
             "color_name" -> colorName(a.query.ifBlank { a.text })
             "planet_weight" -> planetWeight(a.query.ifBlank { a.text })
+            "lottery" -> lottery(a.query.ifBlank { a.text })
+            "team_split" -> teamSplit(a.text.ifBlank { a.query })
+            "savings_goal" -> savingsGoal(a.query.ifBlank { a.text })
+            "sleep_calc" -> sleepCalc(a.query.ifBlank { a.text })
+            "calories_burned" -> caloriesBurned(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
