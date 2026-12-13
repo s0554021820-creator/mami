@@ -72,7 +72,7 @@ fun tilesCalc(q: String): String {
         floorArea = nums[0] * nums[1]
     }
     val count = ceil(floorArea / tileAreaM * 1.1).toInt() // 10% פחת
-    return "לרצפה ${aFmt(floorArea)} מ\"ר עם אריח ${aFmt(sqrtArea(tileAreaM))}:\nצריך בערך $count אריחים (כולל 10% פחת)."
+    return "לרצפה ${aFmt(floorArea)} מ\"ר עם אריח ${sqrtArea(tileAreaM)}:\nצריך בערך $count אריחים (כולל 10% פחת)."
 }
 
 private fun sqrtArea(areaM: Double): String {
