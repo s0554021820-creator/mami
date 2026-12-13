@@ -182,7 +182,8 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "grade_needed" || a.type == "quadratic" || a.type == "score_calc" ||
         a.type == "study_time" || a.type == "roi" || a.type == "rule_of_72" ||
         a.type == "inflation_adjust" || a.type == "pe_ratio" || a.type == "break_even_avg" ||
-        a.type == "portfolio_alloc"
+        a.type == "portfolio_alloc" || a.type == "proportion" || a.type == "fraction_convert" ||
+        a.type == "number_format" || a.type == "discount_chain" || a.type == "running_pace"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -590,6 +591,11 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "pe_ratio" -> peRatio(a.query.ifBlank { a.text })
             "break_even_avg" -> breakEvenAvg(a.query.ifBlank { a.text })
             "portfolio_alloc" -> portfolioAlloc(a.query.ifBlank { a.text })
+            "proportion" -> proportion(a.query.ifBlank { a.text })
+            "fraction_convert" -> fractionConvert(a.query.ifBlank { a.text })
+            "number_format" -> numberFormat(a.query.ifBlank { a.text })
+            "discount_chain" -> discountChain(a.query.ifBlank { a.text })
+            "running_pace" -> runningPace(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
