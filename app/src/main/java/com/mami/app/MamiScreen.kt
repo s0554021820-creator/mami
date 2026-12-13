@@ -934,6 +934,25 @@ fun MamiScreen() {
                             }
                         }
                     }
+                    "drive_save" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת לגוגל דרייב. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else if (act.text.isBlank()) {
+                            extras.add("אין לי תוכן לשמור בדרייב.")
+                        } else {
+                            val token = googleAccessToken(context, acc, DRIVE_FILE_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר לגוגל דרייב כרגע (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת כתיבה לדרייב).")
+                            } else {
+                                val link = driveCreateTextFile(token, act.query, act.text)
+                                extras.add(
+                                    if (link == null) "לא הצלחתי לשמור את הקובץ בדרייב."
+                                    else "שמרתי את הקובץ בגוגל דרייב" + (if (link.startsWith("http")) ": $link" else " בשם \"$link\"")
+                                )
+                            }
+                        }
+                    }
                     "calendar_list" -> {
                         val acc = googleSignedInAccount(context)
                         if (acc == null) {

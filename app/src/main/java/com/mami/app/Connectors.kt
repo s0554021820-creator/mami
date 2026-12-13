@@ -37,6 +37,9 @@ const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 const val GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 const val CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
 const val CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts.readonly"
+// הרשאת כתיבה ל-Drive מסוג drive.file: מאפשרת למאמי ליצור ולערוך רק קבצים
+// שהיא עצמה יצרה - לא גישה לכל הקבצים של המשתמשת. כך "שמרי לדרייב" עובד בבטחה.
+const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 
 fun googleSignInClient(context: Context): GoogleSignInClient {
     val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
@@ -48,7 +51,8 @@ fun googleSignInClient(context: Context): GoogleSignInClient {
             Scope(DRIVE_APPDATA_SCOPE),
             Scope(GMAIL_SEND_SCOPE),
             Scope(CALENDAR_EVENTS_SCOPE),
-            Scope(CONTACTS_SCOPE)
+            Scope(CONTACTS_SCOPE),
+            Scope(DRIVE_FILE_SCOPE)
         )
         .build()
     return GoogleSignIn.getClient(context, gso)
@@ -138,6 +142,42 @@ fun driveReadFileText(token: String, file: DriveFileEntry, maxChars: Int = 20000
         conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.take(maxChars)
     } catch (e: Exception) {
         ""
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// יוצרת קובץ טקסט חדש וגלוי בדרייב של המשתמשת (בשורש) ומחזירה קישור צפייה, או null.
+// משתמשת בהרשאת drive.file - מאמי יכולה לגעת רק בקבצים שהיא יצרה.
+fun driveCreateTextFile(token: String, name: String, content: String, mime: String = "text/plain"): String? {
+    val fileName = if (name.isBlank()) "מאמי_${System.currentTimeMillis()}.txt" else name
+    val boundary = "mami" + System.currentTimeMillis()
+    val metaJson = JSONObject().put("name", fileName).toString()
+    val body = buildString {
+        append("--").append(boundary).append("\r\n")
+        append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+        append(metaJson).append("\r\n")
+        append("--").append(boundary).append("\r\n")
+        append("Content-Type: ").append(mime).append("; charset=UTF-8\r\n\r\n")
+        append(content).append("\r\n")
+        append("--").append(boundary).append("--")
+    }
+    val url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=" + Uri.encode("id,name,webViewLink")
+    val conn = URL(url).openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) return null
+        val resp = conn.inputStream.bufferedReader().use { it.readText() }
+        val o = JSONObject(resp)
+        o.optString("webViewLink", "").ifBlank { o.optString("name", fileName) }
+    } catch (e: Exception) {
+        null
     } finally {
         conn.disconnect()
     }
