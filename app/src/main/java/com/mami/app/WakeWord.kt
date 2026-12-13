@@ -416,7 +416,7 @@ class WakeWordService : Service() {
                     "rename_file", "copy_file", "move_file", "delete_file", "send_file", "save_code",
                     "extract_text", "make_slides", "export_slides", "video_trim", "video_merge", "create_video", "calc",
                     "drive_search", "drive_read", "drive_save", "calendar_list", "calendar_day", "gmail_recent", "gmail_read",
-                    "summarize", "forget", "read_aloud", "compass", "noise_meter", "deep_research",
+                    "summarize", "forget", "read_aloud", "compass", "noise_meter", "deep_research", "stock_quote",
                     "level", "where_am_i", "speed_test",
                     "clone_site", "build_site", "make_game", "make_animation",
                     "make_graphic", "location_reminder_add", "location_reminder_remove", "location_reminder_list",

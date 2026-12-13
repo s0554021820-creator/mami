@@ -177,7 +177,10 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "scale_convert" || a.type == "concrete_calc" || a.type == "paint_calc" ||
         a.type == "tiles_calc" || a.type == "stairs_calc" || a.type == "cmyk_convert" ||
         a.type == "hsl_convert" || a.type == "color_complement" || a.type == "dpi_calc" ||
-        a.type == "aspect_ratio"
+        a.type == "aspect_ratio" || a.type == "stock_profit" || a.type == "cagr" ||
+        a.type == "risk_position" || a.type == "dividend_yield" || a.type == "gpa" ||
+        a.type == "grade_needed" || a.type == "quadratic" || a.type == "score_calc" ||
+        a.type == "study_time"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -570,6 +573,15 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "color_complement" -> colorComplement(a.query.ifBlank { a.text })
             "dpi_calc" -> dpiCalc(a.query.ifBlank { a.text })
             "aspect_ratio" -> aspectRatio(a.query.ifBlank { a.text })
+            "stock_profit" -> stockProfit(a.query.ifBlank { a.text })
+            "cagr" -> cagrCalc(a.query.ifBlank { a.text })
+            "risk_position" -> riskPosition(a.query.ifBlank { a.text })
+            "dividend_yield" -> dividendYield(a.query.ifBlank { a.text })
+            "gpa" -> gpaCalc(a.query.ifBlank { a.text })
+            "grade_needed" -> gradeNeeded(a.query.ifBlank { a.text })
+            "quadratic" -> quadratic(a.query.ifBlank { a.text })
+            "score_calc" -> scoreCalc(a.query.ifBlank { a.text })
+            "study_time" -> studyTime(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
