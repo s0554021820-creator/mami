@@ -420,7 +420,7 @@ class WakeWordService : Service() {
                     "market_news", "social_stocks", "crypto_quote",
                     "level", "where_am_i", "speed_test",
                     "clone_site", "build_site", "make_game", "make_animation",
-                    "make_graphic", "location_reminder_add", "location_reminder_remove", "location_reminder_list",
+                    "make_graphic", "build_3d", "location_reminder_add", "location_reminder_remove", "location_reminder_list",
                     "schedule_action_add", "schedule_action_remove", "schedule_action_list"
                 )
                 val toRun = ArrayList<MamiAction>()

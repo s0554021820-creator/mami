@@ -1183,7 +1183,7 @@ fun MamiScreen() {
                     "scan_code" -> scanRequested = true
                     "build_site" -> siteRequest = Pair(act.query.ifBlank { "אתר" }, act.text)
                     "clone_site" -> cloneSiteReq = Pair(act.url.ifBlank { act.query }, act.text)
-                    "make_game", "make_animation", "make_graphic" ->
+                    "make_game", "make_animation", "make_graphic", "build_3d" ->
                         siteRequest = Pair(act.query.ifBlank { "יצירה" }, act.text)
                     "summarize" -> summarizeReq = act.query.ifBlank { act.text }.ifBlank { "notifications" }
                     "read_aloud" -> readAloudReq = act.text.ifBlank { act.query }
