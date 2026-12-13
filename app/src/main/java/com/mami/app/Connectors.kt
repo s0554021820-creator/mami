@@ -634,3 +634,22 @@ fun restoreCloudBackup(
         false
     }
 }
+
+// שחזור מלא שמזהה לבד לאיזה חשבון שייך הגיבוי, ושם את נתוני השיחות/זיכרון
+// בקובץ ההעדפות הנכון של אותו חשבון. מחזיר את המייל של החשבון ששוחזר (או "").
+fun restoreCloudBackupFull(context: Context, prefs: android.content.SharedPreferences, json: String): String? {
+    return try {
+        val root = JSONObject(json)
+        val settings = root.optJSONObject("settings")
+        settings?.let { jsonToPrefs(prefs, it) }
+        val email = settings?.optString("account_email", "")?.trim() ?: ""
+        val dataPrefs = if (email.isBlank()) prefs else context.getSharedPreferences(
+            "mami_u_" + email.lowercase().filter { it.isLetterOrDigit() },
+            Context.MODE_PRIVATE
+        )
+        root.optJSONObject("data")?.let { jsonToPrefs(dataPrefs, it) }
+        email
+    } catch (e: Exception) {
+        null
+    }
+}

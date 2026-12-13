@@ -285,8 +285,9 @@ add_event: יצירת אירוע ביומן המכשיר. text = כותרת הא
 weather: city, day (today או tomorrow).
 search: query, מידע עדכני מהאינטרנט. ב-say כתבי "בודקת...".
 read_url: url כתובת מלאה (עם https) של דף אינטרנט ספציפי שהמשתמש נתן או ביקש לקרוא - בשונה מ-search שהוא חיפוש כללי. קוראת את תוכן הדף בפועל ועונה על בסיסו. לכל תשובה יש כפתור העתקה, אז אם המשתמש אומר "תקראי את האתר ותעתיקי לי" - החזירי read_url והתוכן יהיה ניתן להעתקה.
-news: query = נושא החדשות אם צוין (ריק = מבזקים/כותרות היום). מביאה כותרות עדכניות מ-Google News. השתמשי כשמבקשים "מה החדשות", "כותרות היום", "חדשות על X". אחרי שהכותרות חוזרות, הקריאי/סכמי אותן בקצרה.
+news: query = נושא החדשות אם צוין (ריק = מבזק כללי לפי מדורים). מביאה כותרות עדכניות מ-Google News (לכלליות - מחולק למדורים: ישראל, עולם, כלכלה, טכנולוגיה, ספורט). השתמשי כשמבקשים "מה החדשות", "כותרות היום", "חדשות על X". חשוב: אחרי שהכותרות חוזרות הגישי מבזק עשיר ומסודר בעברית - כותרות-מדור מודגשות, ותחת כל אחת 2-4 שורות פירוט (לא רק כותרת יבשה), בלי להמציא פרטים שאין בכותרות, וסיימי בשאלה אם להרחיב על נושא מסוים. אל תעני בשורה אחת דלה.
 youtube_summary: url = כתובת סרטון יוטיוב (youtube.com/watch או youtu.be). שולפת את התמלול של הסרטון ואז מסכמת אותו. השתמשי כשמבקשים "תסכמי לי את הסרטון הזה", "על מה הסרטון". אחרי שהתמלול חוזר, כתבי סיכום ברור בעברית של עיקרי הדברים.
+youtube_latest: query = שם יוצר/ערוץ/אדם ביוטיוב. מאתרת את הסרטון העדכני ביותר שלו, מביאה את התמלול ואז מסכמת. השתמשי כשמבקשים "תראי לי את הסרטון החדש של X ותסכמי", "מה היוצר X העלה לאחרונה", "סכמי את הסרטון האחרון של X". אחרי שהתמלול חוזר, כתבי סיכום ברור בעברית; אם המשתמש רוצה לצפות, הציעי או הפעילי play_youtube עם ה-url שחזר.
 clone_site: שכפול/חיקוי אתר. url = כתובת אתר הייחוס, text = שינויים שהמשתמש רוצה (למשל "בעברית", "בצבעים כחולים", אופציונלי). מאמי קוראת את האתר ובונה דף HTML עצמאי שנראה ומרגיש דומה, ופותחת אותו בדפדפן שלה. השתמשי בזה כשהמשתמש אומר "תבני לי אתר כמו זה", "תעשי לי כזה", "תשכפלי את האתר הזה" ומצרף קישור.
 export_pdf: query כותרת למסמך, text תוכן המסמך המלא. יוצרת קובץ PDF אמיתי מהתוכן ושומרת אותו במכשיר. השתמשי בזה כשהמשתמש מבקש ליצור מסמך, קובץ, דוח, מכתב וכו' לשמירה או שיתוף - כתבי את כל התוכן המבוקש בשדה text, לא רק תקציר.
 export_csv: query כותרת לטבלה, text תוכן הטבלה בפורמט CSV אמיתי (שורה ראשונה = כותרות עמודות, כל שורה בשורה נפרדת, תאים מופרדים בפסיקים). יוצרת קובץ טבלה אמיתי (CSV, נפתח באקסל) ושומרת אותו במכשיר. השתמשי בזה כשהמשתמש מבקש טבלה, גיליון, רשימה מסודרת בעמודות, תקציב וכו' לשמירה.
@@ -734,6 +735,22 @@ fun findYoutubeId(query: String): Pair<String?, String> {
     return Pair(null, diag.toString())
 }
 
+// מאתר את מזהה הסרטון האחרון (העדכני ביותר) של יוצר/ערוץ לפי שם, עם מיון לפי תאריך העלאה.
+fun findLatestYoutube(query: String): String? {
+    val urls = listOf(
+        "https://m.youtube.com/results?search_query=" + Uri.encode(query) + "&sp=CAI%253D",
+        "https://www.youtube.com/results?search_query=" + Uri.encode(query) + "&sp=CAI%253D"
+    )
+    for (u in urls) {
+        val r = httpGetInfo(u)
+        if (r.first in 200..299) {
+            val id = pickVideoId(r.second)
+            if (id != null) return id
+        }
+    }
+    return innertubeSearch(query)
+}
+
 fun hasAllFiles(): Boolean {
     return if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else true
 }
@@ -891,13 +908,46 @@ fun toAction(a: JSONObject?): MamiAction? {
     )
 }
 
+// מפענח תווים מיוחדים שמגיעים מ-JSON (שורות חדשות, מרכאות וכו').
+private fun unescapeJsonText(s: String): String =
+    s.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "")
+        .replace("\\\"", "\"").replace("\\/", "/").replace("\\\\", "\\")
+
+// חילוץ best-effort של הטקסט שמאמי אמורה לומר, גם כש-ה-JSON שהמודל החזיר שבור
+// (למשל מרכאות לא מוברחות בתוך כותרות חדשות). מונע מצב שבו כל ה-JSON הגולמי
+// עם הסוגריים וה-\n מוצג למשתמש כמו שהוא.
+private fun salvageSay(raw: String): String {
+    val i = raw.indexOf("\"say\"")
+    if (i >= 0) {
+        val colon = raw.indexOf(':', i)
+        val q = if (colon >= 0) raw.indexOf('"', colon + 1) else -1
+        if (q >= 0) {
+            var rest = raw.substring(q + 1)
+            val markers = listOf("\",\"actions\"", "\", \"actions\"", "\",\"remember\"",
+                "\", \"remember\"", "\",\"action\"", "\"}")
+            var cut = rest.length
+            for (mk in markers) {
+                val p = rest.indexOf(mk)
+                if (p in 0 until cut) cut = p
+            }
+            rest = rest.substring(0, cut)
+            val out = unescapeJsonText(rest).trim()
+            if (out.isNotBlank()) return out
+        }
+    }
+    // גיבוי אחרון: מורידים סוגריים ומפתחות מוכרים
+    var t = raw.trim().removePrefix("{").removeSuffix("}")
+    t = t.replace(Regex("\"(say|actions|remember|action)\"\\s*:\\s*"), "")
+    return unescapeJsonText(t.trim().trim('"', ',', ' ')).trim().ifBlank { raw }
+}
+
 fun parseReply(raw: String): Parsed {
     val start = raw.indexOf('{')
     val end = raw.lastIndexOf('}')
     if (start < 0 || end <= start) return Parsed(raw, emptyList(), emptyList())
     return try {
         val obj = JSONObject(raw.substring(start, end + 1))
-        val say = obj.optString("say", "").ifBlank { raw }
+        val say = obj.optString("say", "").ifBlank { salvageSay(raw) }
         val actions = ArrayList<MamiAction>()
         val arr = obj.optJSONArray("actions")
         if (arr != null) {
@@ -918,7 +968,7 @@ fun parseReply(raw: String): Parsed {
         }
         Parsed(say, actions, facts)
     } catch (e: Exception) {
-        Parsed(raw, emptyList(), emptyList())
+        Parsed(salvageSay(raw), emptyList(), emptyList())
     }
 }
 
@@ -954,6 +1004,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "open_url" -> "לפתוח את האתר ${a.url}"
     "navigate" -> "לנווט אל ${a.query}"
     "youtube" -> "לחפש ביוטיוב: ${a.query}"
+    "youtube_latest" -> "למצוא ולסכם את הסרטון האחרון של ${a.query.ifBlank { a.text }}"
     "alarm" -> "להגדיר שעון מעורר ל-${a.time}"
     "timer" -> "להגדיר טיימר ל-" + fmtSeconds(a.seconds)
     "add_event" -> "להוסיף ליומן: \"${a.text.ifBlank { a.query }}\"" + if (a.time.isNotBlank()) " (${a.time})" else ""

@@ -408,7 +408,7 @@ class WakeWordService : Service() {
                 // לא רצות ברקע - הן נכנסות לתור ומאמי נפתחת ומבצעת+מציגה אותן.
                 // כל השאר רץ ברקע: אוטומטי אם מאושר מראש, אחרת התראת אישור.
                 val needScreen = setOf(
-                    "weather", "search", "youtube_summary", "news", "play_youtube", "find_file", "list_folder", "open_file",
+                    "weather", "search", "youtube_summary", "youtube_latest", "news", "play_youtube", "find_file", "list_folder", "open_file",
                     "open_folder", "search_content", "play_folder", "search_photos", "image", "image_ref",
                     "edit_image", "translate_image", "identify", "solve_photo", "scan_qr", "colors_from_image", "scan_to_pdf",
                     "shop_photo", "ask_document", "transcribe", "deep_think", "text_to_audio", "merge_pdf",

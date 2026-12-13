@@ -160,7 +160,7 @@ fun isBackground(a: MamiAction): Boolean =
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
 fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
     "search", "read_url", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
-    "youtube_summary", "news",
+    "youtube_summary", "youtube_latest", "news",
     "shabbat_times", "zmanim", "jewish_holidays", "hebrew_convert",
     "stock_quote", "market_news", "social_stocks", "crypto_quote"
 )
@@ -182,6 +182,18 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String): String? = t
         "http_request" -> httpRequest(a.url.ifBlank { a.query }, a.app, a.text)
         "youtube_summary" -> youtubeTranscript(a.url.ifBlank { a.query })
             ?: "לא הצלחתי לקבל תמלול מהסרטון (ייתכן שאין לו כתוביות זמינות)."
+        "youtube_latest" -> {
+            val id = findLatestYoutube(a.query.ifBlank { a.text })
+            if (id == null) "לא מצאתי סרטונים של \"" + a.query.ifBlank { a.text } + "\" ביוטיוב."
+            else {
+                val link = "https://www.youtube.com/watch?v=" + id
+                val tr = youtubeTranscript(link)
+                if (tr == null) "מצאתי את הסרטון האחרון אבל אין לו כתוביות זמינות לסיכום. אפשר לפתוח ולצפות: " + link +
+                    "\n(מזהה סרטון: " + id + " - אם המשתמש מבקש לנגן, השתמשי ב-play_youtube עם ה-url הזה.)"
+                else tr + "\n\nקישור לסרטון: " + link + "\n(מזהה: " + id +
+                    " - אם מבקשים לנגן/לראות אותו, השתמשי ב-play_youtube עם ה-url הזה.)"
+            }
+        }
         "news" -> fetchHeadlines(a.query.ifBlank { a.text })
             ?: "לא הצלחתי להביא כותרות חדשות כרגע."
         "shabbat_times" -> shabbatTimes(a.city.ifBlank { a.query })
@@ -393,6 +405,7 @@ fun MamiScreen() {
     var browserUrl by remember { mutableStateOf<String?>(null) }
     var cloudSyncBusy by remember { mutableStateOf(false) }
     var cloudSyncStatus by remember { mutableStateOf("") }
+    var cloudDirty by remember { mutableStateOf(false) }
     var wakeEnabled by remember { mutableStateOf(prefs.getBoolean("wake_enabled", false)) }
     var wakePhraseInput by remember { mutableStateOf(prefs.getString("wake_phrase", DEFAULT_WAKE_PHRASE) ?: DEFAULT_WAKE_PHRASE) }
     var porcupineOn by remember { mutableStateOf(prefs.getBoolean("wake_engine_porcupine", false)) }
@@ -444,6 +457,7 @@ fun MamiScreen() {
 
     fun autoBackup() {
         if (hasAllFiles()) writeBackup(accountEmail, exportData(dataPrefs))
+        cloudDirty = true
     }
 
     fun persist() {
@@ -2859,6 +2873,58 @@ fun MamiScreen() {
         }
     }
 
+    // שחזור אוטומטי מהענן אחרי התקנה מחדש: אם אין שיחות וזיכרון מקומיים
+    // אבל יש חשבון גוגל מחובר - מושכים לבד את הגיבוי האחרון מהדרייב.
+    LaunchedEffect(Unit) {
+        if (!prefs.getBoolean("cloud_auto_restore_done", false) &&
+            convs.isEmpty() && facts.isEmpty()
+        ) {
+            val acc = googleSignedInAccount(context)
+            if (acc != null) {
+                val json = withContext(Dispatchers.IO) {
+                    val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
+                    if (token == null) null else driveAppDataLoad(token)
+                }
+                if (json != null) {
+                    val email = withContext(Dispatchers.IO) {
+                        restoreCloudBackupFull(context, prefs, json)
+                    }
+                    if (email != null) {
+                        prefs.edit().putBoolean("cloud_auto_restore_done", true).apply()
+                        if (email != accountEmail) {
+                            accountEmail = email
+                        } else {
+                            convs = loadConvs(dataPrefs)
+                            facts = loadFacts(dataPrefs)
+                            buttons = loadButtons(dataPrefs)
+                            skills = loadSkills(dataPrefs)
+                        }
+                        cloudSyncStatus = "שחזרתי את ההיסטוריה והזיכרון מהגיבוי בענן"
+                    }
+                }
+            }
+        }
+    }
+
+    // גיבוי אוטומטי לענן: אוסף שינויים ושומר לדרייב כל ~25 שניות, ברקע,
+    // כדי שהכל יהיה שמור גם אם מוחקים ומתקינים מחדש את מאמי.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(25000)
+            if (cloudDirty) {
+                val acc = googleSignedInAccount(context)
+                if (acc != null) {
+                    cloudDirty = false
+                    val snapshot = buildCloudBackup(prefs, dataPrefs)
+                    withContext(Dispatchers.IO) {
+                        val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
+                        if (token != null) driveAppDataSave(token, snapshot)
+                    }
+                }
+            }
+        }
+    }
+
     val listState = rememberLazyListState()
     LaunchedEffect(messages.size, pending) {
         val last = messages.size - 1 + (if (pending.isNotEmpty()) 1 else 0)
@@ -3626,7 +3692,7 @@ fun MamiScreen() {
                         Spacer(Modifier.height(14.dp))
                         Text("גיבוי ושחזור בענן", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "ההגדרות, הכפתורים, מה שמאמי זוכרת והשיחות נשמרים בתיקייה פרטית ונסתרת בדרייב של חשבון הגוגל הזה - לא בשרת שלנו, ולא גלוי בדרייב הרגיל שלך. פעולה ידנית, לא אוטומטית.",
+                            "ההגדרות, הכפתורים, מה שמאמי זוכרת והשיחות נשמרים בתיקייה פרטית ונסתרת בדרייב של חשבון הגוגל הזה - לא בשרת שלנו, ולא גלוי בדרייב הרגיל שלך. הגיבוי קורה אוטומטית ברקע, ואחרי התקנה מחדש (עם אותו חשבון גוגל מחובר) מאמי משחזרת לבד את ההיסטוריה והזיכרון. הכפתורים כאן הם לגיבוי/שחזור ידני מיידי.",
                             color = SubColor,
                             fontSize = 11.sp
                         )
