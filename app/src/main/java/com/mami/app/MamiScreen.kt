@@ -1107,7 +1107,9 @@ fun MamiScreen() {
                             if (resp == null) {
                                 extras.add("המחבר \"" + sk.title + "\" לא הגיב כרגע")
                             } else {
-                                val mediaUrl = extractMediaUrl(resp)
+                                // תומך גם במחברים אסינכרוניים (יצירת וידאו/תמונה): אם אין קישור
+                                // ישיר, מאמי עוקבת אחרי המשימה עד שהמדיה מוכנה.
+                                val mediaUrl = resolveConnectorMediaUrl(resp, sk.auth)
                                 val dl = if (mediaUrl != null) downloadConnectorMedia(mediaUrl) else null
                                 if (dl != null) {
                                     connectorMedia = dl

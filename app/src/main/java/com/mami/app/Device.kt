@@ -716,6 +716,62 @@ fun extractMediaUrl(resp: String): String? {
     return null
 }
 
+// מאתר כתובת "מעקב" (polling) בתוך תשובה של מחבר שמייצר וידאו/תמונה באופן אסינכרוני.
+// רוב שירותי יצירת הווידאו (Replicate/fal/Runway וכו') לא מחזירים את הסרטון מיד -
+// הם מחזירים מזהה משימה וכתובת לבדיקת סטטוס. כאן מאתרים את הכתובת הזו.
+fun extractPollUrl(resp: String): String? {
+    // Replicate: "urls":{"get":"https://..."}
+    Regex("\"get\"\\s*:\\s*\"(https?://[^\"]+)\"", RegexOption.IGNORE_CASE).find(resp)?.let { return it.groupValues[1] }
+    for (field in listOf("status_url", "statusUrl", "poll_url", "pollUrl", "status", "polling_url",
+            "result_url", "resultUrl", "href", "self", "task_url", "job_url")) {
+        val m = Regex("\"" + field + "\"\\s*:\\s*\"(https?://[^\"]+)\"", RegexOption.IGNORE_CASE).find(resp)
+        if (m != null) return m.groupValues[1]
+    }
+    return null
+}
+
+// פותר מדיה מתשובת מחבר: אם יש קישור ישיר - מחזיר אותו; אם זו משימה אסינכרונית
+// (יצירת וידאו וכו') - עוקב אחרי כתובת הסטטוס עד שהמדיה מוכנה (עד ~4 דקות), ואז
+// מחזיר את הקישור. חייב לרוץ ברקע. onProgress מאפשר לעדכן את המשתמש בינתיים.
+fun resolveConnectorMediaUrl(resp: String, auth: String, onProgress: ((String) -> Unit)? = null): String? {
+    extractMediaUrl(resp)?.let { return it }
+    var pollUrl = extractPollUrl(resp) ?: return null
+    val maxTries = 40 // ~4 דקות (40 * 6 שניות)
+    for (attempt in 1..maxTries) {
+        try { Thread.sleep(6000) } catch (e: InterruptedException) { return null }
+        if (attempt == 3 || attempt == 10 || attempt == 20) onProgress?.invoke("עדיין מעבד את הווידאו... (יצירת וידאו לוקחת בדרך כלל דקה-שתיים)")
+        val polled = try {
+            val fixed = if (!pollUrl.startsWith("http")) "https://$pollUrl" else pollUrl
+            val conn = java.net.URL(fixed).openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 15000
+            conn.readTimeout = 20000
+            conn.setRequestProperty("Accept", "application/json, */*")
+            val a = auth.trim()
+            if (a.isNotEmpty()) {
+                val idx = a.indexOf(':')
+                if (idx in 1 until a.length - 1 && !a.substring(0, idx).contains(' ')) {
+                    conn.setRequestProperty(a.substring(0, idx).trim(), a.substring(idx + 1).trim())
+                } else conn.setRequestProperty("Authorization", a)
+            }
+            val code = conn.responseCode
+            val s = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            conn.disconnect()
+            s
+        } catch (e: Exception) { "" }
+        if (polled.isBlank()) continue
+        // המדיה מוכנה?
+        extractMediaUrl(polled)?.let { return it }
+        // כישלון מפורש?
+        val low = polled.lowercase()
+        if (Regex("\"status\"\\s*:\\s*\"(failed|error|canceled|cancelled)\"").containsMatchIn(low)) return null
+        // כתובת מעקב מעודכנת (למקרה שהשתנתה)
+        extractPollUrl(polled)?.let { pollUrl = it }
+    }
+    return null
+}
+
 private fun mediaKindFor(url: String, contentType: String?): String {
     val u = url.lowercase()
     val ct = (contentType ?: "").lowercase()
