@@ -1327,32 +1327,36 @@ fun fetchImage(prompt: String, highQuality: Boolean = false, nvidiaKey: String =
     fetchImageGemini(prompt, geminiKey)?.let { return it }
     // אחר כך NVIDIA (איכות גבוהה) אם יש מפתח, אחרת / כגיבוי - pollinations החינמי.
     fetchImageNvidia(prompt, nvidiaKey, highQuality)?.let { return it }
-    return try {
-        val enc = Uri.encode(prompt)
-        val side = if (highQuality) 1536 else 1024
-        val seed = (0..999999).random()
-        // ציון מודל מפורש (flux) במקום ברירת המחדל הבסיסית של השירות - עדיין חינמי
-        // וללא מפתח, רק משפר משמעותית את איכות התוצאה.
-        val conn = java.net.URL(
-            "https://image.pollinations.ai/prompt/" + enc + "?width=" + side + "&height=" + side +
-                "&seed=" + seed + "&nologo=true&model=flux"
-        ).openConnection() as java.net.HttpURLConnection
-        conn.connectTimeout = 20000
-        conn.readTimeout = if (highQuality) 180000 else 120000
-        conn.setRequestProperty("User-Agent", "MamiApp/0.2")
+    // גיבוי חינמי (בלי מפתח) - pollinations. מנסים כמה וריאנטים כי השירות לפעמים
+    // לא זמין/חוסם עם מודל מסוים, כדי להגדיל את הסיכוי שתמיד תהיה תמונה.
+    val enc = Uri.encode(prompt)
+    val side = if (highQuality) 1536 else 1024
+    val variants = listOf(
+        "https://image.pollinations.ai/prompt/$enc?width=$side&height=$side&seed=${(0..999999).random()}&nologo=true&model=flux",
+        "https://image.pollinations.ai/prompt/$enc?width=$side&height=$side&seed=${(0..999999).random()}&nologo=true",
+        "https://image.pollinations.ai/prompt/$enc?seed=${(0..999999).random()}&nologo=true"
+    )
+    for (u in variants) {
         try {
-            if (conn.responseCode !in 200..299) return null
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Mami")
-            dir.mkdirs()
-            val f = File(dir, "mami_" + System.currentTimeMillis() + ".jpg")
-            conn.inputStream.use { ins -> f.outputStream().use { o -> ins.copyTo(o) } }
-            if (f.length() < 1000) null else f
-        } finally {
-            conn.disconnect()
+            val conn = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 20000
+            conn.readTimeout = if (highQuality) 180000 else 120000
+            conn.setRequestProperty("User-Agent", "MamiApp/0.2")
+            try {
+                if (conn.responseCode !in 200..299) continue
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Mami")
+                dir.mkdirs()
+                val f = File(dir, "mami_" + System.currentTimeMillis() + ".jpg")
+                conn.inputStream.use { ins -> f.outputStream().use { o -> ins.copyTo(o) } }
+                if (f.length() >= 1000) return f
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: Exception) {
+            // ממשיכים לווריאנט הבא
         }
-    } catch (e: Exception) {
-        null
     }
+    return null
 }
 
 fun searchContent(query: String): List<Pair<File, String>> {
@@ -1400,10 +1404,13 @@ fun findRecentFile(hint: String): File? {
     val wantsAudio = listOf("הקלטה", "הקלטות", "שיחה", "אודיו", "קול", "קולי", "recording", "audio", "voice").any { h.contains(it) }
     val wantsDownload = listOf("הורדה", "הורדות", "download").any { h.contains(it) }
     if (wantsShot) {
+        // המשתמש ביקש במפורש צילום מסך - מחפשים רק בתיקיות צילומי המסך, כדי שלא
+        // ניקח בטעות תמונת מצלמה או הורדה חדשה יותר.
         dirs.add(File(base, "Pictures/Screenshots"))
         dirs.add(File(base, "DCIM/Screenshots"))
+        dirs.add(File(base, "Pictures/Screenshot"))
     }
-    if (wantsPhoto) {
+    if (wantsPhoto && !wantsShot) {
         dirs.add(File(base, "DCIM/Camera"))
         dirs.add(File(base, "Pictures"))
     }

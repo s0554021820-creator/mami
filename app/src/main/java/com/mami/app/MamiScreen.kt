@@ -1621,8 +1621,8 @@ fun MamiScreen() {
                             } else if (act.type == "delete_file") {
                                 extras.add(deleteFilesOp(q))
                             } else if (act.type == "find_file") {
-                                if (isRecentQuery(q)) {
-                                    val f = findRecentFile(q)
+                                if (isRecentQuery(q) || isRecentQuery(ask)) {
+                                    val f = findRecentFile(q + " " + ask)
                                     extras.add(if (f == null) "לא מצאתי קובץ מתאים" else "מצאתי: " + f.name)
                                 } else {
                                     extras.add(formatFiles(searchFiles(q, false), "לא מצאתי קובץ שמכיל \"$q\""))
@@ -1666,7 +1666,10 @@ fun MamiScreen() {
                                     }
                                 }
                             } else {
-                                val f = if (isRecentQuery(q)) findRecentFile(q) else searchFiles(q, false).firstOrNull()
+                                // "הצילום מסך האחרון" - לפעמים ה-AI משאיר ב-query רק "האחרון" ומפספס
+                                // את סוג הקובץ. לכן מזהים "אחרון" וגם את סוג הקובץ מתוך הבקשה המלאה (ask).
+                                val recent = isRecentQuery(q) || isRecentQuery(ask)
+                                val f = if (recent) findRecentFile(q + " " + ask) else searchFiles(q, false).firstOrNull()
                                 if (f == null) extras.add("לא מצאתי קובץ שמכיל \"$q\"") else openQueue.add(f)
                             }
                         }
@@ -1723,7 +1726,7 @@ fun MamiScreen() {
                         mainHandler.post {
                             status = ""
                             if (f == null) {
-                                addMsg(false, "לא הצלחתי ליצור את התמונה כרגע. נסה שוב בעוד רגע.")
+                                addMsg(false, "לא הצלחתי ליצור את התמונה כרגע. זה יכול לקרות כששירות התמונות החינמי עמוס רגע, או כשהבקשה היא לדמות אמיתי מוכר שהמנוע מסרב לייצר. אפשר לנסות שוב, או לנסח קצת אחרת (למשל תיאור של האדם במקום שם).")
                             } else {
                                 genImage = f
                                 addMsg(false, "התמונה מוכנה ונשמרה בתיקיית Pictures/Mami")
@@ -1756,7 +1759,7 @@ fun MamiScreen() {
                         mainHandler.post {
                             status = ""
                             if (f == null) {
-                                addMsg(false, "לא הצלחתי ליצור את התמונה כרגע. נסה שוב בעוד רגע.")
+                                addMsg(false, "לא הצלחתי ליצור את התמונה כרגע. זה יכול לקרות כששירות התמונות החינמי עמוס רגע, או כשהבקשה היא לדמות אמיתי מוכר שהמנוע מסרב לייצר. אפשר לנסות שוב, או לנסח קצת אחרת (למשל תיאור של האדם במקום שם).")
                             } else {
                                 genImage = f
                                 addMsg(
