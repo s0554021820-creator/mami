@@ -183,7 +183,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "study_time" || a.type == "roi" || a.type == "rule_of_72" ||
         a.type == "inflation_adjust" || a.type == "pe_ratio" || a.type == "break_even_avg" ||
         a.type == "portfolio_alloc" || a.type == "proportion" || a.type == "fraction_convert" ||
-        a.type == "number_format" || a.type == "discount_chain" || a.type == "running_pace"
+        a.type == "number_format" || a.type == "discount_chain" || a.type == "running_pace" ||
+        a.type == "time_between" || a.type == "time_add" || a.type == "week_number" ||
+        a.type == "area_unit" || a.type == "speed_unit" || a.type == "volume_unit"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -596,6 +598,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "number_format" -> numberFormat(a.query.ifBlank { a.text })
             "discount_chain" -> discountChain(a.query.ifBlank { a.text })
             "running_pace" -> runningPace(a.query.ifBlank { a.text })
+            "time_between" -> timeBetween(a.query.ifBlank { a.text })
+            "time_add" -> timeAdd(a.query.ifBlank { a.text })
+            "week_number" -> weekNumber(a.query.ifBlank { a.text })
+            "area_unit" -> areaUnit(a.query.ifBlank { a.text })
+            "speed_unit" -> speedUnit(a.query.ifBlank { a.text })
+            "volume_unit" -> volumeUnit(a.query.ifBlank { a.text })
             else -> null
         }
     } catch (e: Exception) {
