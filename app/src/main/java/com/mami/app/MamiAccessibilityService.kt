@@ -146,8 +146,12 @@ class MamiAccessibilityService : AccessibilityService() {
             }
         } catch (e: Exception) {}
         if (!readAny) {
-            // גיבוי: החלון הפעיל (ייתכן שזו מאמי עצמה אם אין חלון אחר)
-            collect(rootInActiveWindow, visit)
+            // גיבוי: החלון הפעיל - אבל רק אם אינו מאמי עצמה. אם זו מאמי (חלונית
+            // העוזר פתוחה ואין חלון אחר ברשימה), מחזירים ריק, כדי ש-snapshotScreenText
+            // ייפול חזרה לתוכן המסך שנקלט *לפני* שמאמי נפתחה (lastScreenText).
+            val root = rootInActiveWindow
+            val pkg = root?.packageName?.toString() ?: ""
+            if (root != null && pkg != packageName) collect(root, visit)
         }
         return out.distinct()
     }

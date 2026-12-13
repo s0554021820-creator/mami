@@ -332,18 +332,37 @@ class AssistActivity : ComponentActivity() {
         }.start()
     }
 
+    // פעולות מסך "בטוחות" שאפשר להריץ ישירות מחלונית העוזר, בלי לפתוח את מאמי המלאה:
+    // קריאת מסך, סימון איפה ללחוץ, וניווט בסיסי. כך מאמי "רואה הכל" ומסמנת לך על המסך
+    // האמיתי שמאחוריה, במקום להיפתח כל שנייה.
+    private val overlayScreenActions = setOf(
+        "screen_read", "highlight", "last_tap", "screen_wait",
+        "screen_scroll", "screen_scroll_back", "screen_back", "screen_home", "screen_recents",
+        "screen_tap", "screen_type", "screen_long_press"
+    )
+
     private fun routeActions(actions: List<MamiAction>) {
         if (actions.isEmpty()) return
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         val safe = ArrayList<MamiAction>()
         val handoff = ArrayList<MamiAction>()
         for (a in actions.take(8)) {
-            if (isBackground(a) && wakeAutoApproved(prefs, a)) safe.add(a) else handoff.add(a)
+            when {
+                // פעולות מסך - מריצים אותן כאן, מעל האפליקציה שמאחור, בלי לפתוח את מאמי
+                a.type in overlayScreenActions -> safe.add(a)
+                isBackground(a) && wakeAutoApproved(prefs, a) -> safe.add(a)
+                else -> handoff.add(a)
+            }
         }
         for (a in safe) {
             try {
                 val r = runAction(this, a)
                 logAction(prefs, describe(a) + " -> " + r)
+                // פעולות מסך - מציגים את התוצאה בחלונית (למשל מה נקרא מהמסך, או שסומן)
+                if (a.type in overlayScreenActions && r.isNotBlank()) {
+                    uiAnswer.value = r
+                    speak(r)
+                }
             } catch (e: Exception) {
             }
         }
