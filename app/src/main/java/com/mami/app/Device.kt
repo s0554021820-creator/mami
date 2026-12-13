@@ -185,7 +185,9 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "portfolio_alloc" || a.type == "proportion" || a.type == "fraction_convert" ||
         a.type == "number_format" || a.type == "discount_chain" || a.type == "running_pace" ||
         a.type == "time_between" || a.type == "time_add" || a.type == "week_number" ||
-        a.type == "area_unit" || a.type == "speed_unit" || a.type == "volume_unit"
+        a.type == "area_unit" || a.type == "speed_unit" || a.type == "volume_unit" ||
+        a.type == "remove_duplicates" || a.type == "add_line_numbers" || a.type == "trim_text" ||
+        a.type == "email_valid" || a.type == "card_type" || a.type == "reverse_words"
 
 fun settingsAction(q: String): String = when (q.trim().lowercase()) {
     "wifi" -> Settings.ACTION_WIFI_SETTINGS
@@ -604,6 +606,12 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "area_unit" -> areaUnit(a.query.ifBlank { a.text })
             "speed_unit" -> speedUnit(a.query.ifBlank { a.text })
             "volume_unit" -> volumeUnit(a.query.ifBlank { a.text })
+            "remove_duplicates" -> removeDuplicates(a.text.ifBlank { a.query })
+            "add_line_numbers" -> addLineNumbers(a.text.ifBlank { a.query })
+            "trim_text" -> trimText(a.text.ifBlank { a.query })
+            "email_valid" -> emailValid(a.query.ifBlank { a.text })
+            "card_type" -> cardType(a.query.ifBlank { a.text })
+            "reverse_words" -> reverseWords(a.text.ifBlank { a.query })
             else -> null
         }
     } catch (e: Exception) {
