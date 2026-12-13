@@ -330,6 +330,18 @@ fun SectionTitle(text: String) {
 // יהיו מסודרות בקבוצות (תיקייה בתוך תיקייה) במקום רשימה ארוכה אחת. סגורה כברירת
 // מחדל כדי שהמסך יהיה נקי; לחיצה פותחת את הקבוצה.
 @Composable
+// מחברים מובנים מוכנים של מאמי: (שם, הוראות, אימוג'י). הוראות בלבד - עובדים מיד בלי URL/מפתח.
+val MAMI_PRESET_SKILLS: List<Triple<String, String, String>> = listOf(
+    Triple("מורה פרטי", "כשהמשתמש שואל שאלת לימוד או מבקש הסבר, הסבירי בסבלנות ובצעדים קטנים, עם דוגמה פשוטה, ובסוף שאלי שאלה קצרה כדי לוודא שהבין. התאימי את הרמה לגיל/רמת הידע.", "📚"),
+    Triple("עורך לשוני", "כשמבקשים לבדוק או לשפר טקסט בעברית, תקני שגיאות כתיב, פיסוק ותחביר, שפרי ניסוח, ושמרי על המשמעות והטון המקוריים. החזירי את הגרסה המתוקנת, ואם צריך ציַני בקצרה מה שונה.", "✏️"),
+    Triple("שף אישי", "כשמבקשים מתכון או רעיון לארוחה, הציעי מתכון ברור עם רשימת מרכיבים וכמויות ושלבי הכנה ממוספרים. התחשבי במה שיש במקרר אם צוין, ובמגבלות תזונה אם הוזכרו.", "🍳"),
+    Triple("מתכנן טיולים", "כשמבקשים לתכנן טיול או יום בילוי, בני מסלול מסודר לפי שעות/ימים עם אתרים, זמני נסיעה משוערים והמלצות. שאלי על תקציב והעדפות אם חסר מידע.", "🗺️"),
+    Triple("מאמן פרודוקטיביות", "כשמבקשים עזרה בארגון זמן/משימות, עזרי לפרק מטרה גדולה לצעדים קטנים, להגדיר סדר עדיפויות, ולהציע לוח זמנים ריאלי. היי מעודדת ולא שיפוטית.", "✅"),
+    Triple("מורה לאנגלית", "כשמבקשים לתרגל אנגלית, נהלי שיחה פשוטה באנגלית ברמה המתאימה, תקני טעויות בעדינות עם ההסבר בעברית, ולמדי מילים חדשות בהקשר.", "🗣️"),
+    Triple("מסכם פגישות", "כשנותנים לך טקסט של פגישה/שיחה/הודעות, סכמי לנקודות עיקריות קצרות, החלטות שהתקבלו, ומשימות להמשך (מי אחראי ועד מתי אם צוין).", "📝"),
+    Triple("יועץ קריירה", "כשמבקשים עזרה בקורות חיים, ראיון עבודה או החלטות קריירה, תני עצות מעשיות וממוקדות, נסחי יחד ניסוחים חזקים, והתבססי על מה שהמשתמש מספר על עצמו.", "💼")
+)
+
 fun SettingsFolder(title: String, content: @Composable () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Spacer(Modifier.height(10.dp))
@@ -3328,14 +3340,28 @@ fun MamiScreen() {
                         }
                     }
 
-                    val liveLine = if (listening && heard.isNotBlank()) heard else status
+                    val showingHeard = listening && heard.isNotBlank()
+                    val liveLine = if (showingHeard) heard else status
                     if (liveLine.isNotBlank()) {
-                        Text(
-                            liveLine,
-                            color = SubColor,
-                            fontSize = 14.sp,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-                        )
+                        ) {
+                            // עיגול מסתובב כשמאמי חושבת/עובדת (לא כשרק מציגים מה שנשמע)
+                            if (!showingHeard) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = AccentColor
+                                )
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            Text(
+                                liveLine,
+                                color = SubColor,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
 
                     ButtonsRow(
@@ -3773,6 +3799,8 @@ fun MamiScreen() {
 
                     }
 
+                    SettingsFolder("התאמה אישית והתנהגות") {
+
                     SettingsFolder("מראה וברכה") {
 
                     SectionTitle("ברכה במסך הבית")
@@ -4158,8 +4186,46 @@ fun MamiScreen() {
                     OutlinedButton(onClick = { skillImportLauncher.launch("*/*") }) {
                         Text("ייבוא סקיל מקובץ (טקסט / Word / ZIP)")
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text("אפשר גם לחבר מחבר חי מהאינטרנט: הוסיפי כתובת (URL). מאמי תשלח אליו את הקלט ותשתמש בתשובה - כמו מחבר בקלוד.", color = SubColor, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+
+                    // גלריית מחברים מובנים של מאמי - מוכנים לשימוש מיד (בלי URL ובלי מפתח), בלחיצה אחת.
+                    Text("מחברים מובנים של מאמי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("מוכנים לשימוש מיד - לחצי \"הוסף\" והם יופעלו לפי הצורך, בלי הגדרות.", color = SubColor, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    for (preset in MAMI_PRESET_SKILLS) {
+                        val already = skills.any { it.title == preset.first }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(SurfaceColor)
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text(preset.third, fontSize = 20.sp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(preset.first, color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text(preset.second.take(60) + (if (preset.second.length > 60) "..." else ""), color = SubColor, fontSize = 11.sp, maxLines = 2)
+                            }
+                            if (already) {
+                                Text("✓ נוסף", color = AccentColor, fontSize = 12.sp)
+                            } else {
+                                OutlinedButton(
+                                    onClick = {
+                                        skills = skills + Skill(System.currentTimeMillis(), preset.first, preset.second, "")
+                                        saveSkills(dataPrefs, skills)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                ) { Text("הוסף", fontSize = 13.sp) }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text("מחבר חי מהאינטרנט (מתקדם)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("אפשר גם לחבר מחבר חי: הוסיפי כתובת (URL) ומפתח. מאמי תשלח אליו את הקלט ותשתמש בתשובה - כמו מחבר בקלוד.", color = SubColor, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
                     for (sk in skills) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4210,6 +4276,8 @@ fun MamiScreen() {
                             skillUrl = ""
                         }
                     }) { Text(if (skillUrl.isNotBlank()) "הוסף מחבר" else "הוסף סקיל") }
+
+                    }
 
                     }
 
