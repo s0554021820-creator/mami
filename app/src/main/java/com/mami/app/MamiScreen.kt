@@ -163,10 +163,11 @@ fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
     "youtube_summary", "youtube_latest", "news", "tiktok",
     "shabbat_times", "zmanim", "jewish_holidays", "hebrew_convert",
     "stock_quote", "market_news", "social_stocks", "crypto_quote",
-    "github_repos", "github_read", "github_commits", "github_issues", "github_search"
+    "github_repos", "github_read", "github_commits", "github_issues", "github_search",
+    "telegram_updates", "telegram_check"
 )
 
-fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: String = ""): String? = try {
+fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: String = "", tgToken: String = ""): String? = try {
     when (a.type) {
         "search" -> searchWeb(a.query.ifBlank { fallbackAsk }, key)
         "read_url" -> if (a.url.isNotBlank()) (fetchUrlText(a.url) ?: "לא הצלחתי לקרוא את הדף") else "אין כתובת"
@@ -212,6 +213,8 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: Str
         "github_commits" -> githubCommits(ghToken, a.app.ifBlank { a.query })
         "github_issues" -> githubIssues(ghToken, a.app.ifBlank { a.query })
         "github_search" -> githubSearch(ghToken, a.query.ifBlank { a.text })
+        "telegram_updates" -> telegramUpdates(tgToken)
+        "telegram_check" -> telegramCheck(tgToken)
         else -> null
     }
 } catch (e: Exception) {
@@ -414,6 +417,8 @@ fun MamiScreen() {
     var geminiKeyInput by remember { mutableStateOf("") }
     var savedGithubKey by remember { mutableStateOf(loadApiKey(prefs, "github_token")) }
     var githubKeyInput by remember { mutableStateOf("") }
+    var savedTelegramKey by remember { mutableStateOf(loadApiKey(prefs, "telegram_token")) }
+    var telegramKeyInput by remember { mutableStateOf("") }
     var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
     var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq") }
     var factInput by remember { mutableStateOf("") }
@@ -601,8 +606,8 @@ fun MamiScreen() {
 
     fun runOne(a: MamiAction) {
         // פעולות GitHub שמבצעות כתיבה דורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
-        if (a.type == "github_create_issue" || a.type == "github_write") {
-            status = "עובדת מול GitHub..."
+        if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send") {
+            status = if (a.type == "telegram_send") "שולחת בטלגרם..." else "עובדת מול GitHub..."
             Thread {
                 val res = runAction(context, a)
                 mainHandler.post {
@@ -823,6 +828,7 @@ fun MamiScreen() {
         status = if (attFile != null) "קוראת את הקובץ המצורף..." else "חושבת..."
         val keyNow = savedKey
         val ghTokenNow = loadApiKey(prefs, "github_token")
+        val tgTokenNow = loadApiKey(prefs, "telegram_token")
         // זיכרון שיחה חכם: אם השיחה ארוכה מחלון ההיסטוריה, מוסיפים תקציר
         // דחוס של ההודעות הישנות כעובדת-הקשר (לא נשמר לצמיתות) כדי שמאמי "תזכור".
         val factsNow = run {
@@ -873,7 +879,7 @@ fun MamiScreen() {
                         if (sk == null) "לא מצאתי מחבר בשם \"" + a.query + "\""
                         else callSkillEndpoint(sk.url, a.text.ifBlank { ask }, 6000, sk.auth) ?: "המחבר \"" + sk.title + "\" לא הגיב"
                     }
-                    isResearchAction(a) -> researchResult(a, keyNow, ask, ghTokenNow)
+                    isResearchAction(a) -> researchResult(a, keyNow, ask, ghTokenNow, tgTokenNow)
                     else -> null
                 }
                 var step = 0
@@ -3876,6 +3882,41 @@ fun MamiScreen() {
                             OutlinedButton(onClick = {
                                 saveApiKey(prefs, "", "github_token")
                                 savedGithubKey = ""
+                            }) { Text("נתק") }
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    Text("טלגרם", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "חברי את מאמי לטלגרם כדי לשלוח ולקרוא הודעות דרך בוט. איך: פותחים בטלגרם את @BotFather, שולחים /newbot, בוחרים שם, ומעתיקים את הטוקן שמתקבל - ומדביקים כאן. הערה: בוט יכול לשלוח רק למי שכבר כתב לו /start, או לערוצים/קבוצות שהוא חבר בהם.",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (savedTelegramKey.isBlank()) "לא מחוברת לטלגרם" else "מחוברת ✓ (טוקן שמור ומוצפן)",
+                        color = if (savedTelegramKey.isBlank()) SubColor else AccentColor, fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = telegramKeyInput,
+                        onValueChange = { telegramKeyInput = it },
+                        label = { Text("Telegram Bot Token") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = {
+                            val cleaned = telegramKeyInput.trim()
+                            if (cleaned.isNotBlank()) {
+                                saveApiKey(prefs, cleaned, "telegram_token")
+                                savedTelegramKey = cleaned
+                                telegramKeyInput = ""
+                            }
+                        }) { Text("חבר את טלגרם") }
+                        if (savedTelegramKey.isNotBlank()) {
+                            OutlinedButton(onClick = {
+                                saveApiKey(prefs, "", "telegram_token")
+                                savedTelegramKey = ""
                             }) { Text("נתק") }
                         }
                     }

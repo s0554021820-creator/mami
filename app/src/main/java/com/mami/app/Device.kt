@@ -604,6 +604,10 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 val token = loadApiKey(context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE), "github_token")
                 githubWriteFile(token, a.app, a.query, a.text, a.contact)
             }
+            "telegram_send" -> {
+                val token = loadApiKey(context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE), "telegram_token")
+                telegramSend(token, a.contact.ifBlank { a.query }, a.text)
+            }
             "lottery" -> lottery(a.query.ifBlank { a.text })
             "team_split" -> teamSplit(a.text.ifBlank { a.query })
             "savings_goal" -> savingsGoal(a.query.ifBlank { a.text })
