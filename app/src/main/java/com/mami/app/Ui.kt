@@ -80,6 +80,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -255,6 +259,22 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(line: 
     var i = 0
     val n = line.length
     while (i < n) {
+        // קישור: http(s)://... -> לחיץ (באותו גוון accent, עם קו תחתון)
+        if (line.startsWith("http://", i) || line.startsWith("https://", i)) {
+            var j = i
+            while (j < n && !line[j].isWhitespace()) j++
+            var endUrl = j
+            while (endUrl > i && line[endUrl - 1] in ".,;:!?)]־") endUrl--
+            val url = line.substring(i, endUrl)
+            withLink(
+                LinkAnnotation.Url(
+                    url,
+                    TextLinkStyles(SpanStyle(color = AccentColor, textDecoration = TextDecoration.Underline))
+                )
+            ) { append(url) }
+            i = endUrl
+            continue
+        }
         // מודגש: ** או __
         if (i + 1 < n && ((line[i] == '*' && line[i + 1] == '*') || (line[i] == '_' && line[i + 1] == '_'))) {
             val marker = line.substring(i, i + 2)
@@ -282,8 +302,26 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(line: 
     }
 }
 
+// כפתור פעולה קטן בסוף הודעה (בסגנון Gemini) - כולם באותו גוון אחיד.
 @Composable
-fun AssistantText(text: String) {
+private fun MsgAction(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        color = SubColor,
+        fontSize = 13.sp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp, vertical = 5.dp)
+    )
+}
+
+@Composable
+fun AssistantText(
+    text: String,
+    onSpeak: ((String) -> Unit)? = null,
+    onRegenerate: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
@@ -294,22 +332,34 @@ fun AssistantText(text: String) {
             Text(mamiMarkdown(text), color = TextColor, fontSize = 17.sp, lineHeight = 26.sp)
             if (text.trim().length > 1) {
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    "⧉ העתק",
-                    color = SubColor,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            try {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("מאמי", text))
-                                Toast.makeText(context, "הועתק", Toast.LENGTH_SHORT).show()
-                            } catch (e: Exception) {
-                            }
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (onSpeak != null) {
+                        MsgAction("🔊 הקראה") { onSpeak(text) }
+                    }
+                    MsgAction("⧉ העתק") {
+                        try {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("מאמי", text))
+                            Toast.makeText(context, "הועתק", Toast.LENGTH_SHORT).show()
+                        } catch (e: Exception) {
                         }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+                    }
+                    MsgAction("↗ שיתוף") {
+                        try {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            context.startActivity(Intent.createChooser(send, "שיתוף").apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                        } catch (e: Exception) {
+                        }
+                    }
+                    if (onRegenerate != null) {
+                        MsgAction("↻ שוב") { onRegenerate() }
+                    }
+                }
             }
         }
     }

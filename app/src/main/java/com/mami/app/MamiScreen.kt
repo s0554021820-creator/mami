@@ -3380,8 +3380,23 @@ fun MamiScreen() {
                             state = listState,
                             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)
                         ) {
-                            items(messages) { m ->
-                                if (m.fromUser) UserBubble(m.text) else AssistantText(m.text)
+                            itemsIndexed(messages) { idx, m ->
+                                if (m.fromUser) {
+                                    UserBubble(m.text)
+                                } else {
+                                    val prevUser = messages.subList(0, idx).lastOrNull { it.fromUser }?.text
+                                    AssistantText(
+                                        text = m.text,
+                                        onSpeak = { s ->
+                                            try {
+                                                tts?.setLanguage(java.util.Locale("he", "IL"))
+                                                tts?.speak(s.take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_btn")
+                                            } catch (e: Exception) {
+                                            }
+                                        },
+                                        onRegenerate = if (prevUser != null) ({ sendUserText(prevUser, false) }) else null
+                                    )
+                                }
                             }
                             val p = pending
                             if (p.isNotEmpty()) {
