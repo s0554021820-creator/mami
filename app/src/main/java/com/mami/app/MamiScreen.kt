@@ -422,6 +422,10 @@ fun MamiScreen() {
     var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
     var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq") }
     var factInput by remember { mutableStateOf("") }
+    var factSearch by remember { mutableStateOf("") }
+    var editingFact by remember { mutableStateOf<String?>(null) }
+    var editFactDraft by remember { mutableStateOf("") }
+    var memStatus by remember { mutableStateOf("") }
     var facts by remember(accountEmail) { mutableStateOf(loadFacts(dataPrefs)) }
     var buttons by remember(accountEmail) { mutableStateOf(loadButtons(dataPrefs)) }
     var skills by remember(accountEmail) { mutableStateOf(loadSkills(dataPrefs)) }
@@ -511,7 +515,7 @@ fun MamiScreen() {
         for (f in newFacts) {
             if (list.none { it == f }) list = list + f
         }
-        facts = list.takeLast(60)
+        facts = list.takeLast(200)
         saveFacts(dataPrefs, facts)
     }
 
@@ -4548,24 +4552,79 @@ fun MamiScreen() {
                         }
                     }
 
-                    SectionTitle("מה מאמי זוכרת עליך")
+                    SectionTitle("הזיכרון של מאמי" + (if (facts.isNotEmpty()) " (" + facts.size + ")" else ""))
+                    Text(
+                        "כל מה שמאמי זוכרת עלייך. מאמי מוסיפה לכאן לבד עובדות קבועות שאת מספרת (שם, משפחה, העדפות, יעדים), ואפשר גם לערוך, להוסיף או למחוק ידנית. הזיכרון מגובה אוטומטית לדרייב שלך אם חיברת את גוגל.",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
                     if (facts.isEmpty()) {
-                        Text("עוד כלום. ספר לה על עצמך, או הוסף כאן.", color = TextColor, fontSize = 13.sp)
+                        Text("עוד כלום. ספרי לה על עצמך, או הוסף כאן.", color = TextColor, fontSize = 13.sp)
+                    } else {
+                        // חיפוש בזיכרון (כמו "חיפוש והפניה לצ'אטים" בקלוד)
+                        OutlinedTextField(
+                            value = factSearch,
+                            onValueChange = { factSearch = it },
+                            label = { Text("חיפוש בזיכרון") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(6.dp))
                     }
-                    for (f in facts) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(f, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            Text(
-                                "✕",
-                                color = SubColor,
-                                fontSize = 16.sp,
-                                modifier = Modifier
-                                    .clickable {
-                                        facts = facts.filter { it != f }
+                    val shownFacts = if (factSearch.isBlank()) facts
+                        else facts.filter { it.contains(factSearch.trim(), ignoreCase = true) }
+                    if (facts.isNotEmpty() && shownFacts.isEmpty()) {
+                        Text("אין פריט שמכיל \"" + factSearch.trim() + "\"", color = SubColor, fontSize = 12.sp)
+                    }
+                    for (f in shownFacts) {
+                        if (editingFact == f) {
+                            // מצב עריכה אמיתי: מעדכן את הפריט במקום
+                            OutlinedTextField(
+                                value = editFactDraft,
+                                onValueChange = { editFactDraft = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = false
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = {
+                                    val nv = editFactDraft.trim()
+                                    if (nv.isNotEmpty()) {
+                                        facts = facts.map { if (it == f) nv else it }
                                         saveFacts(dataPrefs, facts)
                                     }
-                                    .padding(8.dp)
-                            )
+                                    editingFact = null
+                                }) { Text("שמור") }
+                                TextButton(onClick = { editingFact = null }) { Text("ביטול", color = AccentColor) }
+                            }
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    f, color = TextColor, fontSize = 13.sp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { editingFact = f; editFactDraft = f }
+                                        .padding(vertical = 4.dp)
+                                )
+                                Text(
+                                    "✎",
+                                    color = AccentColor,
+                                    fontSize = 15.sp,
+                                    modifier = Modifier
+                                        .clickable { editingFact = f; editFactDraft = f }
+                                        .padding(8.dp)
+                                )
+                                Text(
+                                    "✕",
+                                    color = SubColor,
+                                    fontSize = 16.sp,
+                                    modifier = Modifier
+                                        .clickable {
+                                            facts = facts.filter { it != f }
+                                            saveFacts(dataPrefs, facts)
+                                        }
+                                        .padding(8.dp)
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -4582,7 +4641,88 @@ fun MamiScreen() {
                             addFacts(listOf(t))
                             factInput = ""
                         }
-                    }) { Text("הוסף") }
+                    }) { Text("הוסף לזיכרון") }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text("גיבוי וייצוא של הזיכרון", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    if (memStatus.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(memStatus, color = AccentColor, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = {
+                            val acc = googleSignedInAccount(context)
+                            if (acc == null) {
+                                memStatus = "כדי לגבות לדרייב צריך לחבר את גוגל קודם (למעלה במחברים)."
+                            } else {
+                                memStatus = "מגבה לדרייב..."
+                                Thread {
+                                    val ok = try {
+                                        val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
+                                        if (token != null) driveAppDataSave(token, buildCloudBackup(prefs, dataPrefs)) else false
+                                    } catch (e: Exception) { false }
+                                    mainHandler.post {
+                                        memStatus = if (ok) "הזיכרון גובה לדרייב שלך ✓" else "הגיבוי נכשל. ודאי שחיבור גוגל פעיל."
+                                    }
+                                }.start()
+                            }
+                        }) { Text("גבה עכשיו") }
+                        OutlinedButton(onClick = {
+                            val acc = googleSignedInAccount(context)
+                            if (acc == null) {
+                                memStatus = "כדי לשחזר מהדרייב צריך לחבר את גוגל קודם."
+                            } else {
+                                memStatus = "משחזר מהדרייב..."
+                                Thread {
+                                    val email = try {
+                                        val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
+                                        val json = if (token != null) driveAppDataLoad(token) else null
+                                        if (json != null) restoreCloudBackupFull(context, prefs, json) else null
+                                    } catch (e: Exception) { null }
+                                    mainHandler.post {
+                                        if (email != null) {
+                                            facts = loadFacts(dataPrefs)
+                                            memStatus = "שוחזר מהגיבוי בדרייב ✓"
+                                        } else {
+                                            memStatus = "לא נמצא גיבוי בדרייב, או שהשחזור נכשל."
+                                        }
+                                    }
+                                }.start()
+                            }
+                        }) { Text("שחזר") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = {
+                        if (facts.isEmpty()) {
+                            memStatus = "אין עדיין זיכרון לייצא."
+                        } else {
+                            try {
+                                val textOut = "הזיכרון של מאמי (" + facts.size + " פריטים):\n\n" +
+                                    facts.joinToString("\n") { "• " + it }
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "הזיכרון של מאמי")
+                                    putExtra(Intent.EXTRA_TEXT, textOut)
+                                }
+                                context.startActivity(Intent.createChooser(send, "ייצוא הזיכרון").apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                })
+                                memStatus = "נפתח שיתוף - אפשר לשמור את הזיכרון לדרייב/Keep/מייל."
+                            } catch (e: Exception) {
+                                memStatus = "לא הצלחתי לייצא את הזיכרון."
+                            }
+                        }
+                    }) { Text("ייצוא / שיתוף הזיכרון") }
+
+                    if (facts.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = {
+                            facts = emptyList()
+                            saveFacts(dataPrefs, facts)
+                            memStatus = "נמחק כל הזיכרון."
+                        }) { Text("מחק את כל הזיכרון", color = SubColor) }
+                    }
                     Spacer(Modifier.height(40.dp))
                     }
                 }
