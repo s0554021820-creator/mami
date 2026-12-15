@@ -471,6 +471,7 @@ fun MamiScreen() {
     var status by remember { mutableStateOf("") }
     var heard by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
+    var liveMode by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var needAuth by remember { mutableStateOf(prefs.getBoolean("app_lock", false)) }
     var authTry by remember { mutableStateOf(0) }
@@ -2776,7 +2777,13 @@ fun MamiScreen() {
             }
             override fun onError(error: Int) {
                 listening = false
-                status = "לא הבנתי, נסה שוב"
+                if (liveMode) {
+                    // בלייב: שקט/חוסר התאמה - פשוט ממשיכים להקשיב, בלי להפסיק את השיחה.
+                    status = "מקשיבה..."
+                    mainHandler.postDelayed({ if (liveMode) startListening() }, 700)
+                } else {
+                    status = "לא הבנתי, נסה שוב"
+                }
             }
             override fun onResults(results: Bundle?) {
                 listening = false
@@ -2784,7 +2791,12 @@ fun MamiScreen() {
                 val text = list?.firstOrNull() ?: ""
                 heard = ""
                 if (text.isBlank()) {
-                    status = "לא שמעתי כלום, נסה שוב"
+                    if (liveMode) {
+                        status = "מקשיבה..."
+                        mainHandler.postDelayed({ if (liveMode) startListening() }, 500)
+                    } else {
+                        status = "לא שמעתי כלום, נסה שוב"
+                    }
                     return
                 }
                 sendUserText(text, true)
@@ -2837,6 +2849,45 @@ fun MamiScreen() {
         } else {
             micLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    // מצב לייב: שיחה קולית רציפה (כמו Gemini Live). אחרי שמאמי מסיימת לדבר -
+    // חוזרים אוטומטית להקשיב, בלי לגעת במסך. עוצרים עם כפתור הסיום.
+    fun liveStop() {
+        liveMode = false
+        listening = false
+        status = ""
+        heard = ""
+        try { recognizer?.stopListening() } catch (e: Exception) {}
+        tts?.stop()
+    }
+    fun liveStart() {
+        liveMode = true
+        heard = ""
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startListening()
+        } else {
+            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    // כשמאמי מסיימת לדבר במצב לייב - חוזרים להקשיב אוטומטית.
+    DisposableEffect(Unit) {
+        tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                if (liveMode) mainHandler.post { status = "מדברת..." }
+            }
+            override fun onDone(utteranceId: String?) {
+                if (liveMode && (utteranceId == "mami")) {
+                    mainHandler.postDelayed({ if (liveMode) startListening() }, 350)
+                }
+            }
+            @Deprecated("deprecated in API") override fun onError(utteranceId: String?) {
+                if (liveMode && (utteranceId == "mami")) {
+                    mainHandler.postDelayed({ if (liveMode) startListening() }, 350)
+                }
+            }
+        })
+        onDispose { }
     }
 
     val notifLauncher = rememberLauncherForActivityResult(
@@ -3394,7 +3445,44 @@ fun MamiScreen() {
                                             } catch (e: Exception) {
                                             }
                                         },
-                                        onRegenerate = if (prevUser != null) ({ sendUserText(prevUser, false) }) else null
+                                        onRegenerate = if (prevUser != null) ({ sendUserText(prevUser, false) }) else null,
+                                        onExportDocs = { s ->
+                                            val acc = googleSignedInAccount(context)
+                                            if (acc == null) {
+                                                addMsg(false, "כדי לייצא ל-Docs צריך להתחבר לגוגל קודם (הגדרות > מחברים).")
+                                            } else {
+                                                addMsg(false, "מייצאת ל-Google Docs...")
+                                                Thread {
+                                                    val link = try {
+                                                        val token = googleAccessToken(context, acc, DRIVE_FILE_SCOPE)
+                                                        if (token != null) driveCreateGoogleDoc(token, "מאמי - " + s.take(30), s) else null
+                                                    } catch (e: Exception) { null }
+                                                    mainHandler.post {
+                                                        addMsg(false, if (link != null) "נוצר מסמך ב-Google Docs ✓\n" + link else "לא הצלחתי לייצא ל-Docs. ודא שחיבור גוגל פעיל ושה-Drive API מופעל.")
+                                                    }
+                                                }.start()
+                                            }
+                                        },
+                                        onGmailDraft = { s ->
+                                            try {
+                                                val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                                    data = android.net.Uri.parse("mailto:")
+                                                    putExtra(Intent.EXTRA_TEXT, s)
+                                                    setPackage("com.google.android.gm")
+                                                }
+                                                context.startActivity(intent)
+                                            } catch (e: Exception) {
+                                                try {
+                                                    val fallback = Intent(Intent.ACTION_SENDTO).apply {
+                                                        data = android.net.Uri.parse("mailto:")
+                                                        putExtra(Intent.EXTRA_TEXT, s)
+                                                    }
+                                                    context.startActivity(fallback)
+                                                } catch (e2: Exception) {
+                                                    addMsg(false, "לא מצאתי אפליקציית מייל לפתוח טיוטה.")
+                                                }
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -3528,6 +3616,18 @@ fun MamiScreen() {
                             )
                         )
                         if (input.isBlank() && attachedFile == null) {
+                            // כפתור לייב (שיחה קולית רציפה) + מיקרופון רגיל
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
+                                    .springyTap { liveStart() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("〜", fontSize = 20.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(8.dp))
                             MicBox(listening = listening) { micStart() }
                         } else {
                             Box(
@@ -4622,5 +4722,52 @@ fun MamiScreen() {
                 }
             }
         )
+    }
+
+    // מצב לייב - שיחה קולית רציפה על מסך מלא (כמו Gemini Live)
+    if (liveMode) {
+        Dialog(
+            onDismissRequest = { liveStop() },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(BgColor, SurfaceColor, BgColor))),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(28.dp)
+                ) {
+                    Text("מצב לייב", color = SubColor, fontSize = 15.sp)
+                    OrbDot(if (listening) 170.dp else 140.dp)
+                    Text(
+                        if (status.isBlank()) "מקשיבה..." else status,
+                        color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium
+                    )
+                    if (heard.isNotBlank()) {
+                        Text(
+                            heard,
+                            color = SubColor, fontSize = 16.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 32.dp)
+                        )
+                    }
+                }
+                // כפתור סיום
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 60.dp)
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE5484D))
+                        .springyTap { liveStop() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✕", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }

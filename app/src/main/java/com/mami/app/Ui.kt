@@ -320,9 +320,12 @@ private fun MsgAction(label: String, onClick: () -> Unit) {
 fun AssistantText(
     text: String,
     onSpeak: ((String) -> Unit)? = null,
-    onRegenerate: (() -> Unit)? = null
+    onRegenerate: (() -> Unit)? = null,
+    onExportDocs: ((String) -> Unit)? = null,
+    onGmailDraft: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top
@@ -358,6 +361,28 @@ fun AssistantText(
                     }
                     if (onRegenerate != null) {
                         MsgAction("↻ שוב") { onRegenerate() }
+                    }
+                    if (onExportDocs != null || onGmailDraft != null) {
+                        Box {
+                            MsgAction("⋯ עוד") { menuOpen = true }
+                            DropdownMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false }
+                            ) {
+                                if (onExportDocs != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("📄 ייצוא ל-Google Docs") },
+                                        onClick = { menuOpen = false; onExportDocs(text) }
+                                    )
+                                }
+                                if (onGmailDraft != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("✉️ טיוטה ב-Gmail") },
+                                        onClick = { menuOpen = false; onGmailDraft(text) }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
