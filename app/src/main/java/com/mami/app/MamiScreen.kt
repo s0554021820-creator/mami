@@ -419,10 +419,6 @@ fun MamiScreen() {
     var githubKeyInput by remember { mutableStateOf("") }
     var savedTelegramKey by remember { mutableStateOf(loadApiKey(prefs, "telegram_token")) }
     var telegramKeyInput by remember { mutableStateOf("") }
-    var savedServerUrl by remember { mutableStateOf(prefs.getString("mami_server_url", "") ?: "") }
-    var serverUrlInput by remember { mutableStateOf(prefs.getString("mami_server_url", "") ?: "") }
-    var serverTokenInput by remember { mutableStateOf("") }
-    var savedServerToken by remember { mutableStateOf(loadApiKey(prefs, "mami_server_token")) }
     var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
     var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq") }
     var factInput by remember { mutableStateOf("") }
@@ -856,8 +852,8 @@ fun MamiScreen() {
         val geminiKeyNow = savedGeminiKey
         val nvidiaModelNow = nvidiaModelInput
         val engineOrderNow = engineOrder
-        val serverUrlNow = prefs.getString("mami_server_url", "") ?: ""
-        val serverTokenNow = loadApiKey(prefs, "mami_server_token")
+        val serverUrlNow = effectiveServerUrl(prefs)
+        val serverTokenNow = effectiveServerToken(prefs)
         val notesNow = notes
         val remindersNow = reminders
         val expensesNow = expenses
@@ -4046,50 +4042,13 @@ fun MamiScreen() {
                     }
 
                     Spacer(Modifier.height(16.dp))
-                    Text("שרת מאמי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("AI מובנה", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        "חיברת שרת מאמי משלך? הדבק כאן את הכתובת (ה-URL) ואת מפתח האפליקציה (APP_TOKEN), ומאמי תעביר דרכו את ה-AI — כך המפתחות מוסתרים ואפשר ליהנות מ-AI מובנה. אם לא זמין, מאמי חוזרת אוטומטית למנועים המקומיים. (להקמת שרת: ראה תיקיית server בקוד.)",
+                        "מאמי מחוברת ל-AI מובנה מראש, בדיוק כמו Gemini — אין מה להגדיר. המפתחות שמורים ומוסתרים בשרת, והכול עובד אוטומטית מהרגע הראשון. אם השרת לא זמין לרגע, מאמי נופלת חזרה למנוע מקומי אם הגדרת מפתח משלך.",
                         color = SubColor, fontSize = 11.sp
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (savedServerUrl.isBlank()) "לא מחוברת לשרת" else "מחוברת לשרת ✓",
-                        color = if (savedServerUrl.isBlank()) SubColor else AccentColor, fontSize = 12.sp
-                    )
-                    OutlinedTextField(
-                        value = serverUrlInput,
-                        onValueChange = { serverUrlInput = it },
-                        label = { Text("כתובת השרת (https://...workers.dev)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = serverTokenInput,
-                        onValueChange = { serverTokenInput = it },
-                        label = { Text("APP_TOKEN (אם הגדרת)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
-                            val u = serverUrlInput.trim().trimEnd('/')
-                            prefs.edit().putString("mami_server_url", u).apply()
-                            savedServerUrl = u
-                            if (serverTokenInput.trim().isNotBlank()) {
-                                saveApiKey(prefs, serverTokenInput.trim(), "mami_server_token")
-                                savedServerToken = serverTokenInput.trim()
-                                serverTokenInput = ""
-                            }
-                            addMsg(false, if (u.isBlank()) "ניקיתי את כתובת השרת." else "שמרתי. אני אשתמש בשרת שלך ל-AI (עם גיבוי מקומי).")
-                        }) { Text("שמור שרת") }
-                        if (savedServerUrl.isNotBlank()) {
-                            OutlinedButton(onClick = {
-                                prefs.edit().putString("mami_server_url", "").apply()
-                                saveApiKey(prefs, "", "mami_server_token")
-                                savedServerUrl = ""; savedServerToken = ""; serverUrlInput = ""
-                            }) { Text("נתק") }
-                        }
-                    }
+                    Text("AI מובנה פעיל ✓", color = AccentColor, fontSize = 12.sp)
 
                     }
 

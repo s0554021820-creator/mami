@@ -88,6 +88,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -302,18 +303,19 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(line: 
     }
 }
 
-// כפתור פעולה קטן בסוף הודעה (בסגנון Gemini) - כולם באותו גוון אחיד.
+// כפתור אייקון קטן בסוף הודעה - בדיוק בסגנון Gemini: אייקון בלבד (בלי טקסט),
+// עגול, בגוון אחיד עדין, מתבהר כשהוא פעיל (למשל לייק שנבחר).
 @Composable
-private fun MsgAction(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        color = SubColor,
-        fontSize = 13.sp,
+private fun IconAction(glyph: String, active: Boolean = false, onClick: () -> Unit) {
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 9.dp, vertical = 5.dp)
-    )
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(glyph, fontSize = 16.sp, color = if (active) AccentColor else SubColor)
+    }
 }
 
 @Composable
@@ -334,53 +336,74 @@ fun AssistantText(
         Column(modifier = Modifier.weight(1f)) {
             Text(mamiMarkdown(text), color = TextColor, fontSize = 17.sp, lineHeight = 26.sp)
             if (text.trim().length > 1) {
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Spacer(Modifier.height(4.dp))
+                // משוב: 0 = ללא, 1 = לייק, -1 = דיסלייק (בדיוק כמו 👍👎 של Gemini)
+                var vote by remember(text) { mutableStateOf(0) }
+                fun copyText() {
+                    try {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("מאמי", text))
+                        Toast.makeText(context, "הועתק", Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                    }
+                }
+                fun shareText() {
+                    try {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                        }
+                        context.startActivity(Intent.createChooser(send, "שיתוף").apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
+                    } catch (e: Exception) {
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
                     if (onSpeak != null) {
-                        MsgAction("🔊 הקראה") { onSpeak(text) }
+                        IconAction("🔊") { onSpeak(text) }
                     }
-                    MsgAction("⧉ העתק") {
-                        try {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("מאמי", text))
-                            Toast.makeText(context, "הועתק", Toast.LENGTH_SHORT).show()
-                        } catch (e: Exception) {
-                        }
+                    IconAction("📋") { copyText() }
+                    IconAction("👍", active = vote == 1) {
+                        vote = if (vote == 1) 0 else 1
+                        if (vote == 1) Toast.makeText(context, "תודה על המשוב 👍", Toast.LENGTH_SHORT).show()
                     }
-                    MsgAction("↗ שיתוף") {
-                        try {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, text)
+                    IconAction("👎", active = vote == -1) {
+                        vote = if (vote == -1) 0 else -1
+                        if (vote == -1) Toast.makeText(context, "תודה, אשתדל להשתפר", Toast.LENGTH_SHORT).show()
+                    }
+                    // תפריט שלוש־הנקודות (⋮) - נפתח כלפי מעלה, בדיוק כמו ב-Gemini
+                    Box {
+                        IconAction("⋮") { menuOpen = true }
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false },
+                            offset = DpOffset(0.dp, (-200).dp)
+                        ) {
+                            if (onRegenerate != null) {
+                                DropdownMenuItem(
+                                    text = { Text("↻ צרי תשובה מחדש") },
+                                    onClick = { menuOpen = false; onRegenerate() }
+                                )
                             }
-                            context.startActivity(Intent.createChooser(send, "שיתוף").apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            })
-                        } catch (e: Exception) {
-                        }
-                    }
-                    if (onRegenerate != null) {
-                        MsgAction("↻ שוב") { onRegenerate() }
-                    }
-                    if (onExportDocs != null || onGmailDraft != null) {
-                        Box {
-                            MsgAction("⋯ עוד") { menuOpen = true }
-                            DropdownMenu(
-                                expanded = menuOpen,
-                                onDismissRequest = { menuOpen = false }
-                            ) {
-                                if (onExportDocs != null) {
-                                    DropdownMenuItem(
-                                        text = { Text("📄 ייצוא ל-Google Docs") },
-                                        onClick = { menuOpen = false; onExportDocs(text) }
-                                    )
-                                }
-                                if (onGmailDraft != null) {
-                                    DropdownMenuItem(
-                                        text = { Text("✉️ טיוטה ב-Gmail") },
-                                        onClick = { menuOpen = false; onGmailDraft(text) }
-                                    )
-                                }
+                            DropdownMenuItem(
+                                text = { Text("↗ שיתוף") },
+                                onClick = { menuOpen = false; shareText() }
+                            )
+                            if (onExportDocs != null) {
+                                DropdownMenuItem(
+                                    text = { Text("📄 ייצוא אל Docs") },
+                                    onClick = { menuOpen = false; onExportDocs(text) }
+                                )
+                            }
+                            if (onGmailDraft != null) {
+                                DropdownMenuItem(
+                                    text = { Text("✉️ יצירת טיוטה ב-Gmail") },
+                                    onClick = { menuOpen = false; onGmailDraft(text) }
+                                )
                             }
                         }
                     }

@@ -11,6 +11,13 @@ val groqKey: String = System.getenv("GROQ_API_KEY") ?: ""
 val claudeKey: String = System.getenv("CLAUDE_API_KEY") ?: ""
 val nvidiaKey: String = System.getenv("NVIDIA_API_KEY") ?: ""
 
+// שרת ה-AI המובנה: הכתובת אינה סוד (רק נקודת קצה), אבל הטוקן כן - לכן הוא מוזרק
+// בזמן בנייה מתוך Secret (APP_TOKEN) ולא נכתב בקוד הציבורי. ברירת מחדל ריקה
+// לבנייה מקומית ללא Secret. כך ה-APK הרשמי (מ-GitHub Actions) מגיע עם חיבור
+// מובנה מוכן, בלי שהמשתמשת צריכה להגדיר כלום, ובלי שהטוקן יזלוג למאגר הציבורי.
+val serverUrl: String = System.getenv("MAMI_SERVER_URL") ?: "https://mami-server.s0554021820.workers.dev"
+val serverToken: String = System.getenv("MAMI_SERVER_TOKEN") ?: (System.getenv("APP_TOKEN") ?: "")
+
 android {
     namespace = "com.mami.app"
     compileSdk = 35
@@ -24,6 +31,8 @@ android {
         buildConfigField("String", "GROQ_API_KEY", "\"$groqKey\"")
         buildConfigField("String", "CLAUDE_API_KEY", "\"$claudeKey\"")
         buildConfigField("String", "NVIDIA_API_KEY", "\"$nvidiaKey\"")
+        buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
+        buildConfigField("String", "SERVER_TOKEN", "\"$serverToken\"")
     }
 
     // חתימה: הסיסמאות והמפתח נקראים מהסביבה (GitHub Secrets) ולא כתובים בקוד.

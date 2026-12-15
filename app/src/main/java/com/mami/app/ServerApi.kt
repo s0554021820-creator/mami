@@ -1,5 +1,6 @@
 package com.mami.app
 
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -8,6 +9,29 @@ import java.net.URL
 // לקוח לשרת מאמי (Cloudflare Worker). כשיש כתובת שרת מוגדרת, מאמי מעבירה דרכו
 // את קריאות ה-AI כך שהמפתחות יושבים בשרת ולא על המכשיר, ואפשר לתת AI/מחברים
 // מובנים בלי שהמשתמש יביא מפתח. אם השרת לא זמין - נופלים חזרה למנועים המקומיים.
+
+// ============================================================
+// AI מובנה "מאחורי הקלעים": כתובת השרת והטוקן של האפליקציה מגיעים מובנים בתוך
+// האפליקציה, כך שהמשתמשת לא צריכה להגדיר כלום - מאמי פשוט עובדת מהרגע הראשון
+// (בדיוק כמו Gemini/ChatGPT). המפתחות האמיתיים של ה-AI (Groq/Claude/NVIDIA)
+// נשארים כסודות בשרת Cloudflare ולא נחשפים לעולם. הטוקן של האפליקציה רק מזהה את
+// האפליקציה מול השרת (שער כניסה) - הוא לא פותח גישה למפתחות עצמם. הוא מוזרק לתוך
+// ה-APK בזמן הבנייה מתוך Secret (BuildConfig.SERVER_TOKEN) ולכן אינו נמצא בקוד
+// המקור הציבורי. הכתובת אינה סוד (רק נקודת קצה).
+val DEFAULT_SERVER_URL: String = BuildConfig.SERVER_URL
+val DEFAULT_SERVER_TOKEN: String = BuildConfig.SERVER_TOKEN
+
+// הכתובת/הטוקן בפועל: אם המשתמשת (או מפתח) הגדירה ידנית משהו משלה - משתמשים בזה;
+// אחרת נופלים לברירת המחדל המובנית. כך החיבור עובד אוטומטית בלי שום הגדרה.
+fun effectiveServerUrl(prefs: SharedPreferences): String {
+    val u = (prefs.getString("mami_server_url", "") ?: "").trim()
+    return if (u.isNotBlank()) u else DEFAULT_SERVER_URL
+}
+
+fun effectiveServerToken(prefs: SharedPreferences): String {
+    val t = loadApiKey(prefs, "mami_server_token").trim()
+    return if (t.isNotBlank()) t else DEFAULT_SERVER_TOKEN
+}
 
 private fun normBase(url: String): String = url.trim().trimEnd('/')
 
