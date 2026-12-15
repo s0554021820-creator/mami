@@ -3899,7 +3899,13 @@ fun MamiScreen() {
                         Text("מאמי תנסה לפי הסדר הזה, ותעבור הלאה בשקט אם מנוע נכשל.", color = SubColor, fontSize = 11.sp)
                     }
 
-                    SectionTitle("מחברים (גוגל דרייב, מייל, יומן)")
+                    SectionTitle("מחברים")
+                    Text(
+                        "חברי את החשבונות שלך ומאמי תוכל לפעול בהם ממש כמו המחברים של Claude — בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי ממאמי בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text("גוגל (דרייב · Gmail · יומן · אנשי קשר)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     var googleAccount by remember { mutableStateOf(googleSignedInAccount(context)) }
                     val googleSignInLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.StartActivityForResult()
@@ -3965,7 +3971,7 @@ fun MamiScreen() {
                         }
                     } else {
                         Text(
-                            "כדי שזה יעבוד, צריך קודם ליצור פרויקט ב-Google Cloud Console עם מזהה OAuth מסוג Android (שם חבילה com.mami.app). זה תהליך חד-פעמי מורכב קצת, מעבר למה שאפשר להסביר כאן בקצרה.",
+                            "לחצי להתחבר עם חשבון הגוגל שלך. אחרי זה מאמי תוכל לקרוא ולכתוב ביומן, ב-Gmail, ב-Drive ובאנשי הקשר שלך — בדיוק כמו מחבר ב-Claude.",
                             color = SubColor,
                             fontSize = 11.sp
                         )
