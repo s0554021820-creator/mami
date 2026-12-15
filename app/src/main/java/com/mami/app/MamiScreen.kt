@@ -472,6 +472,11 @@ fun MamiScreen() {
     var heard by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
     var liveMode by remember { mutableStateOf(false) }
+    var liveMicMuted by remember { mutableStateOf(false) }
+    var liveSpeakerMuted by remember { mutableStateOf(false) }
+    var liveCaptions by remember { mutableStateOf(true) }
+    var liveMoreOpen by remember { mutableStateOf(false) }
+    var liveAddOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var needAuth by remember { mutableStateOf(prefs.getBoolean("app_lock", false)) }
     var authTry by remember { mutableStateOf(0) }
@@ -1694,10 +1699,16 @@ fun MamiScreen() {
             mainHandler.post {
                 addMsg(false, finalText.trim())
                 if (speak) {
-                    // אם היה תרגום בתור הזה - מדברים בשפת היעד (אם יש קול מותקן למכשיר),
-                    // ואם לא - חוזרים לעברית כברירת מחדל כדי שזה לא "ידלוף" לתורות הבאות.
-                    tts?.setLanguage(translateLocale ?: java.util.Locale("he", "IL"))
-                    tts?.speak(finalText.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
+                    if (liveMode && liveSpeakerMuted) {
+                        // לייב עם רמקול מושתק: לא מקריאים (כתוביות בלבד), אבל ממשיכים את
+                        // לולאת השיחה ידנית כי אין onDone של TTS שיחזיר להקשיב.
+                        if (!liveMicMuted) mainHandler.postDelayed({ if (liveMode && !liveMicMuted) startListening() }, 400)
+                    } else {
+                        // אם היה תרגום בתור הזה - מדברים בשפת היעד (אם יש קול מותקן למכשיר),
+                        // ואם לא - חוזרים לעברית כברירת מחדל כדי שזה לא "ידלוף" לתורות הבאות.
+                        tts?.setLanguage(translateLocale ?: java.util.Locale("he", "IL"))
+                        tts?.speak(finalText.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
+                    }
                 }
                 if (parsed.remember.isNotEmpty()) addFacts(parsed.remember)
                 val pid = playId
@@ -2779,8 +2790,8 @@ fun MamiScreen() {
                 listening = false
                 if (liveMode) {
                     // בלייב: שקט/חוסר התאמה - פשוט ממשיכים להקשיב, בלי להפסיק את השיחה.
-                    status = "מקשיבה..."
-                    mainHandler.postDelayed({ if (liveMode) startListening() }, 700)
+                    status = if (liveMicMuted) "המיקרופון מושתק" else "מקשיבה..."
+                    mainHandler.postDelayed({ if (liveMode && !liveMicMuted) startListening() }, 700)
                 } else {
                     status = "לא הבנתי, נסה שוב"
                 }
@@ -2792,8 +2803,8 @@ fun MamiScreen() {
                 heard = ""
                 if (text.isBlank()) {
                     if (liveMode) {
-                        status = "מקשיבה..."
-                        mainHandler.postDelayed({ if (liveMode) startListening() }, 500)
+                        status = if (liveMicMuted) "המיקרופון מושתק" else "מקשיבה..."
+                        mainHandler.postDelayed({ if (liveMode && !liveMicMuted) startListening() }, 500)
                     } else {
                         status = "לא שמעתי כלום, נסה שוב"
                     }
@@ -2863,6 +2874,8 @@ fun MamiScreen() {
     }
     fun liveStart() {
         liveMode = true
+        liveMicMuted = false
+        liveSpeakerMuted = false
         heard = ""
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             startListening()
@@ -2878,12 +2891,12 @@ fun MamiScreen() {
             }
             override fun onDone(utteranceId: String?) {
                 if (liveMode && (utteranceId == "mami")) {
-                    mainHandler.postDelayed({ if (liveMode) startListening() }, 350)
+                    mainHandler.postDelayed({ if (liveMode && !liveMicMuted) startListening() }, 350)
                 }
             }
             @Deprecated("deprecated in API") override fun onError(utteranceId: String?) {
                 if (liveMode && (utteranceId == "mami")) {
-                    mainHandler.postDelayed({ if (liveMode) startListening() }, 350)
+                    mainHandler.postDelayed({ if (liveMode && !liveMicMuted) startListening() }, 350)
                 }
             }
         })
@@ -4829,8 +4842,11 @@ fun MamiScreen() {
         )
     }
 
-    // מצב לייב - שיחה קולית רציפה על מסך מלא (כמו Gemini Live)
+    // מצב לייב - שיחה קולית רציפה על מסך מלא, בדיוק בסגנון Gemini Live:
+    // סרגל עליון (עוד / רמקול / כתוביות), מרכז עם אורב מונפש וכתוביות, וסרגל
+    // תחתון (סיום / מיקרופון / אורב חי / הוספה) - כל הלחצנים עושים פעולה אמיתית.
     if (liveMode) {
+        val speaking = status.contains("מדבר")
         Dialog(
             onDismissRequest = { liveStop() },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -4838,39 +4854,138 @@ fun MamiScreen() {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(BgColor, SurfaceColor, BgColor))),
-                contentAlignment = Alignment.Center
+                    .background(Brush.verticalGradient(listOf(BgColor, SurfaceColor, BgColor)))
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(28.dp)
+                // ===== סרגל עליון =====
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("מצב לייב", color = SubColor, fontSize = 15.sp)
-                    OrbDot(if (listening) 170.dp else 140.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // עוד (⋮)
+                        Box {
+                            Box(
+                                modifier = Modifier.size(44.dp).clip(CircleShape).background(SurfaceColor)
+                                    .clickable { liveMoreOpen = true },
+                                contentAlignment = Alignment.Center
+                            ) { Text("⋮", color = TextColor, fontSize = 22.sp) }
+                            DropdownMenu(expanded = liveMoreOpen, onDismissRequest = { liveMoreOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("⌨️ מעבר לצ'אט רגיל") },
+                                    onClick = { liveMoreOpen = false; liveStop() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (liveSpeakerMuted) "🔊 הפעלת קול" else "🔇 השתקת קול") },
+                                    onClick = { liveMoreOpen = false; liveSpeakerMuted = !liveSpeakerMuted; if (liveSpeakerMuted) tts?.stop() }
+                                )
+                            }
+                        }
+                        // רמקול (השתקה/הפעלה של הקול)
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(SurfaceColor)
+                                .clickable { liveSpeakerMuted = !liveSpeakerMuted; if (liveSpeakerMuted) tts?.stop() },
+                            contentAlignment = Alignment.Center
+                        ) { Text(if (liveSpeakerMuted) "🔇" else "🔊", fontSize = 19.sp) }
+                        // כתוביות (הצגה/הסתרה של הטקסט)
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(CircleShape)
+                                .background(if (liveCaptions) AccentColor.copy(alpha = 0.18f) else SurfaceColor)
+                                .clickable { liveCaptions = !liveCaptions },
+                            contentAlignment = Alignment.Center
+                        ) { Text("💬", fontSize = 18.sp) }
+                    }
+                }
+
+                // ===== מרכז: אורב מונפש + כותרת + כתוביות =====
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(22.dp)
+                ) {
+                    MamiOrb(if (listening) 180.dp else 150.dp, if (speaking) 1 else if (listening) 2 else 0)
                     Text(
-                        if (status.isBlank()) "מקשיבה..." else status,
-                        color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium
+                        when {
+                            speaking -> "מדברת..."
+                            liveMicMuted -> "המיקרופון מושתק"
+                            status.isNotBlank() -> status
+                            else -> "מקשיבה..."
+                        },
+                        color = TextColor, fontSize = 22.sp, fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
                     )
-                    if (heard.isNotBlank()) {
+                    if (liveCaptions && heard.isNotBlank()) {
                         Text(
                             heard,
-                            color = SubColor, fontSize = 16.sp, textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 32.dp)
+                            color = SubColor, fontSize = 17.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
                 }
-                // כפתור סיום
-                Box(
+
+                // ===== סרגל תחתון =====
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 60.dp)
-                        .size(68.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE5484D))
-                        .springyTap { liveStop() },
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 46.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("✕", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    // סיום (✕)
+                    Box(
+                        modifier = Modifier.size(58.dp).clip(CircleShape).background(SurfaceColor)
+                            .springyTap { liveStop() },
+                        contentAlignment = Alignment.Center
+                    ) { Text("✕", color = TextColor, fontSize = 24.sp) }
+                    // מיקרופון (השתקה/הפעלה)
+                    Box(
+                        modifier = Modifier.size(58.dp).clip(CircleShape)
+                            .background(if (liveMicMuted) Color(0xFFE5484D) else SurfaceColor)
+                            .springyTap {
+                                liveMicMuted = !liveMicMuted
+                                if (liveMicMuted) {
+                                    try { recognizer?.stopListening() } catch (e: Exception) {}
+                                    listening = false
+                                    status = "המיקרופון מושתק"
+                                } else {
+                                    status = "מקשיבה..."
+                                    startListening()
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) { Text(if (liveMicMuted) "🔇" else "🎤", color = if (liveMicMuted) Color.White else TextColor, fontSize = 22.sp) }
+                    // אורב חי במרכז (ממלא את הרוחב)
+                    Box(
+                        modifier = Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(29.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(OrbViolet.copy(alpha = 0.55f), OrbAqua.copy(alpha = 0.45f), OrbRose.copy(alpha = 0.55f))
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) { OrbDot(if (listening) 40.dp else 32.dp) }
+                    // הוספה (➕): תמונה/קובץ אמיתי
+                    Box {
+                        Box(
+                            modifier = Modifier.size(58.dp).clip(CircleShape).background(SurfaceColor)
+                                .springyTap { liveAddOpen = true },
+                            contentAlignment = Alignment.Center
+                        ) { Text("＋", color = TextColor, fontSize = 26.sp) }
+                        DropdownMenu(expanded = liveAddOpen, onDismissRequest = { liveAddOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("🖼️ תמונה / קובץ") },
+                                onClick = { liveAddOpen = false; liveStop(); attachLauncher.launch("*/*") }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("📷 צילום / סריקה") },
+                                onClick = { liveAddOpen = false; liveStop(); attachLauncher.launch("image/*") }
+                            )
+                        }
+                    }
                 }
             }
         }
