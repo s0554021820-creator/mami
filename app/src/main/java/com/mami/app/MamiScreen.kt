@@ -1700,9 +1700,9 @@ fun MamiScreen() {
                 addMsg(false, finalText.trim())
                 if (speak) {
                     if (liveMode && liveSpeakerMuted) {
-                        // לייב עם רמקול מושתק: לא מקריאים (כתוביות בלבד), אבל ממשיכים את
-                        // לולאת השיחה ידנית כי אין onDone של TTS שיחזיר להקשיב.
-                        if (!liveMicMuted) mainHandler.postDelayed({ if (liveMode && !liveMicMuted) startListening() }, 400)
+                        // לייב עם רמקול מושתק: לא מקריאים את התשובה (כתוביות בלבד), אבל
+                        // "מדברים" הברה שקטה עם אותו מזהה כדי שה-onDone הקיים יחזיר להקשיב.
+                        tts?.speak(" ", TextToSpeech.QUEUE_FLUSH, null, "mami")
                     } else {
                         // אם היה תרגום בתור הזה - מדברים בשפת היעד (אם יש קול מותקן למכשיר),
                         // ואם לא - חוזרים לעברית כברירת מחדל כדי שזה לא "ידלוף" לתורות הבאות.
