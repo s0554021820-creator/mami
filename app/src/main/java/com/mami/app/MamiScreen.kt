@@ -494,6 +494,8 @@ fun MamiScreen() {
     var waAllowInput by remember { mutableStateOf("") }
     var waAgentLog by remember { mutableStateOf(WaAgent.log(prefs)) }
     var waRules by remember { mutableStateOf(WaAgent.rules(prefs)) }
+    var socialOn by remember { mutableStateOf(SocialAgent.isEnabled(prefs)) }
+    var socialRules by remember { mutableStateOf(SocialAgent.rules(prefs)) }
     var agentMode by remember { mutableStateOf(prefs.getBoolean("agent_mode", true)) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
     var attachedFile by remember { mutableStateOf<File?>(null) }
@@ -868,7 +870,8 @@ fun MamiScreen() {
                 facts + ("תקציר השיחה הקודמת (להקשר בלבד): " + gist)
             } else facts
         }
-        val skillsNow = skillsFor(skills, ask)
+        val skillsNow = skillsFor(skills, ask) +
+            SocialAgent.promptBlock(prefs).let { if (it.isNotBlank()) "\n" + it else "" }
         val skillObjsNow = skills
         val deviceNow = deviceInfo(context)
         val engineNow = aiEngine
@@ -4366,6 +4369,44 @@ fun MamiScreen() {
                         )
                     }
                     // ============ סוף סוכן וואטסאפ ============
+
+                    // ============ סוכן רשתות חברתיות ============
+                    SectionTitle("סוכן רשתות")
+                    Text(
+                        "מאמי עוזרת ברשתות (אינסטגרם/טיקטוק/פייסבוק/X) דרך הנגישות - לייק, " +
+                        "תגובה (מנסחת לבד) ופתיחת פרסום, על המסך שאתה רואה ומאשר. אין ברשתות " +
+                        "שליחה שקטה ברקע כמו בוואטסאפ (זה נגד התנאים שלהן).",
+                        color = SubColor, fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "הוראות קבועות נקבעות בצ'אט: למשל \"מהיום בטיקטוק תגיבי בסגנון שלי ותמיד " +
+                        "תוסיפי אימוג'י\". אני אזכור ואחיל בכל תגובה/פעולה ברשת.",
+                        color = AccentColor, fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    SettingsSwitch("הפעלת הוראות קבועות לרשתות", socialOn) {
+                        socialOn = it
+                        SocialAgent.setEnabled(prefs, it)
+                    }
+                    if (socialRules.isNotEmpty()) {
+                        Text("ההוראות שנתת לי לרשתות:", color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        for ((i, r) in socialRules.withIndex()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    (if (r.platform.isNotBlank()) "(" + r.platform + ") " else "") + r.text,
+                                    color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 3.dp)
+                                )
+                                Text(
+                                    "✕", color = SubColor, fontSize = 15.sp,
+                                    modifier = Modifier
+                                        .clickable { socialRules = SocialAgent.removeRule(prefs, i) }
+                                        .padding(8.dp)
+                                )
+                            }
+                        }
+                    }
+                    // ============ סוף סוכן רשתות ============
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {

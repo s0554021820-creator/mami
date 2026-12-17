@@ -377,6 +377,7 @@ social_profile: פתיחת פרופיל ברשת חברתית כדי שהמשת�
   social_comment: text = תוכן התגובה. פותחת את שדה התגובה, מקלידה ומפרסמת. אם המשתמש מבקש "תגיבי משהו נחמד" - נסחי בעצמך תגובה קצרה והולמת והעבירי אותה ב-text. דוגמה: {"type":"social_comment","text":"סרטון מדהים! 🔥"}.
   social_post: פותחת את מסך היצירה/פרסום באפליקציה (המשתמש בוחר את המדיה). text = כיתוב מוצע (אופציונלי). להכנת סרטון/תמונה לפרסום השתמשי קודם בכלי יצירת הסרטון/תמונה של מאמי, ואז social_post.
 חשוב ואמיתי: זה תלוי-אפליקציה וגרסה. אם כפתור לא נמצא הפעולה מחזירה שלא הצליחה ואת אומרת בכנות שצריך ללחוץ ידנית - אל תאשרי שפעולה בוצעה אם הכלי החזיר שלא. אל תבטיחי מעקב/לייק/תגובה המוניים ואוטומטיים לגמרי ברקע - זה נגד תנאי הרשתות; זו עזרה צעד-אחר-צעד שהמשתמש רואה ומאשר.
+social_agent: הוראות קבועות לרשתות - כשהמשתמש אומר איך הוא רוצה שתתנהגי ברשתות מהיום והלאה (סגנון תגובות, מה תמיד להוסיף, מה לא לעשות). query = הפקודה, text = ההוראה, app = פלטפורמה (אופציונלי: instagram/tiktok/facebook/x). ערכי query: "rule" = לזכור הוראה קבועה (ב-text). "on"/"off" = הפעלה/כיבוי. "forget_rules" = שכחת הכל. "status" = דיווח. דוגמה: "מהיום בטיקטוק תגיבי בסגנון שלי, תמיד חיובי ועם אימוג'י" => {"type":"social_agent","query":"rule","app":"tiktok","text":"להגיב בסגנון חיובי וקליל, תמיד להוסיף אימוג'י מתאים"}. ההוראות האלה נזכרות ואת מחילה אותן בכל פעם שאת עושה social_like/social_comment/social_post - בלי שהמשתמש יחזור עליהן. (ברשתות אין שליחה אוטומטית ברקע כמו בוואטסאפ - ההוראה חלה על הפעולות שאת עושה דרך הנגישות, שהמשתמש רואה.)
 whatsapp_recent: contact שם השולח שממנו להציג הודעות שנלכדו (דורש הרשאת גישה להתראות בהגדרות). מציגה את ההודעות האחרונות שנשמרו ממנו.
 whatsapp_export: contact שם השולח שממנו לייצא את ההודעות שנלכדו לקובץ CSV/אקסל.
 whatsapp_reply: contact שם השולח שאליו להשיב (חייב להתאים לשם שמופיע בהתראה), text תוכן התשובה המלאה. שולחת תשובה אמיתית בוואטסאפ בלי לפתוח את האפליקציה בכלל - עובד רק כל עוד ההתראה המקורית ממנו עדיין פעילה. תמיד דורש אישור (לא אוטומטי).
@@ -1796,6 +1797,34 @@ fun runAction(context: Context, a: MamiAction): String {
             "screen_wait" -> {
                 // ההמתנה בפועל מתבצעת בתזמון הרצף (runSequence); כאן רק מדווחים.
                 "ממתינה רגע שהמסך ייטען"
+            }
+            "social_agent" -> {
+                val p = context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+                val cmd = a.query.trim().lowercase()
+                val rule = a.text.trim()
+                val plat = a.app.trim()
+                when (cmd) {
+                    "on", "enable" -> {
+                        SocialAgent.setEnabled(p, true)
+                        if (rule.isNotBlank()) SocialAgent.addRule(p, rule, plat)
+                        "מעכשיו אחיל את זה על פעולות ברשתות" + (if (plat.isNotBlank()) " ($plat)" else "") +
+                            (if (rule.isNotBlank()) ": \"$rule\"" else "") + "."
+                    }
+                    "off", "disable" -> { SocialAgent.setEnabled(p, false); "כיביתי את ההוראות הקבועות לרשתות." }
+                    "rule", "remember" -> {
+                        if (rule.isBlank()) "לא הבנתי איזו הוראה לזכור לרשתות."
+                        else { SocialAgent.addRule(p, rule, plat); SocialAgent.setEnabled(p, true)
+                            "זכרתי" + (if (plat.isNotBlank()) " ל$plat" else "") + ": \"$rule\". אחיל את זה בכל פעולה ברשתות." }
+                    }
+                    "forget_rules", "clear" -> { SocialAgent.clearRules(p); "שכחתי את כל ההוראות הקבועות לרשתות." }
+                    "status" -> {
+                        val on = SocialAgent.isEnabled(p); val rl = SocialAgent.rules(p)
+                        if (!on) "ההוראות הקבועות לרשתות כבויות."
+                        else if (rl.isEmpty()) "הסוכן פעיל אבל עוד לא נתת לי הוראות קבועות לרשתות."
+                        else "הוראות קבועות לרשתות: " + rl.joinToString("; ") { (if (it.platform.isNotBlank()) "(" + it.platform + ") " else "") + it.text }
+                    }
+                    else -> "אפשר להגיד לי: מהיום ברשתות תגיבי בסגנון..., תמיד תוסיפי..., או תכבי את ההוראות לרשתות."
+                }
             }
             "social_like" -> {
                 val svc = MamiAccessibilityService.instance
