@@ -381,6 +381,9 @@ social_profile: פתיחת פרופיל ברשת חברתית כדי שהמשת�
   social_like: שם לייק על הפוסט שפתוח כרגע. בלי פרמטרים. דוגמה: "תשימי לייק לפוסט הזה".
   social_comment: text = תוכן התגובה. פותחת את שדה התגובה, מקלידה ומפרסמת. אם המשתמש מבקש "תגיבי משהו נחמד" - נסחי בעצמך תגובה קצרה והולמת והעבירי אותה ב-text. דוגמה: {"type":"social_comment","text":"סרטון מדהים! 🔥"}.
   social_post: פותחת את מסך היצירה/פרסום באפליקציה (המשתמש בוחר את המדיה). text = כיתוב מוצע (אופציונלי). להכנת סרטון/תמונה לפרסום השתמשי קודם בכלי יצירת הסרטון/תמונה של מאמי, ואז social_post.
+  read_comments: קוראת את התגובות הגלויות על המסך (כשהמשתמש במסך התגובות של סרטון/פוסט שלו). בלי פרמטרים. מחזירה את התגובות כדי שתוכלי לנסח מענה לכל אחת.
+  reply_comment: משיבה לתגובה. query = שם המגיב או קטע מהתגובה שאליה להשיב (אופציונלי - אם ריק, משיבה לתגובה/שדה הראשון שנמצא). text = תוכן המענה שלך. נסחי מענה אישי וחברי לפי התגובה ולפי ההוראות הקבועות לרשתות.
+  לענות לתגובות על הסרטונים שלך (דפוס עבודה): קודם open_app (הרשת) ו-screen_wait, בקשי מהמשתמש לפתוח את מסך התגובות של הסרטון (או nav דרך screen_tap), ואז read_comments כדי לראות מה כתבו, ואז reply_comment לכל תגובה (query = קטע מזהה מהתגובה, text = המענה). עובדי צעד-אחר-צעד; כל reply_comment דורש אישור כברירת מחדל. אם לא מצאת איפה להשיב - אמרי בכנות שצריך לפתוח את התגובות או להגיב ידנית.
 חשוב ואמיתי: זה תלוי-אפליקציה וגרסה. אם כפתור לא נמצא הפעולה מחזירה שלא הצליחה ואת אומרת בכנות שצריך ללחוץ ידנית - אל תאשרי שפעולה בוצעה אם הכלי החזיר שלא. אל תבטיחי מעקב/לייק/תגובה המוניים ואוטומטיים לגמרי ברקע - זה נגד תנאי הרשתות; זו עזרה צעד-אחר-צעד שהמשתמש רואה ומאשר.
 social_agent: הוראות קבועות לרשתות - כשהמשתמש אומר איך הוא רוצה שתתנהגי ברשתות מהיום והלאה (סגנון תגובות, מה תמיד להוסיף, מה לא לעשות). query = הפקודה, text = ההוראה, app = פלטפורמה (אופציונלי: instagram/tiktok/facebook/x). ערכי query: "rule" = לזכור הוראה קבועה (ב-text). "on"/"off" = הפעלה/כיבוי. "forget_rules" = שכחת הכל. "status" = דיווח. דוגמה: "מהיום בטיקטוק תגיבי בסגנון שלי, תמיד חיובי ועם אימוג'י" => {"type":"social_agent","query":"rule","app":"tiktok","text":"להגיב בסגנון חיובי וקליל, תמיד להוסיף אימוג'י מתאים"}. ההוראות האלה נזכרות ואת מחילה אותן בכל פעם שאת עושה social_like/social_comment/social_post - בלי שהמשתמש יחזור עליהן. (ברשתות אין שליחה אוטומטית ברקע כמו בוואטסאפ - ההוראה חלה על הפעולות שאת עושה דרך הנגישות, שהמשתמש רואה.)
 whatsapp_recent: contact שם השולח שממנו להציג הודעות שנלכדו (דורש הרשאת גישה להתראות בהגדרות). מציגה את ההודעות האחרונות שנשמרו ממנו.
@@ -1117,6 +1120,8 @@ fun describe(a: MamiAction): String = when (a.type) {
     "social_like" -> "לשים לייק על מה שפתוח כרגע"
     "social_comment" -> "לכתוב ולפרסם תגובה: \"${a.text}\""
     "social_post" -> "לפתוח מסך יצירה/פרסום ברשת"
+    "reply_comment" -> "להשיב לתגובה" + (if (a.query.isNotBlank()) " של ${a.query}" else "") + ": \"${a.text}\""
+    "read_comments" -> "לקרוא את התגובות על המסך"
     "highlight" -> "לסמן על המסך איפה ללחוץ: \"${a.query}\""
     "last_tap" -> "לבדוק על מה לחצת לאחרונה"
     "screen_back" -> "ללחוץ \"חזרה\""
@@ -1400,6 +1405,7 @@ fun isSilent(a: MamiAction): Boolean =
         a.type == "screen_scroll" || a.type == "screen_back" || a.type == "screen_home" || a.type == "screen_recents" ||
         a.type == "screen_scroll_back" || a.type == "screen_long_press" || a.type == "screen_wait" ||
         a.type == "social_like" || a.type == "social_comment" || a.type == "social_post" ||
+        a.type == "reply_comment" ||
         a.type == "highlight" || a.type == "last_tap"
 
 fun planText(p: List<MamiAction>): String {
@@ -1902,6 +1908,21 @@ fun runAction(context: Context, a: MamiAction): String {
                     "פתחתי את מסך היצירה. עכשיו בחר/י את התמונה/סרטון לפרסום" +
                     (if (a.text.isNotBlank()) " (הכיתוב שהכנתי: \"${a.text}\" - אפשר להדביק)" else "") + "."
                 else "לא מצאתי את כפתור היצירה באפליקציה הזו. פתח/י אותה וננסה שוב, או צור/י ידנית."
+            }
+            "read_comments" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return accessibilityOff(context)
+                svc.readVisibleComments().joinToString("\n").ifBlank {
+                    "לא קראתי תגובות מהמסך. ודא/י שאת במסך התגובות של הסרטון/הפוסט."
+                }
+            }
+            "reply_comment" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return accessibilityOff(context)
+                if (a.text.isBlank()) return "לא קיבלתי מה להשיב לתגובה"
+                if (svc.replyToCommentBlocking(a.query, a.text))
+                    "השבתי לתגובה" + (if (a.query.isNotBlank()) " של ${a.query}" else "") + ": \"${a.text}\""
+                else "לא הצלחתי למצוא איפה להשיב. פתח/י את התגובות של הסרטון ונסה שוב, או הגב/י ידנית."
             }
             "screenshot" -> {
                 val svc = MamiAccessibilityService.instance

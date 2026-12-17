@@ -164,7 +164,8 @@ fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
     "shabbat_times", "zmanim", "jewish_holidays", "hebrew_convert",
     "stock_quote", "market_news", "social_stocks", "crypto_quote",
     "github_repos", "github_read", "github_commits", "github_issues", "github_search",
-    "telegram_updates", "telegram_check"
+    "telegram_updates", "telegram_check",
+    "read_comments"
 )
 
 fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: String = "", tgToken: String = ""): String? = try {
@@ -215,6 +216,13 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: Str
         "github_search" -> githubSearch(ghToken, a.query.ifBlank { a.text })
         "telegram_updates" -> telegramUpdates(tgToken)
         "telegram_check" -> telegramCheck(tgToken)
+        "read_comments" -> {
+            val svc = MamiAccessibilityService.instance
+            if (svc == null) "אין הרשאת נגישות - לא יכולה לקרוא את המסך. הפעל/י אותה בהגדרות > נגישות > מאמי."
+            else svc.readVisibleComments().joinToString("\n").ifBlank {
+                "לא קראתי תגובות מהמסך. ודא/י שאת במסך התגובות של הסרטון."
+            }
+        }
         else -> null
     }
 } catch (e: Exception) {
@@ -669,13 +677,15 @@ fun MamiScreen() {
         // פעולות שדורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
         // call נכלל כי כשאיש הקשר לא שמור מאמי מחפשת את המספר ברשת לפני החיוג.
         if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send" || a.type == "call" ||
-            a.type == "social_comment" || a.type == "social_like" || a.type == "social_post") {
+            a.type == "social_comment" || a.type == "social_like" || a.type == "social_post" ||
+            a.type == "reply_comment") {
             status = when (a.type) {
                 "telegram_send" -> "שולחת בטלגרם..."
                 "call" -> "מחייגת..."
                 "social_comment" -> "כותבת תגובה..."
                 "social_like" -> "שמה לייק..."
                 "social_post" -> "פותחת יצירה..."
+                "reply_comment" -> "משיבה לתגובה..."
                 else -> "עובדת מול GitHub..."
             }
             Thread {

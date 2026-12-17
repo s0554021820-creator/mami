@@ -384,6 +384,58 @@ class MamiAccessibilityService : AccessibilityService() {
 
     private fun sleepQuiet(ms: Long) { try { Thread.sleep(ms) } catch (e: InterruptedException) {} }
 
+    private val replyLabels = listOf("Reply", "הגב", "השב", "הגיבי", "תגובה", "השיבי")
+
+    // קורא את התגובות הגלויות על המסך (מסך התגובות של סרטון/פוסט). מחזיר שורות
+    // טקסט - מאמי תזהה מתוכן אילו הן תגובות של אנשים ותנסח מענה לכל אחת.
+    fun readVisibleComments(): List<String> =
+        readScreen().map { it.trim() }.filter { it.length in 2..300 }.distinct().take(40)
+
+    // מגיב לתגובה ספציפית: מאתר את התגובה לפי טקסט, לוחץ על "הגב" שמתחתיה, מקליד
+    // ומפרסם. אם לא נמצאה תגובה תואמת - נופל חזרה ל"הגב/תגובה" הראשון שנמצא.
+    // חוסם (רץ מת'רד רקע). מחזיר true רק אם הקלדת המענה הצליחה.
+    fun replyToCommentBlocking(matchText: String, reply: String): Boolean {
+        if (reply.isBlank()) return false
+        var tapped = false
+        if (matchText.isNotBlank()) {
+            val comment = findByText(matchText)
+            if (comment != null) {
+                val r = Rect()
+                comment.getBoundsInScreen(r)
+                val replyNode = findClickableLabelBelow(replyLabels, r.top)
+                if (replyNode != null) tapped = tapNode(replyNode)
+            }
+        }
+        if (!tapped) {
+            val node = findActionNode(replyLabels + commentOpenLabels)
+            if (node != null) tapped = tapNode(node)
+        }
+        sleepQuiet(1100)
+        val typed = typeText(reply)
+        if (!typed) return false
+        sleepQuiet(500)
+        findActionNode(commentPostLabels)?.let { tapNode(it) }
+        return true
+    }
+
+    private fun findClickableLabelBelow(labels: List<String>, minTop: Int): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        var best: AccessibilityNodeInfo? = null
+        var bestTop = Int.MAX_VALUE
+        collect(root) { n ->
+            val clickable = n.isClickable || n.parent?.isClickable == true
+            if (!clickable) return@collect
+            val label = ((n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")).trim()
+            if (label.isBlank()) return@collect
+            if (labels.any { label.equals(it, ignoreCase = true) || label.contains(it, ignoreCase = true) }) {
+                val r = Rect()
+                n.getBoundsInScreen(r)
+                if (r.top >= minTop - 10 && r.top < bestTop) { bestTop = r.top; best = n }
+            }
+        }
+        return best
+    }
+
     fun doBack() = performGlobalAction(GLOBAL_ACTION_BACK)
     fun doHome() = performGlobalAction(GLOBAL_ACTION_HOME)
     fun doRecents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
