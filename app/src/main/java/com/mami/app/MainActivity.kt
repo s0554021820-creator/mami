@@ -319,6 +319,8 @@ hebrew_convert: המרת תאריך לועזי לתאריך עברי. query = ה
 add_event: יצירת אירוע ביומן המכשיר. text = כותרת האירוע, time = תאריך+שעה מוחלטים בפורמט "YYYY-MM-DD HH:mm" (חשבי אותם מהתאריך והשעה הנוכחיים שקיבלת, למשל "מחר ב-3" => התאריך של מחר עם 15:00), city = מיקום אם צוין, seconds = משך בדקות אם צוין (ברירת מחדל 60). השתמשי כשמבקשים "תקבעי לי פגישה", "תוסיפי ליומן", "תזכורת ביומן ל...".
 weather: city, day (today או tomorrow).
 search: query, מידע עדכני מהאינטרנט. ב-say כתבי "בודקת...".
+show_map: query = מקום/כתובת/אזור להציג כמפה אינטראקטיבית בתוך הצ'אט (עם כפתור "פתח במפות"). text = משפט קצר ללוות (אופציונלי). השתמשי בזה כשמבקשים "תראי לי על מפה", "איפה נמצא X", "מפה של X", או כשמיקום עוזר לתשובה (מסעדה/עסק/כתובת). אפשר להחזיר גם search/תשובה וגם show_map יחד.
+show_image: url = כתובת של דף אתר או של תמונה ישירה; מאמי תשלוף תמונה מייצגת מהאתר (og:image) ותציג אותה בצ'אט. text = כיתוב קצר (אופציונלי). השתמשי כשמבקשים "תראי לי תמונה של X", או כשתמונה ממחישה את התשובה (מוצר/מקום/אדם מפורסם). אם יש לך קישור ישיר לתמונה - העבירי אותו ב-url.
 read_url: url כתובת מלאה (עם https) של דף אינטרנט ספציפי שהמשתמש נתן או ביקש לקרוא - בשונה מ-search שהוא חיפוש כללי. קוראת את תוכן הדף בפועל ועונה על בסיסו. לכל תשובה יש כפתור העתקה, אז אם המשתמש אומר "תקראי את האתר ותעתיקי לי" - החזירי read_url והתוכן יהיה ניתן להעתקה.
 read_article: url כתובת מלאה של מאמר/כתבה/עמוד תוכן לקריאה וסיכום. מנקה תפריטים ופרסומות ומחזירה את גוף הכתבה בלבד - עדיף על read_url כשרוצים לקרוא ולסכם מאמר ארוך. השתמשי כשמבקשים "תקראי לי את הכתבה הזו ותסכמי", "על מה המאמר הזה". אחרי שהתוכן חוזר, סכמי בעברית בנקודות.
 news: query = נושא החדשות אם צוין (ריק = מבזק כללי לפי מדורים). מביאה כותרות עדכניות מ-Google News (לכלליות - מחולק למדורים: ישראל, עולם, כלכלה, טכנולוגיה, ספורט). השתמשי כשמבקשים "מה החדשות", "כותרות היום", "חדשות על X". חשוב: אחרי שהכותרות חוזרות הגישי מבזק עשיר ומסודר בעברית - כותרות-מדור מודגשות, ותחת כל אחת 2-4 שורות פירוט (לא רק כותרת יבשה), בלי להמציא פרטים שאין בכותרות, וסיימי בשאלה אם להרחיב על נושא מסוים. אל תעני בשורה אחת דלה.
@@ -525,7 +527,14 @@ data class MamiAction(
     val seconds: Int
 )
 
-data class ChatMsg(val fromUser: Boolean, val text: String)
+// mapQuery: אם לא ריק - מוצגת מפה מוטמעת של המקום הזה בתוך הבועה.
+// imageUrl: אם לא ריק - מוצגת תמונה מהרשת בתוך הבועה (נטענת בהורדה ישירה).
+data class ChatMsg(
+    val fromUser: Boolean,
+    val text: String,
+    val mapQuery: String = "",
+    val imageUrl: String = ""
+)
 
 data class Conv(val id: Long, val title: String, val msgs: List<ChatMsg>)
 
@@ -696,6 +705,30 @@ fun searchWeb(query: String, savedKey: String): String {
         )
         .put(JSONObject().put("role", "user").put("content", query))
     return groqChat(savedKey, messages, true)
+}
+
+// שולף כתובת תמונה ראשית מעמוד אתר (תג og:image / twitter:image), כדי שמאמי תוכל
+// להציג תמונה מייצגת מהאתר בתוך הצ'אט. אם כבר קיבלנו קישור ישיר לתמונה - מחזירים
+// אותו כמו שהוא. מחזיר null אם לא נמצאה תמונה.
+fun extractPageImage(urlOrImage: String): String? {
+    val s = urlOrImage.trim()
+    if (s.isBlank()) return null
+    if (Regex("(?i)\\.(png|jpe?g|webp|gif)(\\?.*)?$").containsMatchIn(s)) return s
+    val html = httpGet(if (s.startsWith("http")) s else "https://$s") ?: return null
+    val patterns = listOf(
+        "<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']",
+        "<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+property=[\"']og:image[\"']",
+        "<meta[^>]+name=[\"']twitter:image[\"'][^>]+content=[\"']([^\"']+)[\"']"
+    )
+    for (p in patterns) {
+        val m = Regex(p, RegexOption.IGNORE_CASE).find(html)
+        if (m != null) {
+            var img = m.groupValues[1].trim()
+            if (img.startsWith("//")) img = "https:$img"
+            if (img.startsWith("http")) return img
+        }
+    }
+    return null
 }
 
 fun httpGet(urlStr: String): String? {

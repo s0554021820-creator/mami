@@ -526,6 +526,12 @@ fun MamiScreen() {
         persist()
     }
 
+    // הודעה של מאמי עם מפה מוטמעת ו/או תמונה מהרשת בתוך הבועה.
+    fun addRichMsg(text: String, mapQuery: String = "", imageUrl: String = "") {
+        messages = messages + ChatMsg(false, text, mapQuery, imageUrl)
+        persist()
+    }
+
     fun addFacts(newFacts: List<String>) {
         var list = facts
         for (f in newFacts) {
@@ -681,9 +687,30 @@ fun MamiScreen() {
                     "פתחתי את $u בדפדפן של מאמי"
                 }
             }
+            "show_map" -> {
+                val q = a.query.ifBlank { a.text.ifBlank { a.contact } }.trim()
+                if (q.isBlank()) "לא הבנתי איזה מקום להראות על המפה"
+                else { addRichMsg(a.text.ifBlank { "📍 $q" }, mapQuery = q); "" }
+            }
+            "show_image" -> {
+                val src = a.url.ifBlank { a.query }.trim()
+                if (src.isBlank()) "לא הבנתי איזו תמונה להראות"
+                else {
+                    status = "מביאה תמונה..."
+                    Thread {
+                        val img = extractPageImage(src)
+                        mainHandler.post {
+                            status = ""
+                            if (img != null) addRichMsg(a.text, imageUrl = img)
+                            else addMsg(false, "לא מצאתי תמונה שאפשר להציג מהמקור הזה.")
+                        }
+                    }.start()
+                    ""
+                }
+            }
             else -> runAction(context, a)
         }
-        addMsg(false, r)
+        if (r.isNotBlank()) addMsg(false, r)
         logAction(dataPrefs, describe(a) + " -> " + r)
     }
 
@@ -3470,6 +3497,8 @@ fun MamiScreen() {
                                     UserBubble(m.text)
                                 } else {
                                     val prevUser = messages.subList(0, idx).lastOrNull { it.fromUser }?.text
+                                    if (m.mapQuery.isNotBlank()) MapCard(m.mapQuery)
+                                    if (m.imageUrl.isNotBlank()) NetworkImageCard(m.imageUrl) { browserUrl = it }
                                     AssistantText(
                                         text = m.text,
                                         onSpeak = { s ->

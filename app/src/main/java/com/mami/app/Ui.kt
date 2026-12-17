@@ -46,7 +46,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
@@ -700,5 +705,112 @@ fun MamiOrb(dp: Dp, mode: Int) {
             radius = r * 0.05f,
             center = Offset(c.x - r * 0.2f, c.y - r * 0.28f)
         )
+    }
+}
+
+// ============================================================
+// כרטיס מפה בתוך הצ'אט: מפה מוטמעת (Google Maps embed) של מקום/חיפוש, בלי מפתח
+// API. לחיצה על "פתח במפות" פותחת את אפליקציית המפות המלאה לניווט.
+// ============================================================
+@Composable
+fun MapCard(query: String) {
+    val ctx = LocalContext.current
+    val q = query.trim()
+    if (q.isBlank()) return
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(BubbleColor)
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(200.dp),
+            factory = { c ->
+                WebView(c).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    webViewClient = WebViewClient()
+                    webChromeClient = WebChromeClient()
+                    loadUrl("https://maps.google.com/maps?q=" + Uri.encode(q) + "&z=14&output=embed")
+                }
+            }
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    try {
+                        val gmm = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(q)))
+                            .setPackage("com.google.android.apps.maps")
+                        ctx.startActivity(gmm)
+                    } catch (e: Exception) {
+                        try {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/maps?q=" + Uri.encode(q))))
+                        } catch (e2: Exception) {
+                        }
+                    }
+                }
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("📍 " + q, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("פתח במפות ↗", color = AccentColor, fontSize = 13.sp)
+        }
+    }
+}
+
+// ============================================================
+// כרטיס תמונה מהרשת בתוך הצ'אט: מוריד את התמונה בת'רד נפרד ומציג אותה. לחיצה
+// פותחת את המקור בדפדפן. נכשל בשקט (לא מציג כלום) אם ההורדה נכשלה.
+// ============================================================
+@Composable
+fun NetworkImageCard(url: String, onOpen: (String) -> Unit) {
+    val u = url.trim()
+    if (u.isBlank()) return
+    var bmp by remember(u) { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember(u) { mutableStateOf(false) }
+    val h = remember { Handler(Looper.getMainLooper()) }
+    LaunchedEffect(u) {
+        Thread {
+            val img = try {
+                val conn = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 12000
+                conn.readTimeout = 15000
+                conn.setRequestProperty("User-Agent", "MamiApp/0.1")
+                conn.instanceFollowRedirects = true
+                if (conn.responseCode in 200..299) {
+                    val b = conn.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+                    b?.asImageBitmap()
+                } else null
+            } catch (e: Exception) { null }
+            h.post { if (img != null) bmp = img else failed = true }
+        }.start()
+    }
+    val b = bmp
+    if (b != null) {
+        Image(
+            bitmap = b,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 260.dp)
+                .padding(top = 6.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onOpen(u) }
+        )
+    } else if (!failed) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .padding(top = 6.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(BubbleColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("טוענת תמונה...", color = SubColor, fontSize = 12.sp)
+        }
     }
 }
