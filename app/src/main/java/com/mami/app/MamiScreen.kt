@@ -485,6 +485,14 @@ fun MamiScreen() {
     var directCall by remember { mutableStateOf(Direct.call) }
     var directSms by remember { mutableStateOf(Direct.sms) }
     var directWhatsapp by remember { mutableStateOf(Direct.whatsapp) }
+    // --- סוכן וואטסאפ אוטונומי ---
+    var waAgentOn by remember { mutableStateOf(WaAgent.isEnabled(prefs)) }
+    var waAgentAuto by remember { mutableStateOf(WaAgent.autoSend(prefs)) }
+    var waAgentAll by remember { mutableStateOf(WaAgent.replyAll(prefs)) }
+    var waAgentPersona by remember { mutableStateOf(WaAgent.persona(prefs)) }
+    var waAllow by remember { mutableStateOf(WaAgent.allowlist(prefs)) }
+    var waAllowInput by remember { mutableStateOf("") }
+    var waAgentLog by remember { mutableStateOf(WaAgent.log(prefs)) }
     var agentMode by remember { mutableStateOf(prefs.getBoolean("agent_mode", true)) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
     var attachedFile by remember { mutableStateOf<File?>(null) }
@@ -4209,6 +4217,121 @@ fun MamiScreen() {
                         Direct.whatsapp = it
                         prefs.edit().putBoolean("auto_whatsapp_direct", it).apply()
                     }
+
+                    // ============ סוכן וואטסאפ אוטונומי ============
+                    SectionTitle("סוכן וואטסאפ")
+                    Text(
+                        "מאמי עונה בשמך בוואטסאפ, לבד, כמו סוכן. כשמגיעה הודעה מאיש קשר " +
+                        "שאישרת - מאמי מנסחת תשובה עם ה-AI שלה ושולחת אותה בשקט, בלי לפתוח " +
+                        "את וואטסאפ. עובד דרך הרשאת \"גישה להתראות\", ורק כל עוד ההתראה פעילה.",
+                        color = SubColor, fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SettingsSwitch("הפעלת סוכן וואטסאפ", waAgentOn) {
+                        waAgentOn = it
+                        prefs.edit().putBoolean(WaAgent.PREF_ENABLED, it).apply()
+                    }
+                    if (waAgentOn) {
+                        SettingsSwitch("לשלוח תשובות אוטומטית (כבוי = רק להציע לי)", waAgentAuto) {
+                            waAgentAuto = it
+                            prefs.edit().putBoolean(WaAgent.PREF_AUTOSEND, it).apply()
+                        }
+                        SettingsSwitch("לענות לכל איש קשר (לא רק לרשימה שאישרתי)", waAgentAll) {
+                            waAgentAll = it
+                            prefs.edit().putBoolean(WaAgent.PREF_ALL, it).apply()
+                        }
+                        if (waAgentAll) {
+                            Text(
+                                "⚠️ מצב \"כל איש קשר\" יענה בשמך לכל מי שכותב לך. השתמשי בזהירות.",
+                                color = AccentColor, fontSize = 12.sp
+                            )
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        Text("איך מאמי תענה (הוראות לסוכן)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(4.dp))
+                        OutlinedTextField(
+                            value = waAgentPersona,
+                            onValueChange = {
+                                waAgentPersona = it
+                                prefs.edit().putString(WaAgent.PREF_PERSONA, it).apply()
+                            },
+                            label = { Text("סגנון והנחיות") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = false
+                        )
+
+                        if (!waAgentAll) {
+                            Spacer(Modifier.height(12.dp))
+                            Text("אנשי קשר שהסוכן מורשה לענות להם", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.height(4.dp))
+                            if (waAllow.isEmpty()) {
+                                Text("עוד לא הוספת אף אחד. הוסיפי שם בדיוק כמו שהוא מופיע בהתראות וואטסאפ.", color = SubColor, fontSize = 12.sp)
+                            }
+                            for (name in waAllow) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(name, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
+                                    Text(
+                                        "✕", color = SubColor, fontSize = 16.sp,
+                                        modifier = Modifier
+                                            .clickable {
+                                                waAllow = waAllow.filter { it != name }
+                                                WaAgent.setAllowlist(prefs, waAllow)
+                                            }
+                                            .padding(8.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = waAllowInput,
+                                onValueChange = { waAllowInput = it },
+                                label = { Text("שם איש קשר להוספה") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(onClick = {
+                                val t = waAllowInput.trim()
+                                if (t.isNotEmpty()) {
+                                    waAllow = (waAllow + t).distinct()
+                                    WaAgent.setAllowlist(prefs, waAllow)
+                                    waAllowInput = ""
+                                }
+                            }) { Text("הוסף איש קשר") }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("יומן פעילות הסוכן", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { waAgentLog = WaAgent.log(prefs) }) { Text("רענן", color = AccentColor) }
+                        }
+                        if (waAgentLog.isEmpty()) {
+                            Text("עוד אין פעילות.", color = SubColor, fontSize = 12.sp)
+                        } else {
+                            for (e in waAgentLog.asReversed().take(15)) {
+                                Column(Modifier.padding(vertical = 4.dp)) {
+                                    Text(
+                                        (if (e.sent) "✅ " else "💬 ") + e.sender,
+                                        color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium
+                                    )
+                                    Text("קיבלה: " + e.incoming, color = SubColor, fontSize = 12.sp)
+                                    Text("ענתה: " + e.reply, color = AccentColor, fontSize = 12.sp)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            TextButton(onClick = { WaAgent.clearLog(prefs); waAgentLog = emptyList() }) {
+                                Text("נקה יומן", color = SubColor)
+                            }
+                        }
+                        Text(
+                            "בטיחות: יש הגבלת-קצב ומניעת-לולאות מובנות. שליחה אוטומטית המונית " +
+                            "עלולה לנגוד את תנאי וואטסאפ - זה לשימוש אישי שקול.",
+                            color = SubColor, fontSize = 11.sp
+                        )
+                    }
+                    // ============ סוף סוכן וואטסאפ ============
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             for (k in approvalItems) {

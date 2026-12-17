@@ -161,6 +161,11 @@ class MamiNotificationListener : NotificationListenerService() {
                 }
             }
         }
+
+        // סוכן וואטסאפ האוטונומי: אם מופעל ואיש הקשר מורשה, מאמי מנסחת ושולחת תשובה
+        // בשמך. פעולת ה"השב" כבר נרשמה למעלה, כך שהתשובה (שרצה על thread נפרד עם
+        // קריאת AI) תוכל להישלח. בטוח לקרוא תמיד - הסוכן מסנן בעצמו.
+        WaAgent.onIncoming(applicationContext, prefs, sender, text, appNameFor(pkg))
     }
 
     // לוכד כל התראה (מכל אפליקציה) לפיד הכללי. מסנן רעש: ההתראות של מאמי עצמה,
