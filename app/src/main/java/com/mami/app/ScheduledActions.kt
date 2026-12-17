@@ -92,6 +92,7 @@ fun cancelSchedAction(context: Context, id: Long) {
 
 fun rescheduleAllSchedActions(context: Context, prefs: android.content.SharedPreferences) {
     for (s in loadSchedActions(prefs)) scheduleSchedAction(context, s)
+    if (isIntradayOn(prefs)) scheduleIntraday(context)
 }
 
 // ============================================================
@@ -125,12 +126,140 @@ fun setProactiveBrief(context: Context, prefs: android.content.SharedPreferences
     }
 }
 
+// ============================================================
+// שעון חכם תוך-יומי: מאמי בודקת מעצמה כל שעה (בשעות הערות) אם יש משהו
+// ששווה להתריע עליו - פגישה שמתקרבת, גשם/מזג אוויר בדרך, משהו דחוף - ורק
+// אז שולחת התראה קצרה ואישית. אם אין כלום, היא שותקת (לא מציקה). היא קודם
+// אוספת נתונים (יומן + מזג אוויר) ואז *מחליטה בעצמה* אם בכלל להתריע.
+// נשלט מהצ'אט ("מהיום תשימי לב במשך היום ותזכירי לי דברים") או מההגדרות.
+// ============================================================
+const val INTRADAY_ID = 770088L
+private const val INTRADAY_INTERVAL_MS = 60L * 60L * 1000L  // בדיקה כל שעה
+private const val INTRADAY_START_HOUR = 7                    // לא מפריעים בלילה
+private const val INTRADAY_END_HOUR = 23
+
+fun isIntradayOn(prefs: android.content.SharedPreferences) = prefs.getBoolean("intraday_on", false)
+
+fun scheduleIntraday(context: Context) {
+    val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    try {
+        am.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            System.currentTimeMillis() + INTRADAY_INTERVAL_MS,
+            schedPendingIntent(context, INTRADAY_ID)
+        )
+    } catch (e: Exception) {
+    }
+}
+
+fun setIntradayWatch(context: Context, prefs: android.content.SharedPreferences, on: Boolean) {
+    prefs.edit().putBoolean("intraday_on", on).apply()
+    cancelSchedAction(context, INTRADAY_ID)
+    if (on) scheduleIntraday(context)
+}
+
+private fun withinActiveHours(): Boolean {
+    val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    return h in INTRADAY_START_HOUR until INTRADAY_END_HOUR
+}
+
+// הרכבת פרמטרי המנוע וקריאה ל-AI, משותף לפעולות הרקע.
+private fun askAIBrief(context: Context, prefs: android.content.SharedPreferences, userText: String): Parsed {
+    val key = loadApiKey(prefs)
+    val facts = loadFacts(prefs)
+    val device = deviceInfo(context)
+    val engine = prefs.getString("ai_engine", "groq") ?: "groq"
+    val claudeKey = loadApiKey(prefs, "claude_api_key")
+    val claudeModel = prefs.getString("claude_model", CLAUDE_HAIKU_MODEL) ?: CLAUDE_HAIKU_MODEL
+    val nvidiaKey = loadApiKey(prefs, "nvidia_api_key")
+    val nvidiaModel = prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL
+    val engineOrder = prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq"
+    val raw = askAI(emptyList(), userText, key, facts, device, "", engine, claudeKey, claudeModel, nvidiaKey, nvidiaModel, engineOrder)
+    return parseReply(raw)
+}
+
+// מריצה כלי איסוף-נתונים ברקע. weather ו-calendar_list מטופלים ישירות
+// (הם מטופלים אחרת ב-UI), כל השאר דרך runAction.
+private fun runToolForIntraday(context: Context, prefs: android.content.SharedPreferences, a: MamiAction): String {
+    return when (a.type) {
+        "weather" -> fetchWeather(a.city, a.day)
+        "calendar_list", "calendar_day" -> {
+            val acc = googleSignedInAccount(context) ?: return "לא מחוברת ליומן גוגל"
+            val token = googleAccessToken(context, acc, CALENDAR_SCOPE) ?: return "אין גישה ליומן גוגל"
+            val events = calendarUpcomingEvents(token)
+            if (events.isEmpty()) "אין אירועים קרובים ביומן" else events.joinToString("\n") { "• " + it.summary + " — " + it.start }
+        }
+        else -> runAction(context, a)
+    }
+}
+
+// הבדיקה התוך-יומית: שני שלבים - איסוף נתונים, ואז החלטה אם להתריע.
+private fun runIntradayCheck(context: Context, prefs: android.content.SharedPreferences): String {
+    val gatherPrompt =
+        "זו בדיקה יזומה תוך-יומית שאת מריצה מעצמך כדי לשים לב אם יש משהו שכדאי להזכיר למשתמש. " +
+        "בשלב הזה רק אספי נתונים: החזירי actions עם calendar_list (אירועים קרובים ביומן) ו-weather (city לפי העיר של המשתמש מהזיכרון, day=today). בלי טקסט."
+    val p1 = try { askAIBrief(context, prefs, gatherPrompt) } catch (e: Exception) { return "[QUIET]" }
+    val gathered = StringBuilder()
+    for (a in p1.actions.take(4)) {
+        try {
+            gathered.append(describe(a)).append(": ").append(runToolForIntraday(context, prefs, a)).append("\n")
+        } catch (e: Exception) {
+        }
+    }
+    if (gathered.isBlank()) return "[QUIET]"
+    val now = java.text.SimpleDateFormat("EEEE HH:mm", java.util.Locale("he")).format(java.util.Date())
+    val decidePrompt =
+        "זו בדיקה יזומה תוך-יומית. השעה כעת: $now. הנה מה שנאסף:\n" + gathered.toString().trim() + "\n\n" +
+        "החליטי: האם יש כאן משהו שבאמת מצדיק להפריע למשתמש עכשיו בהתראה - פגישה/אירוע שמתחיל בשעה-שעתיים הקרובות, גשם או מזג אוויר שמתקרב וכדאי להיערך אליו, או משהו דחוף? " +
+        "אם כן - כתבי ב-say התראה קצרה אחת, ידידותית ואישית, בגוף ראשון, משפט או שניים, בלי actions. " +
+        "אם אין שום דבר שמצדיק להפריע - החזירי ב-say בדיוק את המילה [QUIET] ותו לא. אל תמציאי מידע שלא נמסר לך."
+    return try { askAIBrief(context, prefs, decidePrompt).say.trim() } catch (e: Exception) { "[QUIET]" }
+}
+
+private fun notifyIntraday(context: Context, msg: String) {
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val openIntent = Intent(context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    val pi = PendingIntent.getActivity(
+        context, "intraday".hashCode(), openIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val n = Notification.Builder(context, CH_ALERT)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("💡 מאמי שמה לב")
+        .setContentText(msg.take(80))
+        .setStyle(Notification.BigTextStyle().bigText(msg.trim()))
+        .setContentIntent(pi)
+        .setAutoCancel(true)
+        .build()
+    nm.notify("intraday".hashCode(), n)
+}
+
 class ScheduledActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra("id", 0L)
         val prefs = context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
-        val item = loadSchedActions(prefs).firstOrNull { it.id == id } ?: return
         ensureChannels(context)
+
+        // שעון חכם תוך-יומי: מטופל בנפרד (לא נשמר כפעולה מתוזמנת רגילה).
+        if (id == INTRADAY_ID) {
+            if (!isIntradayOn(prefs)) return
+            scheduleIntraday(context)   // חימוש מחדש לשעה הבאה
+            val pending = goAsync()
+            Thread {
+                try {
+                    if (withinActiveHours()) {
+                        val msg = runIntradayCheck(context, prefs)
+                        if (msg.isNotBlank() && !msg.contains("[QUIET]")) notifyIntraday(context, msg)
+                    }
+                } catch (e: Exception) {
+                }
+                pending.finish()
+            }.start()
+            return
+        }
+
+        val item = loadSchedActions(prefs).firstOrNull { it.id == id } ?: return
 
         // חד-פעמית: מסירים מהרשימה. חוזרת: מתזמנים שוב למחר.
         if (item.repeating) {

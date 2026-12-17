@@ -563,14 +563,14 @@ fun MamiScreen() {
         autoBackup()
     }
 
-    fun addMsg(fromUser: Boolean, text: String) {
-        messages = messages + ChatMsg(fromUser, text)
+    fun addMsg(fromUser: Boolean, text: String, chips: List<String> = emptyList()) {
+        messages = messages + ChatMsg(fromUser, text, chips = chips)
         persist()
     }
 
     // הודעה של מאמי עם מפה מוטמעת ו/או תמונה מהרשת בתוך הבועה.
-    fun addRichMsg(text: String, mapQuery: String = "", imageUrl: String = "") {
-        messages = messages + ChatMsg(false, text, mapQuery, imageUrl)
+    fun addRichMsg(text: String, mapQuery: String = "", imageUrl: String = "", weather: String = "") {
+        messages = messages + ChatMsg(false, text, mapQuery, imageUrl, weather)
         persist()
     }
 
@@ -747,6 +747,22 @@ fun MamiScreen() {
                             status = ""
                             if (img != null) addRichMsg(a.text, imageUrl = img)
                             else addMsg(false, "לא מצאתי תמונה שאפשר להציג מהמקור הזה.")
+                        }
+                    }.start()
+                    ""
+                }
+            }
+            "show_weather" -> {
+                val city = a.city.ifBlank { a.query }.trim()
+                if (city.isBlank()) "באיזו עיר להראות את מזג האוויר?"
+                else {
+                    status = "בודקת מזג אוויר..."
+                    Thread {
+                        val w = fetchWeather(city, a.day)
+                        mainHandler.post {
+                            status = ""
+                            if (w.startsWith("מזג האוויר")) addRichMsg("", weather = w)
+                            else addMsg(false, w)
                         }
                     }.start()
                     ""
@@ -1791,7 +1807,7 @@ fun MamiScreen() {
                 parsed.say + "\n\n" + extras.joinToString("\n\n")
             }
             mainHandler.post {
-                addMsg(false, finalText.trim())
+                addMsg(false, finalText.trim(), parsed.chips)
                 if (speak) {
                     if (liveMode && liveSpeakerMuted) {
                         // לייב עם רמקול מושתק: לא מקריאים את התשובה (כתוביות בלבד), אבל
@@ -3551,7 +3567,8 @@ fun MamiScreen() {
                                     val prevUser = messages.subList(0, idx).lastOrNull { it.fromUser }?.text
                                     if (m.mapQuery.isNotBlank()) MapCard(m.mapQuery)
                                     if (m.imageUrl.isNotBlank()) NetworkImageCard(m.imageUrl) { browserUrl = it }
-                                    AssistantText(
+                                    if (m.weather.isNotBlank()) WeatherCard(m.weather)
+                                    if (m.text.isNotBlank()) AssistantText(
                                         text = m.text,
                                         onSpeak = { s ->
                                             try {
@@ -3599,6 +3616,9 @@ fun MamiScreen() {
                                             }
                                         }
                                     )
+                                    if (m.chips.isNotEmpty()) {
+                                        ChipsRow(m.chips) { c -> sendUserText(c, false) }
+                                    }
                                 }
                             }
                             val p = pending

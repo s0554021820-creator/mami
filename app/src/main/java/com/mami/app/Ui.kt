@@ -814,3 +814,85 @@ fun NetworkImageCard(url: String, onOpen: (String) -> Unit) {
         }
     }
 }
+
+// ============================================================
+// כרטיס מזג אוויר בתוך הצ'אט: מפרק את משפט התחזית שמאמי מייצרת ומציג אותו
+// כרטיס נקי עם אמוג'י, טמפרטורה נוכחית, טווח יומי וסיכוי לגשם.
+// ============================================================
+private fun weatherEmoji(desc: String): String = when {
+    desc.contains("סופת") || desc.contains("רעמים") -> "⛈️"
+    desc.contains("שלג") -> "❄️"
+    desc.contains("גשם") || desc.contains("ממטר") || desc.contains("טפטוף") -> "🌧️"
+    desc.contains("ערפל") -> "🌫️"
+    desc.contains("מעונן חלקית") || desc.contains("מעט עננים") -> "⛅"
+    desc.contains("מעונן") || desc.contains("עננ") -> "☁️"
+    desc.contains("בהיר") || desc.contains("שמש") || desc.contains("נקי") -> "☀️"
+    else -> "🌡️"
+}
+
+@Composable
+fun WeatherCard(raw: String) {
+    val s = raw.trim()
+    if (s.isBlank()) return
+    val head = Regex("מזג האוויר ב(.+?):").find(s)?.groupValues?.getOrNull(1)?.trim() ?: ""
+    val desc = Regex(":\\s*([^,]+),").find(s)?.groupValues?.getOrNull(1)?.trim() ?: ""
+    val minT = Regex("בין\\s*(-?\\d+)").find(s)?.groupValues?.getOrNull(1)
+    val maxT = Regex("ל-(-?\\d+)\\s*מעלות").find(s)?.groupValues?.getOrNull(1)
+    val rain = Regex("לגשם\\s*(\\d+)%").find(s)?.groupValues?.getOrNull(1)
+    val cur = Regex("כרגע\\s*(-?\\d+)").find(s)?.groupValues?.getOrNull(1)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(BubbleColor)
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(weatherEmoji(desc), fontSize = 40.sp)
+            Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
+                if (head.isNotBlank()) Text(head, color = TextColor, fontSize = 15.sp)
+                if (desc.isNotBlank()) Text(desc, color = SubColor, fontSize = 13.sp)
+            }
+            if (cur != null) Text("$cur°", color = TextColor, fontSize = 34.sp)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (maxT != null) Text("↑ $maxT°", color = TextColor, fontSize = 14.sp)
+            if (minT != null) Text("↓ $minT°", color = SubColor, fontSize = 14.sp)
+            if (rain != null) Text("💧 $rain%", color = AccentColor, fontSize = 14.sp)
+        }
+    }
+}
+
+// ============================================================
+// שורת צ'יפים (הצעות המשך) מתחת לתשובה: לחיצה שולחת את הטקסט כהודעה חדשה.
+// נגללת לצדדים אם יש כמה. מאמי מחליטה מתי להציע אותם.
+// ============================================================
+@Composable
+fun ChipsRow(chips: List<String>, onTap: (String) -> Unit) {
+    if (chips.isEmpty()) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(top = 8.dp)
+    ) {
+        for (c in chips) {
+            val label = c.trim()
+            if (label.isBlank()) continue
+            Box(
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(1.dp, AccentColor, RoundedCornerShape(20.dp))
+                    .clickable { onTap(label) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(label, color = AccentColor, fontSize = 13.sp)
+            }
+        }
+    }
+}
