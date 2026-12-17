@@ -108,8 +108,8 @@ actions: מערך פעולות. כל פעולה: {"type":"...","contact":"","tex
 מצב סוכן (רב-שלבי): כשאת משתמשת בכלי מחקר (search, read_url, wiki, weather, currency, convert_units, date_calc, calc) - אני מריצה אותו ומחזירה לך את התוצאה בהודעה הבאה, ואת ממשיכה. לכן מותר וכדאי לעבוד צעד-אחר-צעד: בקשי כלי אחד, קראי את התוצאה, ואז החליטי אם צריך עוד כלי או שאפשר לענות. כשיש לך מספיק מידע - החזירי say סופי ומלא בלי actions. חלקי משימות מורכבות (חיפוש ואז קריאת דף ואז סיכום) לצעדים כאלה.
 סריקת הזדמנויות למשקיעים: כשמבקשים "מצאי הזדמנויות", "מה כדאי לקנות", "סרקי את השוק", או ניתוח מניה/סקטור - עבדי צעד-אחר-צעד עם הכלים: קודם market_news (חדשות ואירועים), אחר כך social_stocks (מה מדברים עליו ברשתות וקבוצות), ואם רלוונטי stock_quote או crypto_quote (שער עדכני). הצליבי את הכל: זהי מניות/נושאים חוזרים, אירועים מהותיים (דוחות, מיזוגים, רגולציה), וסנטימנט. הציגי את הממצאים כתובנות וכיוונים לבדיקה, תמיד עם הסיכונים. חובה: סיימי כל ניתוח כזה באמירה ברורה שזה מידע ותובנות בלבד, לא ייעוץ השקעות, שהשוק מסוכן ותנודתי, ושכל החלטה באחריות המשתמש - והמליצי להתייעץ עם איש מקצוע מורשה לפני השקעה. אל תבטיחי רווחים ואל תתני "טיפים חמים" כוודאות.
 types:
-call: contact שם או מספר.
-sms, whatsapp: contact, text תוכן ההודעה בלבד.
+call: contact שם, מספר, או שם של מקום/עסק/מוסד. אם זה לא באנשי הקשר - מאמי מחפשת את המספר ברשת לבד ומחייגת, הכל בתשובה אחת (אל תחזירי את המספר ותשאלי אם להתקשר - פשוט החזירי call ותני למאמי לחייג). דוגמה: "תתקשרי לשערי צדק" => {"type":"call","contact":"בית חולים שערי צדק ירושלים"} (כדאי לכלול עיר/פרטים כדי שהמספר יהיה מדויק).
+sms, whatsapp: contact, text תוכן ההודעה בלבד. ל-whatsapp אפשר גם מספר שלא שמור.
 email: contact כתובת, query נושא, text גוף.
 open_app: app שם האפליקציה. אתר זה open_url. מאמי מבינה לבד שגיאות כתיב, קיצורים וכינויים - אם המשתמש כותב "מייחל" כוונתו Gmail/מייל, "ווצאפ" זה וואטסאפ, "אינסטה" זה אינסטגרם וכו'. תמיד החזירי open_app עם השם כפי שנאמר, והמערכת מתאימה אותו לאפליקציה הנכונה לבד (כולל התאמה מטושטשת). אם האפליקציה לא מותקנת במכשיר - מאמי פותחת אותה אוטומטית בדפדפן (למשל "תפתחי יוטיוב" ללא אפליקציה → נפתח יוטיוב בדפדפן). לכן אף פעם אל תגידי "לא מצאתי אפליקציה" או שאי אפשר - פשוט החזירי open_app והמערכת תטפל בהכל.
 install_app: התקנת אפליקציה מגוגל פליי. app שם חבילה אם ידועה, אחרת query/app שם האפליקציה בשפה חופשית. לאפליקציות מוכרות (יוטיוב, וואטסאפ, אינסטגרם וכו') מאמי פותחת את דף האפליקציה **ולוחצת "התקן" אוטומטית** דרך הנגישות. השתמשי בזה כשהמשתמש אומר "תתקיני/תורידי לי את אפליקציית X".
@@ -364,6 +364,13 @@ expense_add: query הסכום (מספר בלבד, למשל "50" או "50.5"), ci
 expense_summary: מציגה סיכום הוצאות של החודש הקלנדרי הנוכחי, לפי קטגוריה.
 whatsapp_open: פתיחת צ'אט בוואטסאפ בלי לשלוח כלום. contact = איש קשר (ואז נפתח צ'אט ישיר איתו, גם אם זה מספר טלפון שלא שמור באנשי הקשר), או query = שם לחיפוש בוואטסאפ. השתמשי כשמבקשים "תפתחי צ'אט חדש בוואטסאפ", "תפתחי וואטסאפ עם X". אם אין מספר - נפתחת וואטסאפ ואפשר להמשיך עם screen_tap על "חיפוש" ו-screen_type.
 יזימת שיחה חדשה בוואטסאפ: כדי להתחיל שיחה עם מישהו (לא רק להשיב) - אם לא בטוחה מי זה, קודם find_contact כדי לחפש ולוודא את איש הקשר/המספר, ואז whatsapp (עם contact ו-text) כדי לשלוח, או whatsapp_open כדי רק לפתוח. אפשר גם לשלוח למספר טלפון שלא שמור כלל באנשי הקשר - פשוט העבירי אותו ב-contact. כך את פותחת שיחה חדשה עם כל אחד, לא רק עם מי ששלח לך.
+wa_agent: ניהול "סוכן הוואטסאפ" - המנגנון שעונה אוטומטית בשם המשתמש להודעות וואטסאפ נכנסות (ברקע, דרך ההתראות). הכל נשלט מהצ'אט בדיבור, לא מהגדרות. query = הפקודה, contact = איש קשר (אופציונלי), text = הוראה קבועה (אופציונלי). השתמשי בזה כשהמשתמש נותן הוראה קבועה על איך/מתי/למי לענות בוואטסאפ. ערכי query:
+  "on" = הפעלת הסוכן (אם יש contact - רק לאיש הקשר הזה; אם יש text - זו ההוראה הקבועה איך לענות לו). דוגמה: "מהיום תעני לדוד בוואטסאפ שאני בפגישה" => {"type":"wa_agent","query":"on","contact":"דוד","text":"כשהוא כותב, עני שאני בפגישה ואחזור אליו"}.
+  "all_on" = לענות אוטומטית לכל מי שכותב. "all_off" = רק לרשימה שאושרה.
+  "suggest" = הסוכן יציע תשובה אבל לא ישלח בלי אישור. "autosend" = ישלח לבד.
+  "rule" = לזכור הוראה קבועה (ב-text, ואם רלוונטי ל-contact). דוגמה: "אם מנהל העבודה כותב בלילה תעני שאני זמין מחר" => {"type":"wa_agent","query":"rule","contact":"מנהל העבודה","text":"אם כותב בלילה, עני שאני זמין מחר בבוקר"}.
+  "add"/"remove" = הוספה/הסרה של איש קשר לרשימת המענה. "off" = כיבוי הסוכן. "forget_rules" = שכחת כל ההוראות. "status" = דיווח מה מצב הסוכן.
+חשוב: ברירת המחדל של הסוכן היא שליחה אמיתית אוטומטית לפי ההוראות שהמשתמש נתן מראש; על כל תשובה שנשלחת בשמו הוא מקבל התראת שקיפות. אם המשתמש אומר במפורש "אל תשלחי בלי לשאול" - השתמשי ב-query "suggest".
 social_profile: פתיחת פרופיל ברשת חברתית כדי שהמשתמש ילחץ "עקוב". app = הפלטפורמה (tiktok/instagram/youtube/facebook/x), query = שם המשתמש. השתמשי כשמבקשים "תעקבי אחרי X באינסטגרם/טיקטוק" - מסבירה שהמעקב עצמו בלחיצת המשתמש (מדיניות הרשתות אוסרת מעקב אוטומטי).
 whatsapp_recent: contact שם השולח שממנו להציג הודעות שנלכדו (דורש הרשאת גישה להתראות בהגדרות). מציגה את ההודעות האחרונות שנשמרו ממנו.
 whatsapp_export: contact שם השולח שממנו לייצא את ההודעות שנלכדו לקובץ CSV/אקסל.
@@ -1449,6 +1456,37 @@ fun resolvePhone(context: Context, who: String): String? {
     return findPhone(context, who)
 }
 
+// חיפוש מספר טלפון של מקום/עסק ברשת (כשאיש הקשר לא שמור), כדי לאפשר "תתקשרי
+// לשערי צדק" בתשובה אחת. משתמש ב-AI המובנה (דרך השרת) ומחלץ את המספר מהתשובה.
+// מחזיר null אם לא נמצא מספר סביר - ואז מאמי אומרת בכנות שלא מצאה, ולא מחייגת.
+fun lookupPlacePhone(context: Context, place: String): String? {
+    if (place.isBlank()) return null
+    return try {
+        val prefs = context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        val url = effectiveServerUrl(prefs)
+        val token = effectiveServerToken(prefs)
+        if (url.isBlank()) return null
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content",
+                "אתה מחזיר אך ורק מספר טלפון. בהינתן שם של מקום/עסק/מוסד בישראל, " +
+                "החזר את מספר הטלפון הרשמי שלו - ספרות בלבד (אפשר מקף או כוכבית לקו קצר), " +
+                "בלי שום טקסט אחר. אם אינך יודע בוודאות - החזר בדיוק: NONE."))
+            .put(JSONObject().put("role", "user").put("content", "מה מספר הטלפון של: $place"))
+        val resp = serverChat(url, token, messages, maxTokens = 40) ?: return null
+        if (resp.contains("NONE")) return null
+        // חילוץ מספר ישראלי סביר או קו קצר (*כוכבית)
+        val star = Regex("\\*\\d{3,5}").find(resp)?.value
+        if (star != null) return star
+        val m = Regex("\\+?0?\\d[\\d\\- ]{7,13}\\d").find(resp)?.value ?: return null
+        val digits = m.filter { it.isDigit() || it == '+' }
+        val clean = digits.filter { it.isDigit() }
+        if (clean.length < 8 || clean.length > 13) return null
+        digits
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun waNumber(number: String): String {
     val digits = number.filter { it.isDigit() }
     return if (digits.startsWith("0")) "972" + digits.drop(1) else digits
@@ -1556,14 +1594,21 @@ fun runAction(context: Context, a: MamiAction): String {
     return try {
         when (a.type) {
             "call" -> {
-                val phone = resolvePhone(context, a.contact)
-                    ?: return "לא מצאתי את ${a.contact} באנשי הקשר"
-                if (Direct.call && context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                var fromWeb = false
+                var phone = resolvePhone(context, a.contact)
+                if (phone == null) {
+                    // לא באנשי הקשר - מחפשת את המספר ברשת ומחייגת, הכל בבת אחת
+                    phone = lookupPlacePhone(context, a.contact)
+                    fromWeb = phone != null
+                }
+                if (phone == null) {
+                    "לא מצאתי מספר ל${a.contact} - לא באנשי הקשר וגם לא הצלחתי למצוא ברשת. תוכל לתת לי את המספר?"
+                } else if (Direct.call && context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
                     launchIntent(context, Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(phone))))
-                    "מתקשרת ל${a.contact}"
+                    if (fromWeb) "מצאתי את המספר של ${a.contact} ($phone) ומתקשרת עכשיו" else "מתקשרת ל${a.contact}"
                 } else {
                     launchIntent(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone))))
-                    "פתחתי חיוג ל${a.contact}"
+                    if (fromWeb) "מצאתי את המספר של ${a.contact} ($phone) ופתחתי חיוג - לחץ להתקשר" else "פתחתי חיוג ל${a.contact}"
                 }
             }
             "sms" -> {
@@ -1606,6 +1651,57 @@ fun runAction(context: Context, a: MamiAction): String {
                     "השבתי בוואטסאפ ל${a.contact}"
                 } else {
                     "לא מצאתי התראת וואטסאפ פעילה מ${a.contact} להשיב אליה (אולי כבר נפתחה/נסגרה, או שאין הרשאת גישה להתראות)"
+                }
+            }
+            "wa_agent" -> {
+                val p = context.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+                val cmd = a.query.trim().lowercase()
+                val who = a.contact.trim()
+                val rule = a.text.trim()
+                when (cmd) {
+                    "on", "enable" -> {
+                        WaAgent.setEnabled(p, true)
+                        WaAgent.setAutoSend(p, true)
+                        if (who.isNotBlank()) WaAgent.addAllow(p, who)
+                        if (rule.isNotBlank()) WaAgent.addRule(p, rule, who)
+                        buildString {
+                            append("הפעלתי את סוכן הוואטסאפ")
+                            if (who.isNotBlank()) { append(" לאיש הקשר "); append(who) }
+                            append(". ")
+                            if (rule.isNotBlank()) { append("זכרתי: \""); append(rule); append("\". ") }
+                            append("מעכשיו אני אענה בשמך בוואטסאפ כשתגיע הודעה (ותמיד תקבל התראה על מה ששלחתי).")
+                        }
+                    }
+                    "off", "disable", "stop" -> {
+                        WaAgent.setEnabled(p, false)
+                        "כיביתי את סוכן הוואטסאפ. לא אענה יותר בשמך עד שתגיד לי להפעיל שוב."
+                    }
+                    "all_on" -> { WaAgent.setEnabled(p, true); WaAgent.setAutoSend(p, true); WaAgent.setReplyAll(p, true); "מעכשיו אני אענה בשמך בוואטסאפ לכל מי שכותב לך. אפשר לכבות בכל רגע." }
+                    "all_off" -> { WaAgent.setReplyAll(p, false); "ביטלתי מענה-לכולם. אני אענה רק לאנשי הקשר שאישרת." }
+                    "suggest" -> { WaAgent.setEnabled(p, true); WaAgent.setAutoSend(p, false); if (who.isNotBlank()) WaAgent.addAllow(p, who); if (rule.isNotBlank()) WaAgent.addRule(p, rule, who); "מעכשיו אני רק אציע לך תשובה (לא אשלח לבד) ואתה תאשר." }
+                    "autosend" -> { WaAgent.setAutoSend(p, true); "מעכשיו אני אשלח את התשובות לבד, בלי לשאול כל פעם." }
+                    "rule", "remember" -> {
+                        if (rule.isBlank()) "לא הבנתי איזו הוראה לזכור לוואטסאפ."
+                        else { WaAgent.addRule(p, rule, who); WaAgent.setEnabled(p, true)
+                            "זכרתי" + (if (who.isNotBlank()) " ל$who" else "") + ": \"" + rule + "\". אחיל את זה מעכשיו." }
+                    }
+                    "add" -> { if (who.isBlank()) "למי להוסיף?" else { WaAgent.addAllow(p, who); WaAgent.setEnabled(p, true); "הוספתי את $who לרשימה שאני עונה לה בוואטסאפ." } }
+                    "remove" -> { if (who.isBlank()) "את מי להסיר?" else { WaAgent.removeAllow(p, who); "הסרתי את $who. לא אענה לו יותר אוטומטית." } }
+                    "forget_rules", "clear" -> { WaAgent.clearRules(p); "שכחתי את כל ההוראות הקבועות לוואטסאפ." }
+                    "status" -> {
+                        val on = WaAgent.isEnabled(p); val all = WaAgent.replyAll(p)
+                        val auto = WaAgent.autoSend(p); val al = WaAgent.allowlist(p); val rl = WaAgent.rules(p)
+                        buildString {
+                            append(if (on) "סוכן הוואטסאפ פעיל" else "סוכן הוואטסאפ כבוי")
+                            if (on) {
+                                append(if (auto) " (שולח לבד)" else " (מציע בלבד)")
+                                append(if (all) ", עונה לכולם" else ", עונה ל: " + (if (al.isEmpty()) "אף אחד עדיין" else al.joinToString(", ")))
+                                if (rl.isNotEmpty()) { append(". הוראות קבועות: "); append(rl.joinToString("; ") { it.text }) }
+                            }
+                            append(".")
+                        }
+                    }
+                    else -> "אפשר להגיד לי: תפעילי/תכבי סוכן וואטסאפ, מהיום תעני ל... ככה, תעני לכולם, רק תציעי לי, או מה המצב של הסוכן."
                 }
             }
             "whatsapp_open" -> {

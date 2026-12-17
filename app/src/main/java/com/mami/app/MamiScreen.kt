@@ -493,6 +493,7 @@ fun MamiScreen() {
     var waAllow by remember { mutableStateOf(WaAgent.allowlist(prefs)) }
     var waAllowInput by remember { mutableStateOf("") }
     var waAgentLog by remember { mutableStateOf(WaAgent.log(prefs)) }
+    var waRules by remember { mutableStateOf(WaAgent.rules(prefs)) }
     var agentMode by remember { mutableStateOf(prefs.getBoolean("agent_mode", true)) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
     var attachedFile by remember { mutableStateOf<File?>(null) }
@@ -623,9 +624,14 @@ fun MamiScreen() {
     }
 
     fun runOne(a: MamiAction) {
-        // פעולות GitHub שמבצעות כתיבה דורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
-        if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send") {
-            status = if (a.type == "telegram_send") "שולחת בטלגרם..." else "עובדת מול GitHub..."
+        // פעולות שדורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
+        // call נכלל כי כשאיש הקשר לא שמור מאמי מחפשת את המספר ברשת לפני החיוג.
+        if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send" || a.type == "call") {
+            status = when (a.type) {
+                "telegram_send" -> "שולחת בטלגרם..."
+                "call" -> "מחייגת..."
+                else -> "עובדת מול GitHub..."
+            }
             Thread {
                 val res = runAction(context, a)
                 mainHandler.post {
@@ -4226,6 +4232,31 @@ fun MamiScreen() {
                         "את וואטסאפ. עובד דרך הרשאת \"גישה להתראות\", ורק כל עוד ההתראה פעילה.",
                         color = SubColor, fontSize = 12.sp
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "הכי פשוט: פשוט תגידי לי בצ'אט! למשל \"מהיום תעני לדוד בוואטסאפ שאני בפגישה\", " +
+                        "\"תעני לכולם\", \"רק תציעי לי תשובה\", או \"תכבי את סוכן הוואטסאפ\". " +
+                        "המתגים כאן הם רק קיצור - אני אזכור כל הוראה שתיתני לי.",
+                        color = AccentColor, fontSize = 12.sp
+                    )
+                    if (waRules.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("הוראות קבועות שנתת לי:", color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        for ((i, r) in waRules.withIndex()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    (if (r.contact.isNotBlank()) "(" + r.contact + ") " else "") + r.text,
+                                    color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 3.dp)
+                                )
+                                Text(
+                                    "✕", color = SubColor, fontSize = 15.sp,
+                                    modifier = Modifier
+                                        .clickable { waRules = WaAgent.removeRule(prefs, i) }
+                                        .padding(8.dp)
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     SettingsSwitch("הפעלת סוכן וואטסאפ", waAgentOn) {
                         waAgentOn = it

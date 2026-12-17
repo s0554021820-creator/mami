@@ -36,6 +36,7 @@ object WaAgent {
     const val PREF_AUTOSEND = "wa_agent_autosend"
     const val PREF_ALL = "wa_agent_all_contacts"
     const val PREF_LOG = "wa_agent_log"
+    const val PREF_RULES = "wa_agent_rules"
     private const val CH = "mami_wa_agent"
 
     const val DEFAULT_PERSONA =
@@ -74,6 +75,71 @@ object WaAgent {
         names.map { it.trim() }.filter { it.isNotBlank() }.distinct().forEach { arr.put(it) }
         p.edit().putString(PREF_ALLOW, arr.toString()).apply()
     }
+
+    // --- שליטה מהצ'אט (לא מההגדרות): מאמי מפעילה/מכבה ומוסיפה הוראות בדיבור ---
+    fun setEnabled(p: SharedPreferences, on: Boolean) =
+        p.edit().putBoolean(PREF_ENABLED, on).apply()
+
+    fun setAutoSend(p: SharedPreferences, on: Boolean) =
+        p.edit().putBoolean(PREF_AUTOSEND, on).apply()
+
+    fun setReplyAll(p: SharedPreferences, on: Boolean) =
+        p.edit().putBoolean(PREF_ALL, on).apply()
+
+    fun addAllow(p: SharedPreferences, name: String): List<String> {
+        val list = (allowlist(p) + name.trim()).filter { it.isNotBlank() }.distinct()
+        setAllowlist(p, list)
+        return list
+    }
+
+    fun removeAllow(p: SharedPreferences, name: String): List<String> {
+        val n = name.trim()
+        val list = allowlist(p).filter { !(it.equals(n, true) || it.contains(n, true) || n.contains(it, true)) }
+        setAllowlist(p, list)
+        return list
+    }
+
+    // הוראות קבועות שהמשתמש נתן בצ'אט ("מהיום תעני ל... ככה", "בשעה הזו", "אם הוא
+    // עונה ככה תעני ככה"). נשמרות כטקסט חופשי בדיוק כפי שנאמרו, ומוזנות ל-AI בזמן
+    // חיבור התשובה כדי שהוא יחיל אותן לפי הזמן ואיש הקשר.
+    data class Rule(val text: String, val contact: String, val ts: Long)
+
+    fun rules(p: SharedPreferences): List<Rule> {
+        return try {
+            val arr = JSONArray(p.getString(PREF_RULES, "[]") ?: "[]")
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Rule(o.optString("text"), o.optString("contact"), o.optLong("ts"))
+            }.filter { it.text.isNotBlank() }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveRules(p: SharedPreferences, list: List<Rule>) {
+        val arr = JSONArray()
+        for (r in list.takeLast(40)) {
+            arr.put(JSONObject().put("text", r.text).put("contact", r.contact).put("ts", r.ts))
+        }
+        p.edit().putString(PREF_RULES, arr.toString()).apply()
+    }
+
+    fun addRule(p: SharedPreferences, text: String, contact: String = ""): List<Rule> {
+        val t = text.trim()
+        if (t.isBlank()) return rules(p)
+        val list = rules(p) + Rule(t, contact.trim(), System.currentTimeMillis())
+        saveRules(p, list)
+        return list
+    }
+
+    fun removeRule(p: SharedPreferences, index: Int): List<Rule> {
+        val list = rules(p).toMutableList()
+        if (index in list.indices) list.removeAt(index)
+        saveRules(p, list)
+        return list
+    }
+
+    fun clearRules(p: SharedPreferences) = p.edit().putString(PREF_RULES, "[]").apply()
 
     data class LogEntry(val sender: String, val incoming: String, val reply: String, val ts: Long, val sent: Boolean)
 
@@ -178,6 +244,17 @@ object WaAgent {
             .takeLast(6)
             .joinToString("\n") { "- " + it.text }
 
+        // הוראות קבועות שרלוונטיות לאיש הקשר הזה (או כלליות)
+        val activeRules = rules(p).filter {
+            it.contact.isBlank() || sender.contains(it.contact, true) || it.contact.contains(sender, true)
+        }
+        val nowStr = try {
+            val cal = java.util.Calendar.getInstance()
+            val days = arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")
+            val d = days[(cal.get(java.util.Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
+            String.format("%02d:%02d, יום %s", cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE), d)
+        } catch (e: Exception) { "" }
+
         val system = buildString {
             append("את הסוכן האוטומטי של מאמי שעונה בוואטסאפ בשם בעל/ת המכשיר, לאיש הקשר \"")
             append(sender)
@@ -185,7 +262,18 @@ object WaAgent {
             append("בלי לציין שאת בוט או AI. ")
             append("אם ההודעה עוסקת בנושאים אינטימיים או בנושאים הקשורים לנשיות - אל תנסחי תשובה כלל, החזירי בדיוק: [SKIP]. ")
             append("אם אינך יודעת פרט אישי או שההודעה דורשת החלטה אישית/כספית - אמרי בקצרה שתעבירי לבעל/ת הטלפון. ")
-            append("הוראות מבעל/ת המכשיר: ")
+            if (nowStr.isNotBlank()) { append("השעה כעת: "); append(nowStr); append(". ") }
+            if (activeRules.isNotEmpty()) {
+                append("\n\nהנחיות קבועות שבעל/ת המכשיר נתן/ה לך בצ'אט - החילי אותן בדיוק, לפי השעה ולפי מי כותב. ")
+                append("אם הנחיה אומרת לא לענות עכשיו, או לא לענות לאיש קשר הזה, או שהשעה לא מתאימה - החזירי בדיוק [SKIP] ותו לא:\n")
+                activeRules.forEach { r ->
+                    append("- ")
+                    if (r.contact.isNotBlank()) { append("(ל"); append(r.contact); append(") ") }
+                    append(r.text)
+                    append("\n")
+                }
+            }
+            append("\nהוראות סגנון כלליות: ")
             append(persona(p))
         }
 
