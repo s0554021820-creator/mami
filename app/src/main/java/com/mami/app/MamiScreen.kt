@@ -228,7 +228,7 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: Str
 fun voiceMoodHint(rms: List<Float>, durMs: Long, text: String): String {
     if (rms.size < 3 || durMs < 400) return ""
     val avg = rms.average()
-    val peak = rms.maxOrNull() ?: avg
+    val peak: Double = (rms.maxOrNull()?.toDouble()) ?: avg
     val words = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     val secs = durMs / 1000.0
     val wps = if (secs > 0.2) words / secs else 0.0
