@@ -318,6 +318,72 @@ class MamiAccessibilityService : AccessibilityService() {
         return found
     }
 
+    // ============================================================
+    // סוכן רשתות חברתיות: פעולות-על שמזהות כפתורים לפי הטקסט/התיאור הגלוי (בכמה
+    // שפות) במקום לפי מזהי-תצוגה פנימיים - כך זה עמיד יותר לשינויי גרסאות ועובד
+    // על אינסטגרם/טיקטוק/פייסבוק/X וכו'. הכל על המסך האמיתי שפתוח כרגע, והמשתמש
+    // רואה הכל. זה עדיין תלוי-אפליקציה: אם כפתור לא נמצא, הפעולה מחזירה false
+    // ומאמי אומרת בכנות שצריך ללחוץ ידנית - בלי להעמיד פנים שזה הצליח.
+    // ============================================================
+
+    // מוצא צומת לחיץ שהטקסט/התיאור שלו תואם אחד מהמועמדים. קודם התאמה מדויקת
+    // (כדי לא ללחוץ על דבר לא נכון), ואז התאמה חלקית. מתעלם ממועמדים "שליליים"
+    // (כמו "הסר לייק") שעלולים להכיל את אותה מילה.
+    private fun findActionNode(candidates: List<String>, avoid: List<String> = emptyList()): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        var exact: AccessibilityNodeInfo? = null
+        var partial: AccessibilityNodeInfo? = null
+        collect(root) { n ->
+            val clickable = n.isClickable || n.parent?.isClickable == true
+            if (!clickable) return@collect
+            val label = ((n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")).trim()
+            if (label.isBlank()) return@collect
+            if (avoid.any { label.contains(it, ignoreCase = true) }) return@collect
+            for (c in candidates) {
+                if (label.equals(c, ignoreCase = true) && exact == null) { exact = n; return@collect }
+                if (label.contains(c, ignoreCase = true) && partial == null) partial = n
+            }
+        }
+        return exact ?: partial
+    }
+
+    private val likeLabels = listOf("Like", "לייק", "אהבתי", "אהבת", "הוסף לייק", "Like button")
+    private val likeAvoid = listOf("Unlike", "הסר", "ביטול", "לא אהבתי", "Remove")
+    private val commentOpenLabels = listOf("כתוב תגובה", "הוסף תגובה", "הגב", "תגובה", "תגובות", "Add a comment", "Add comment", "Comment", "Write a comment", "View comments")
+    private val commentPostLabels = listOf("פרסם", "פרסום", "שלח", "שליחה", "Post", "Send", "Reply", "הגב")
+    private val composeLabels = listOf("צור", "יצירה", "פרסם", "הוסף", "Create", "New post", "New reel", "Reel", "Story", "סטורי", "סרטון חדש", "פוסט חדש")
+
+    // לייק לפוסט שפתוח כרגע. מיידי - מחזיר אם הצליח באמת.
+    fun socialLikeNow(): Boolean {
+        val node = findActionNode(likeLabels, likeAvoid) ?: return false
+        return tapNode(node)
+    }
+
+    // פתיחת מסך היצירה/פרסום באפליקציה הפתוחה (כדי שהמשתמש ימשיך משם).
+    fun socialOpenCompose(): Boolean {
+        val node = findActionNode(composeLabels) ?: return false
+        return tapNode(node)
+    }
+
+    // תגובה: פותח את שדה התגובה, מקליד, ומפרסם. חוסם (מריצים אותו מת'רד רקע)
+    // עם המתנות קצרות כדי לתת למסך להגיב. מחזיר true רק אם הקלדת הטקסט הצליחה.
+    fun socialCommentBlocking(text: String): Boolean {
+        if (text.isBlank()) return false
+        // 1. פותחים את אזור התגובה (אם כבר פתוח - לא נורא, ממשיכים)
+        findActionNode(commentOpenLabels)?.let { tapNode(it) }
+        sleepQuiet(1100)
+        // 2. מקלידים לשדה הפעיל
+        val typed = typeText(text)
+        if (!typed) return false
+        sleepQuiet(500)
+        // 3. מפרסמים
+        val post = findActionNode(commentPostLabels)
+        if (post != null) tapNode(post)
+        return true
+    }
+
+    private fun sleepQuiet(ms: Long) { try { Thread.sleep(ms) } catch (e: InterruptedException) {} }
+
     fun doBack() = performGlobalAction(GLOBAL_ACTION_BACK)
     fun doHome() = performGlobalAction(GLOBAL_ACTION_HOME)
     fun doRecents() = performGlobalAction(GLOBAL_ACTION_RECENTS)

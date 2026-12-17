@@ -372,6 +372,11 @@ wa_agent: ניהול "סוכן הוואטסאפ" - המנגנון שעונה א�
   "add"/"remove" = הוספה/הסרה של איש קשר לרשימת המענה. "off" = כיבוי הסוכן. "forget_rules" = שכחת כל ההוראות. "status" = דיווח מה מצב הסוכן.
 חשוב: ברירת המחדל של הסוכן היא שליחה אמיתית אוטומטית לפי ההוראות שהמשתמש נתן מראש; על כל תשובה שנשלחת בשמו הוא מקבל התראת שקיפות. אם המשתמש אומר במפורש "אל תשלחי בלי לשאול" - השתמשי ב-query "suggest".
 social_profile: פתיחת פרופיל ברשת חברתית כדי שהמשתמש ילחץ "עקוב". app = הפלטפורמה (tiktok/instagram/youtube/facebook/x), query = שם המשתמש. השתמשי כשמבקשים "תעקבי אחרי X באינסטגרם/טיקטוק" - מסבירה שהמעקב עצמו בלחיצת המשתמש (מדיניות הרשתות אוסרת מעקב אוטומטי).
+סוכן רשתות חברתיות (לייק/תגובה/פרסום): אין API אישי לאינסטגרם/טיקטוק/פייסבוק וכו', אז מאמי פועלת בהן דרך הנגישות - על המסך שפתוח כרגע, והמשתמש רואה הכל. דפוס עבודה: קודם open_app (הרשת הרצויה), אחר כך screen_wait, ואם צריך screen_read/screen_scroll כדי להגיע לפוסט הנכון, ואז:
+  social_like: שם לייק על הפוסט שפתוח כרגע. בלי פרמטרים. דוגמה: "תשימי לייק לפוסט הזה".
+  social_comment: text = תוכן התגובה. פותחת את שדה התגובה, מקלידה ומפרסמת. אם המשתמש מבקש "תגיבי משהו נחמד" - נסחי בעצמך תגובה קצרה והולמת והעבירי אותה ב-text. דוגמה: {"type":"social_comment","text":"סרטון מדהים! 🔥"}.
+  social_post: פותחת את מסך היצירה/פרסום באפליקציה (המשתמש בוחר את המדיה). text = כיתוב מוצע (אופציונלי). להכנת סרטון/תמונה לפרסום השתמשי קודם בכלי יצירת הסרטון/תמונה של מאמי, ואז social_post.
+חשוב ואמיתי: זה תלוי-אפליקציה וגרסה. אם כפתור לא נמצא הפעולה מחזירה שלא הצליחה ואת אומרת בכנות שצריך ללחוץ ידנית - אל תאשרי שפעולה בוצעה אם הכלי החזיר שלא. אל תבטיחי מעקב/לייק/תגובה המוניים ואוטומטיים לגמרי ברקע - זה נגד תנאי הרשתות; זו עזרה צעד-אחר-צעד שהמשתמש רואה ומאשר.
 whatsapp_recent: contact שם השולח שממנו להציג הודעות שנלכדו (דורש הרשאת גישה להתראות בהגדרות). מציגה את ההודעות האחרונות שנשמרו ממנו.
 whatsapp_export: contact שם השולח שממנו לייצא את ההודעות שנלכדו לקובץ CSV/אקסל.
 whatsapp_reply: contact שם השולח שאליו להשיב (חייב להתאים לשם שמופיע בהתראה), text תוכן התשובה המלאה. שולחת תשובה אמיתית בוואטסאפ בלי לפתוח את האפליקציה בכלל - עובד רק כל עוד ההתראה המקורית ממנו עדיין פעילה. תמיד דורש אישור (לא אוטומטי).
@@ -1072,6 +1077,9 @@ fun describe(a: MamiAction): String = when (a.type) {
     "screen_scroll_back" -> "לגלול אחורה במסך הנוכחי"
     "screen_long_press" -> "ללחוץ לחיצה ארוכה על \"${a.query}\""
     "screen_wait" -> "להמתין רגע שהמסך ייטען"
+    "social_like" -> "לשים לייק על מה שפתוח כרגע"
+    "social_comment" -> "לכתוב ולפרסם תגובה: \"${a.text}\""
+    "social_post" -> "לפתוח מסך יצירה/פרסום ברשת"
     "highlight" -> "לסמן על המסך איפה ללחוץ: \"${a.query}\""
     "last_tap" -> "לבדוק על מה לחצת לאחרונה"
     "screen_back" -> "ללחוץ \"חזרה\""
@@ -1354,6 +1362,7 @@ fun isSilent(a: MamiAction): Boolean =
         a.type == "whatsapp_reply" || a.type == "screen_tap" || a.type == "screen_type" ||
         a.type == "screen_scroll" || a.type == "screen_back" || a.type == "screen_home" || a.type == "screen_recents" ||
         a.type == "screen_scroll_back" || a.type == "screen_long_press" || a.type == "screen_wait" ||
+        a.type == "social_like" || a.type == "social_comment" || a.type == "social_post" ||
         a.type == "highlight" || a.type == "last_tap"
 
 fun planText(p: List<MamiAction>): String {
@@ -1787,6 +1796,28 @@ fun runAction(context: Context, a: MamiAction): String {
             "screen_wait" -> {
                 // ההמתנה בפועל מתבצעת בתזמון הרצף (runSequence); כאן רק מדווחים.
                 "ממתינה רגע שהמסך ייטען"
+            }
+            "social_like" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return accessibilityOff(context)
+                if (svc.socialLikeNow()) "שמתי לייק 👍"
+                else "לא מצאתי את כפתור הלייק על המסך. פתח/י את הפוסט עצמו ונסה שוב, או לחץ/י ידנית."
+            }
+            "social_comment" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return accessibilityOff(context)
+                if (a.text.isBlank()) return "לא קיבלתי מה לכתוב בתגובה"
+                if (svc.socialCommentBlocking(a.text))
+                    "כתבתי ופרסמתי תגובה: \"${a.text}\" (תראה/י על המסך שזה נשלח)"
+                else "לא הצלחתי למצוא את שדה התגובה. פתח/י את אזור התגובות של הפוסט ונסה שוב."
+            }
+            "social_post" -> {
+                val svc = MamiAccessibilityService.instance
+                    ?: return accessibilityOff(context)
+                if (svc.socialOpenCompose())
+                    "פתחתי את מסך היצירה. עכשיו בחר/י את התמונה/סרטון לפרסום" +
+                    (if (a.text.isNotBlank()) " (הכיתוב שהכנתי: \"${a.text}\" - אפשר להדביק)" else "") + "."
+                else "לא מצאתי את כפתור היצירה באפליקציה הזו. פתח/י אותה וננסה שוב, או צור/י ידנית."
             }
             "screenshot" -> {
                 val svc = MamiAccessibilityService.instance

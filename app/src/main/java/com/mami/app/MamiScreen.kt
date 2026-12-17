@@ -626,10 +626,14 @@ fun MamiScreen() {
     fun runOne(a: MamiAction) {
         // פעולות שדורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
         // call נכלל כי כשאיש הקשר לא שמור מאמי מחפשת את המספר ברשת לפני החיוג.
-        if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send" || a.type == "call") {
+        if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send" || a.type == "call" ||
+            a.type == "social_comment" || a.type == "social_like" || a.type == "social_post") {
             status = when (a.type) {
                 "telegram_send" -> "שולחת בטלגרם..."
                 "call" -> "מחייגת..."
+                "social_comment" -> "כותבת תגובה..."
+                "social_like" -> "שמה לייק..."
+                "social_post" -> "פותחת יצירה..."
                 else -> "עובדת מול GitHub..."
             }
             Thread {
