@@ -222,6 +222,34 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: Str
 }
 
 // כמה זמן להמתין *אחרי* צעד לפני הצעד הבא ברצף אוטומציה של שליטה באפליקציה.
+// מתרגם את עוצמת הקול (RMS) ומשך/קצב הדיבור לרמז קצר בעברית על *איך* המשתמש
+// דיבר, כדי שמאמי תעריך מצב רוח. זה לא ניתוח רגשות מלא - רק אות אמיתי של
+// עוצמה וקצב, שמשתלב עם תוכן המילים. מחזיר "" אם הכל "רגיל" (אין מה לציין).
+fun voiceMoodHint(rms: List<Float>, durMs: Long, text: String): String {
+    if (rms.size < 3 || durMs < 400) return ""
+    val avg = rms.average()
+    val peak = rms.maxOrNull() ?: avg
+    val words = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+    val secs = durMs / 1000.0
+    val wps = if (secs > 0.2) words / secs else 0.0
+
+    val energy = when {
+        avg >= 4.5 || peak >= 9.0 -> "רם"
+        avg <= 1.3 -> "שקט"
+        else -> ""
+    }
+    val pace = when {
+        wps >= 3.2 -> "מהיר"
+        wps in 0.1..1.2 && words >= 2 -> "איטי"
+        else -> ""
+    }
+    if (energy.isBlank() && pace.isBlank()) return ""
+    val parts = ArrayList<String>()
+    if (energy.isNotBlank()) parts.add("בקול $energy")
+    if (pace.isNotBlank()) parts.add("בקצב $pace")
+    return "(נאמר " + parts.joinToString(" ו") + ")"
+}
+
 fun stepDelayMs(a: MamiAction): Long = when (a.type) {
     "open_app", "open_url" -> 3200L           // לאפליקציה לוקח רגע להיפתח
     "screen_wait" -> (a.query.toLongOrNull()?.times(1000) ?: 2500L).coerceIn(600L, 10000L)
@@ -471,6 +499,10 @@ fun MamiScreen() {
     var status by remember { mutableStateOf("") }
     var heard by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
+    // לכידת "איך אמרת": עוצמת קול (RMS) ומשך דיבור, כדי להעריך מצב רוח מהדיבור
+    // עצמו ולא רק מהטקסט. מתאפס בכל האזנה.
+    val voiceRms = remember { ArrayList<Float>() }
+    var voiceStartMs by remember { mutableStateOf(0L) }
     var liveMode by remember { mutableStateOf(false) }
     var liveMicMuted by remember { mutableStateOf(false) }
     var liveSpeakerMuted by remember { mutableStateOf(false) }
@@ -865,7 +897,7 @@ fun MamiScreen() {
         }
     }
 
-    fun sendUserText(text: String, speak: Boolean) {
+    fun sendUserText(text: String, speak: Boolean, voiceHint: String = "") {
         val clean = text.trim()
         val attFile = attachedFile
         val attName = attachedName
@@ -924,7 +956,9 @@ fun MamiScreen() {
                     "$ask\n(לתשומת לבך: לא הצלחתי לקרוא את תוכן הקובץ המצורף \"$attName\")"
                 }
             } else ask
-            var raw = askAI(hist, askForAI, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
+            // רמז על איך המשתמש דיבר (עוצמה/קצב) - להקשר בלבד, לא מוצג כבועת המשתמש
+            val askWithMood = if (voiceHint.isNotBlank()) "$voiceHint $askForAI" else askForAI
+            var raw = askAI(hist, askWithMood, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
             // מצב סוכן: אם מאמי השתמשה בכלי חיפוש/חישוב, מריצים אותו, מחזירים את
             // התוצאה ל-AI, והוא ממשיך צעד-אחר-צעד עד שיש לו תשובה סופית - כמו קלוד.
             if (agentModeNow) {
@@ -2827,9 +2861,15 @@ fun MamiScreen() {
             override fun onReadyForSpeech(params: Bundle?) {
                 status = "מקשיבה..."
                 listening = true
+                voiceRms.clear()
+                voiceStartMs = System.currentTimeMillis()
             }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBeginningOfSpeech() {
+                if (voiceStartMs == 0L) voiceStartMs = System.currentTimeMillis()
+            }
+            override fun onRmsChanged(rmsdB: Float) {
+                if (!rmsdB.isNaN() && !rmsdB.isInfinite()) voiceRms.add(rmsdB)
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {
                 status = "מעבדת..."
@@ -2858,7 +2898,7 @@ fun MamiScreen() {
                     }
                     return
                 }
-                sendUserText(text, true)
+                sendUserText(text, true, voiceMoodHint(voiceRms.toList(), System.currentTimeMillis() - voiceStartMs, text))
             }
             override fun onPartialResults(partialResults: Bundle?) {
                 val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
