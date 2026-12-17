@@ -528,6 +528,8 @@ fun MamiScreen() {
     var waRules by remember { mutableStateOf(WaAgent.rules(prefs)) }
     var socialOn by remember { mutableStateOf(SocialAgent.isEnabled(prefs)) }
     var socialRules by remember { mutableStateOf(SocialAgent.rules(prefs)) }
+    var proactiveOn by remember { mutableStateOf(isProactiveOn(prefs)) }
+    var proactiveTimeInput by remember { mutableStateOf(proactiveTime(prefs)) }
     var agentMode by remember { mutableStateOf(prefs.getBoolean("agent_mode", true)) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
     var attachedFile by remember { mutableStateOf<File?>(null) }
@@ -4476,6 +4478,41 @@ fun MamiScreen() {
                         }
                     }
                     // ============ סוף סוכן רשתות ============
+
+                    // ============ עדכון בוקר יזום (פרואקטיביות) ============
+                    SectionTitle("עדכון בוקר יזום")
+                    Text(
+                        "מאמי יוזמת: כל בוקר היא מכינה ושולחת לבד תדריך קצר - מזג האוויר להיום, " +
+                        "מה יש לך ביומן, ומה שפספסת - הכל בהתראה אחת, מותאם אליך. אפשר גם להגיד " +
+                        "לי בצ'אט \"מהיום כל בוקר ב-7 תעדכני אותי\".",
+                        color = SubColor, fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SettingsSwitch("עדכון בוקר יזום", proactiveOn) {
+                        proactiveOn = it
+                        setProactiveBrief(context, prefs, it, proactiveTimeInput)
+                    }
+                    if (proactiveOn) {
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = proactiveTimeInput,
+                            onValueChange = { proactiveTimeInput = it },
+                            label = { Text("שעה (למשל 07:30)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(onClick = {
+                            val t = proactiveTimeInput.trim()
+                            if (Regex("^\\d{1,2}:\\d{2}$").matches(t)) {
+                                setProactiveBrief(context, prefs, true, t)
+                                addMsg(false, "עדכון הבוקר נקבע לשעה $t ✓")
+                            } else {
+                                addMsg(false, "שעה לא תקינה. נסה בפורמט 07:30.")
+                            }
+                        }) { Text("שמור שעה") }
+                    }
+                    // ============ סוף עדכון בוקר יזום ============
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {

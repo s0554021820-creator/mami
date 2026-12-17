@@ -94,6 +94,37 @@ fun rescheduleAllSchedActions(context: Context, prefs: android.content.SharedPre
     for (s in loadSchedActions(prefs)) scheduleSchedAction(context, s)
 }
 
+// ============================================================
+// פרואקטיביות: מאמי יוזמת בעצמה. "סיכום בוקר" יומי שמאמי מכינה ושולחת לבד
+// (מזג אוויר, מה ביומן היום, מה פספסת), מותאם למי שאתה. בנוי על אותה תשתית
+// פעולות-מתוזמנות, עם מזהה קבוע כדי שאפשר להחליף/לבטל אותו בקלות.
+// נשלט מהצ'אט ("מהיום כל בוקר ב-7 תעדכני אותי") או מההגדרות.
+// ============================================================
+const val PROACTIVE_ID = 770077L
+
+fun proactiveBriefCommand(): String =
+    "זה תדריך בוקר יזום שאת מכינה למשתמש מיוזמתך (הוא לא ביקש עכשיו). " +
+    "אספי בבת אחת: מזג האוויר להיום בעיר של המשתמש (weather), מה יש לו ביומן היום (calendar_list), " +
+    "וסיכום קצר של ההודעות/המייל/ההתראות שפספס (summarize עם query \"all\"). " +
+    "החזירי את הפעולות האלה כדי שאביא את הנתונים."
+
+fun isProactiveOn(prefs: android.content.SharedPreferences) = prefs.getBoolean("proactive_on", false)
+fun proactiveTime(prefs: android.content.SharedPreferences) = prefs.getString("proactive_time", "07:30") ?: "07:30"
+
+fun setProactiveBrief(context: Context, prefs: android.content.SharedPreferences, on: Boolean, time: String) {
+    val t = time.ifBlank { "07:30" }
+    prefs.edit().putBoolean("proactive_on", on).putString("proactive_time", t).apply()
+    cancelSchedAction(context, PROACTIVE_ID)
+    val others = loadSchedActions(prefs).filter { it.id != PROACTIVE_ID }
+    if (on) {
+        val item = SchedAction(PROACTIVE_ID, proactiveBriefCommand(), true, t, 0L)
+        saveSchedActions(prefs, others + item)
+        scheduleSchedAction(context, item)
+    } else {
+        saveSchedActions(prefs, others)
+    }
+}
+
 class ScheduledActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra("id", 0L)
@@ -154,11 +185,14 @@ private fun notifySched(context: Context, id: Long, command: String, summary: St
         context, ("so" + id).hashCode(), openIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-    val body = (command + "\n" + summary).trim()
+    val proactive = id == PROACTIVE_ID
+    val title = if (proactive) "☀️ בוקר טוב! התדריך שלך ממאמי" else "מאמי ביצעה פעולה מתוזמנת"
+    val shortText = if (proactive) summary.take(80) else command
+    val body = if (proactive) summary.trim() else (command + "\n" + summary).trim()
     val n = Notification.Builder(context, CH_ALERT)
         .setSmallIcon(android.R.drawable.ic_menu_recent_history)
-        .setContentTitle("מאמי ביצעה פעולה מתוזמנת")
-        .setContentText(command)
+        .setContentTitle(title)
+        .setContentText(shortText)
         .setStyle(Notification.BigTextStyle().bigText(body))
         .setContentIntent(pi)
         .setAutoCancel(true)
