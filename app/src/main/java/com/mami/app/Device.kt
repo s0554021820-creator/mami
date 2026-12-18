@@ -137,7 +137,8 @@ fun wantsDecode(a: MamiAction): Boolean {
 fun isAuto(a: MamiAction): Boolean =
     a.type == "flashlight" || a.type == "volume" || a.type == "media" ||
         a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel" ||
-        a.type == "dnd" ||
+        a.type == "dnd" || a.type == "brightness" || a.type == "ringer_mode" || a.type == "rotation" ||
+        a.type == "screen_timeout" || a.type == "font_scale" ||
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
@@ -339,6 +340,114 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 } else {
                     "פתחתי את ההגדרות"
                 }
+            }
+            "brightness" -> {
+                // בהירות מסך. דורש הרשאת "שינוי הגדרות מערכת" - אם אין, פותחים אותה.
+                if (!Settings.System.canWrite(context)) {
+                    try {
+                        launchIntent(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)))
+                    } catch (e: Exception) {
+                    }
+                    return "כדי לשנות בהירות אני צריכה הרשאת \"שינוי הגדרות מערכת\". פתחתי את המסך - אשר/י למאמי ואז בקש/י שוב."
+                }
+                val q = a.query.trim().lowercase()
+                val cur = try { Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (e: Exception) { 128 }
+                if (q.contains("auto") || q.contains("אוטומט")) {
+                    Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC)
+                    return "העברתי את הבהירות למצב אוטומטי"
+                }
+                val step = 48
+                val target = when {
+                    q == "up" || q.contains("הגבר") || q.contains("חזק") || q.contains("בהיר") -> minOf(255, cur + step)
+                    q == "down" || q.contains("הנמך") || q.contains("עמעם") || q.contains("חלש") -> maxOf(10, cur - step)
+                    q == "max" || q.contains("מקסימ") -> 255
+                    q == "min" || q.contains("מינימ") -> 10
+                    q.filter { it.isDigit() }.toIntOrNull() != null -> (q.filter { it.isDigit() }.toInt().coerceIn(1, 100) * 255 / 100)
+                    else -> return "לא הבנתי לאיזו בהירות (אפשר: הגבר/הנמך/מקסימום/50%)"
+                }
+                Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, target)
+                "בהירות המסך עכשיו " + (target * 100 / 255) + "%"
+            }
+            "ringer_mode" -> {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val q = a.query.trim().lowercase() + " " + a.text.trim().lowercase()
+                val mode = when {
+                    q.contains("silent") || q.contains("שקט") || q.contains("השתק") -> AudioManager.RINGER_MODE_SILENT
+                    q.contains("vibrate") || q.contains("רטט") || q.contains("ויבר") -> AudioManager.RINGER_MODE_VIBRATE
+                    q.contains("normal") || q.contains("רגיל") || q.contains("צליל") || q.contains("קול") -> AudioManager.RINGER_MODE_NORMAL
+                    else -> return "לא הבנתי - אפשר: שקט, רטט, או רגיל"
+                }
+                // מצב שקט/רטט דורש הרשאת "גישה לנא לא להפריע" ב-Android M+.
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (mode != AudioManager.RINGER_MODE_NORMAL && !nm.isNotificationPolicyAccessGranted) {
+                    try {
+                        launchIntent(context, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                    } catch (e: Exception) {
+                    }
+                    return "כדי לעבור לשקט/רטט אני צריכה הרשאת \"נא לא להפריע\". פתחתי את המסך - אשר/י למאמי ואז בקש/י שוב."
+                }
+                try {
+                    am.ringerMode = mode
+                } catch (e: SecurityException) {
+                    return "אין לי כרגע הרשאה לשנות את מצב הצלצול."
+                }
+                when (mode) {
+                    AudioManager.RINGER_MODE_SILENT -> "העברתי למצב שקט 🔇"
+                    AudioManager.RINGER_MODE_VIBRATE -> "העברתי למצב רטט 📳"
+                    else -> "העברתי למצב צלצול רגיל 🔔"
+                }
+            }
+            "rotation" -> {
+                if (!Settings.System.canWrite(context)) {
+                    try {
+                        launchIntent(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)))
+                    } catch (e: Exception) {
+                    }
+                    return "כדי לשלוט בסיבוב המסך אני צריכה הרשאת \"שינוי הגדרות מערכת\". פתחתי את המסך - אשר/י ואז בקש/י שוב."
+                }
+                val q = a.query.trim().lowercase() + " " + a.text.trim().lowercase()
+                val auto = when {
+                    q.contains("unlock") || q.contains("auto") || q.contains("שחרר") || q.contains("אוטומט") || q.contains("פתח") -> true
+                    q.contains("lock") || q.contains("נעל") || q.contains("קבע") || q.contains("off") -> false
+                    else -> return "לא הבנתי - אפשר: נעל סיבוב, או שחרר סיבוב"
+                }
+                Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (auto) 1 else 0)
+                if (auto) "שחררתי את נעילת הסיבוב - המסך יסתובב אוטומטית 🔄" else "נעלתי את סיבוב המסך 🔒"
+            }
+            "screen_timeout" -> {
+                if (!Settings.System.canWrite(context)) {
+                    try { launchIntent(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName))) } catch (e: Exception) {}
+                    return "כדי לשנות את זמן כיבוי המסך אני צריכה הרשאת \"שינוי הגדרות מערכת\". פתחתי את המסך - אשר/י ואז בקש/י שוב."
+                }
+                val q = a.query.trim().lowercase() + " " + a.text.trim().lowercase()
+                val secs = Regex("\\d+").find(q)?.value?.toIntOrNull()
+                val ms = when {
+                    q.contains("מקסימ") || q.contains("max") || q.contains("ארוך") -> 1800000     // 30 דק'
+                    q.contains("דקות") && secs != null -> secs * 60000
+                    q.contains("דקה") -> 60000
+                    secs != null && secs <= 60 -> secs * 1000
+                    secs != null -> secs * 1000
+                    else -> return "לכמה זמן? (למשל: 30 שניות, 2 דקות, מקסימום)"
+                }.coerceIn(15000, 1800000)
+                Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, ms)
+                "המסך ייכבה אחרי " + (if (ms >= 60000) (ms / 60000).toString() + " דקות" else (ms / 1000).toString() + " שניות") + " של חוסר פעילות"
+            }
+            "font_scale" -> {
+                if (!Settings.System.canWrite(context)) {
+                    try { launchIntent(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName))) } catch (e: Exception) {}
+                    return "כדי לשנות את גודל הטקסט אני צריכה הרשאת \"שינוי הגדרות מערכת\". פתחתי את המסך - אשר/י ואז בקש/י שוב."
+                }
+                val q = a.query.trim().lowercase() + " " + a.text.trim().lowercase()
+                val cur = try { Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE) } catch (e: Exception) { 1.0f }
+                val target = when {
+                    q.contains("גדול") || q.contains("הגדל") || q.contains("big") || q.contains("up") -> minOf(1.5f, cur + 0.15f)
+                    q.contains("קטן") || q.contains("הקטן") || q.contains("small") || q.contains("down") -> maxOf(0.85f, cur - 0.15f)
+                    q.contains("רגיל") || q.contains("normal") || q.contains("איפוס") || q.contains("reset") -> 1.0f
+                    else -> return "לשנות גודל טקסט איך? (גדול יותר / קטן יותר / רגיל)"
+                }
+                Settings.System.putFloat(context.contentResolver, Settings.System.FONT_SCALE, target)
+                "שיניתי את גודל הטקסט (פי " + String.format(Locale.US, "%.2f", target) + "). ייתכן שצריך לפתוח מחדש אפליקציות כדי לראות את השינוי."
             }
             "speedy_wait" -> {
                 val now = System.currentTimeMillis()
