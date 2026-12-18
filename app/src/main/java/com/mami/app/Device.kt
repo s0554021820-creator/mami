@@ -138,7 +138,7 @@ fun isAuto(a: MamiAction): Boolean =
     a.type == "flashlight" || a.type == "volume" || a.type == "media" ||
         a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel" ||
         a.type == "dnd" || a.type == "brightness" || a.type == "ringer_mode" || a.type == "rotation" ||
-        a.type == "screen_timeout" || a.type == "font_scale" ||
+        a.type == "screen_timeout" || a.type == "font_scale" || a.type == "habit" ||
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
@@ -768,6 +768,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "extract_dates" -> extractDates(a.text.ifBlank { a.query })
             "extract_numbers" -> extractNumbers(a.text.ifBlank { a.query })
             "checklist" -> checklist(a.text.ifBlank { a.query })
+            "habit" -> handleHabit(context, a)
             "csv_table" -> csvTable(a.text.ifBlank { a.query })
             "heart_rate_zones" -> heartRateZones(a.query.ifBlank { a.text })
             "one_rep_max" -> oneRepMax(a.query.ifBlank { a.text })
