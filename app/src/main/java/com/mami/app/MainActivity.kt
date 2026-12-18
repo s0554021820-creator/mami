@@ -466,7 +466,7 @@ media: query play_pause, play, pause, next, prev, stop.
 clipboard, share: text.
 calendar: text כותרת, time YYYY-MM-DD HH:MM, seconds משך.
 add_contact: contact שם, text מספר.
-settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, airplane או ריק. text אופציונלי = "on"/"off" (או "הדלק"/"כבה"). אם המשתמש הפעיל את Shizuku, אז ל-wifi/bluetooth עם text=on/off מאמי מדליקה/מכבה *בשקט* בלי לפתוח מסך; אחרת (או בלי text) פשוט נפתח מסך ההגדרה המתאים. מצב טיסה - רק פתיחת המסך (מגבלת אנדרואיד).
+settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, airplane או ריק. text אופציונלי = "on"/"off" (או "הדלק"/"כבה"). אם המשתמש הפעיל את Shizuku, אז ל-wifi/bluetooth/airplane/data עם text=on/off מאמי מדליקה/מכבה *בשקט* בלי לפתוח מסך (כולל מצב טיסה ונתונים סלולריים, שבלי Shizuku חסומים לאפליקציות); אחרת (או בלי text) פשוט נפתח מסך ההגדרה המתאים.
 shizuku: ניהול Shizuku - "הרשאת-על" (רמת ADB בלי רוט) שמאפשרת פעולות-מערכת מאחורי הקלעים (כיבוי/הדלקת Wi-Fi/Bluetooth בשקט, התקנות, מתן הרשאות). query: ריק/"status" = לבדוק מצב; "enable" (או "הפעל"/"אשר") = לבקש אישור מהמשתמש; "power" = לתת למאמי הרשאות-על. השתמשי כששואלים "מה המצב של שיזוקו", "תפעילי שיזוקו", "תאשרי שיזוקו". דוגמאות: "תפעיל שיזוקו" => {"type":"shizuku","query":"enable"}; "מה קורה עם שיזוקו" => {"type":"shizuku","query":"status"}.
 dnd: הפעלה/כיבוי של "נא לא להפריע" בפועל. query on או off (אפשר גם בעברית כמו "תפעילי"/"תכבי"). בפעם הראשונה צריך אישור חד-פעמי של המשתמש במסך שנפתח.
 lock_device: נעילת מסך המכשיר מיד. בפעם הראשונה צריך אישור חד-פעמי של המשתמש (הפעלת מנהל מכשיר) במסך שנפתח.
@@ -1842,17 +1842,26 @@ fun runAction(context: Context, a: MamiAction): String {
             }
             "screen_back" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return accessibilityOff(context)
+                if (svc == null) {
+                    if (ShizukuManager.hasPermission() && ShizukuManager.back()) return "חזרה (דרך Shizuku)"
+                    return accessibilityOff(context)
+                }
                 svc.doBack(); "חזרה"
             }
             "screen_home" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return accessibilityOff(context)
+                if (svc == null) {
+                    if (ShizukuManager.hasPermission() && ShizukuManager.home()) return "חזרתי למסך הבית (דרך Shizuku)"
+                    return accessibilityOff(context)
+                }
                 svc.doHome(); "חזרתי למסך הבית"
             }
             "screen_recents" -> {
                 val svc = MamiAccessibilityService.instance
-                    ?: return accessibilityOff(context)
+                if (svc == null) {
+                    if (ShizukuManager.hasPermission() && ShizukuManager.recents()) return "פתחתי את האפליקציות האחרונות (דרך Shizuku)"
+                    return accessibilityOff(context)
+                }
                 svc.doRecents(); "פתחתי את האפליקציות האחרונות"
             }
             "screen_scroll_back" -> {

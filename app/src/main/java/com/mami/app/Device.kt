@@ -339,10 +339,18 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 val want = (a.text + " " + a.query).trim().lowercase()
                 val turnOn = want.contains("on") || want.contains("הדלק") || want.contains("הפעל") || want.contains("פתח")
                 val turnOff = want.contains("off") || want.contains("כבה") || want.contains("סגור") || want.contains("נתק")
-                // כיבוי/הדלקה *שקטים* של Wi-Fi/Bluetooth דרך Shizuku (אם מאושר) - בלי לפתוח מסך.
-                if ((turnOn || turnOff) && (q == "wifi" || q == "bluetooth") && ShizukuManager.hasPermission()) {
-                    val name = if (q == "wifi") "Wi-Fi" else "Bluetooth"
-                    val ok = if (q == "wifi") ShizukuManager.setWifi(turnOn) else ShizukuManager.setBluetooth(turnOn)
+                // כיבוי/הדלקה *שקטים* דרך Shizuku (אם מאושר) - בלי לפתוח מסך.
+                val isData = q == "data" || q.contains("סלולר") || q.contains("נתונים")
+                if ((turnOn || turnOff) && ShizukuManager.hasPermission() &&
+                    (q == "wifi" || q == "bluetooth" || q == "airplane" || isData)) {
+                    val name: String
+                    val ok: Boolean
+                    when {
+                        q == "wifi" -> { name = "Wi-Fi"; ok = ShizukuManager.setWifi(turnOn) }
+                        q == "bluetooth" -> { name = "Bluetooth"; ok = ShizukuManager.setBluetooth(turnOn) }
+                        q == "airplane" -> { name = "מצב טיסה"; ok = ShizukuManager.setAirplane(turnOn) }
+                        else -> { name = "נתונים סלולריים"; ok = ShizukuManager.setData(turnOn) }
+                    }
                     if (ok) return if (turnOn) "הדלקתי $name ✅ (בשקט, דרך Shizuku)" else "כיביתי $name ✅ (בשקט, דרך Shizuku)"
                     // אם נכשל - ממשיכים לפתיחת מסך ההגדרות הרגיל למטה.
                 }

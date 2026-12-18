@@ -81,6 +81,25 @@ object ShizukuManager {
     fun setBluetooth(on: Boolean): Boolean =
         runShell("svc bluetooth " + if (on) "enable" else "disable").first == 0
 
+    // נתונים סלולריים - אי אפשר לכבות/להדליק בשקט בלי Shizuku.
+    fun setData(on: Boolean): Boolean =
+        runShell("svc data " + if (on) "enable" else "disable").first == 0
+
+    // מצב טיסה - אסור לאפליקציות רגילות. עם Shizuku אפשר, כולל השידור שמרענן את המערכת.
+    fun setAirplane(on: Boolean): Boolean {
+        val v = if (on) 1 else 0
+        val a = runShell("settings put global airplane_mode_on $v").first == 0
+        val b = runShell("cmd connectivity airplane-mode " + if (on) "enable" else "disable").first == 0
+        runShell("am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $on")
+        return a || b
+    }
+
+    // לחיצת מקש-מערכת (לשימוש כשירות הנגישות כבוי אבל Shizuku פעיל).
+    fun key(code: Int): Boolean = runShell("input keyevent $code").first == 0
+    fun back(): Boolean = key(4)
+    fun home(): Boolean = key(3)
+    fun recents(): Boolean = key(187)
+
     // מתן הרשאות-על למאמי עצמה דרך Shizuku. אחרי זה מאמי יכולה לשנות הגדרות-מערכת
     // רבות ישירות, גם כש-Shizuku כבוי - שדרוג חד-פעמי משמעותי.
     fun grantSelfPower(): String {
