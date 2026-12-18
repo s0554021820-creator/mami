@@ -468,6 +468,11 @@ calendar: text כותרת, time YYYY-MM-DD HH:MM, seconds משך.
 add_contact: contact שם, text מספר.
 settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, airplane או ריק. text אופציונלי = "on"/"off" (או "הדלק"/"כבה"). אם המשתמש הפעיל את Shizuku, אז ל-wifi/bluetooth/airplane/data עם text=on/off מאמי מדליקה/מכבה *בשקט* בלי לפתוח מסך (כולל מצב טיסה ונתונים סלולריים, שבלי Shizuku חסומים לאפליקציות); אחרת (או בלי text) פשוט נפתח מסך ההגדרה המתאים.
 install_apk: התקנה *שקטה* של קובץ APK דרך Shizuku (בלי מסך ההתקנה הרגיל). url = קישור https לקובץ APK או נתיב לקובץ מקומי. דורש שה-Shizuku מופעל ומאושר, ותמיד דורש אישור מהמשתמש. שונה מ-install_app (שפותח את גוגל פליי). השתמשי רק כשהמשתמש נותן קובץ/קישור APK מפורש ומבקש להתקין אותו. דוגמה: "תתקין את ה-APK הזה https://.../app.apk" => {"type":"install_apk","url":"https://.../app.apk"}.
+diagnose: בדיקת בעיות בטלפון - סורק סוללה (אחוז/חום/בריאות), אחסון, זיכרון (RAM), חיסכון בסוללה וחיבור רשת, ומחזיר דוח עם בעיות שזוהו והמלצות. קריאה-בלבד, בטוח לגמרי. השתמשי כששואלים "יש בעיה בטלפון", "תבדקי את הטלפון", "למה הטלפון איטי", "הטלפון מתחמם", "תעשי בדיקה". דוגמה: "תבדקי אם יש בעיות בטלפון" => {"type":"diagnose"}.
+uninstall_app: הסרת אפליקציה דרך Shizuku (דורש Shizuku מאושר + אישור משתמש). app/query = שם האפליקציה או שם החבילה. דוגמה: "תסירי את טיקטוק" => {"type":"uninstall_app","app":"tiktok"}.
+force_stop: עצירה כפויה של אפליקציה תקועה דרך Shizuku (דורש Shizuku + אישור). app/query = האפליקציה. דוגמה: "תעצרי את אינסטגרם שנתקעה" => {"type":"force_stop","app":"instagram"}.
+clear_app: ניקוי נתוני אפליקציה (מתחילה כמו חדשה, מוחק הגדרות/התחברות!) דרך Shizuku (דורש Shizuku + אישור). app/query = האפליקציה. דוגמה: "תנקי את הנתונים של כרום" => {"type":"clear_app","app":"chrome"}.
+reboot: הפעלה-מחדש או כיבוי של הטלפון דרך Shizuku (דורש Shizuku + אישור). query ריק/"restart" = הפעלה מחדש; "off"/"shutdown"/"כיבוי" = כיבוי. דוגמאות: "תאתחלי את הטלפון" => {"type":"reboot"}; "תכבי את הטלפון" => {"type":"reboot","query":"off"}.
 shizuku: ניהול Shizuku - "הרשאת-על" (רמת ADB בלי רוט) שמאפשרת פעולות-מערכת מאחורי הקלעים (כיבוי/הדלקת Wi-Fi/Bluetooth בשקט, התקנות, מתן הרשאות). query: ריק/"status" = לבדוק מצב; "enable" (או "הפעל"/"אשר") = לבקש אישור מהמשתמש; "power" = לתת למאמי הרשאות-על. השתמשי כששואלים "מה המצב של שיזוקו", "תפעילי שיזוקו", "תאשרי שיזוקו". דוגמאות: "תפעיל שיזוקו" => {"type":"shizuku","query":"enable"}; "מה קורה עם שיזוקו" => {"type":"shizuku","query":"status"}.
 dnd: הפעלה/כיבוי של "נא לא להפריע" בפועל. query on או off (אפשר גם בעברית כמו "תפעילי"/"תכבי"). בפעם הראשונה צריך אישור חד-פעמי של המשתמש במסך שנפתח.
 lock_device: נעילת מסך המכשיר מיד. בפעם הראשונה צריך אישור חד-פעמי של המשתמש (הפעלת מנהל מכשיר) במסך שנפתח.
@@ -1345,6 +1350,11 @@ fun describe(a: MamiAction): String = when (a.type) {
     "habit" -> "לנהל מעקב הרגלים"
     "telegram_link" -> "לחבר את הטלגרם לחשבון"
     "shizuku" -> "לנהל Shizuku (פעולות מערכת מתקדמות)"
+    "diagnose" -> "לבדוק בעיות בטלפון"
+    "uninstall_app" -> "להסיר את " + a.app.ifBlank { a.query }
+    "force_stop" -> "לעצור את " + a.app.ifBlank { a.query }
+    "clear_app" -> "לנקות את הנתונים של " + a.app.ifBlank { a.query }
+    "reboot" -> "להפעיל מחדש / לכבות את הטלפון"
     "csv_table" -> "ליצור טבלה"
     "gpa" -> "לחשב ממוצע ציונים"
     "grade_needed" -> "לחשב ציון נדרש"

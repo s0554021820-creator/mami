@@ -126,6 +126,15 @@ object ShizukuManager {
     fun home(): Boolean = key(3)
     fun recents(): Boolean = key(187)
 
+    // --- ניהול אפליקציות ---
+    fun uninstall(pkg: String): Boolean = runShell("pm uninstall $pkg").let { it.first == 0 || it.second.contains("Success", true) }
+    fun forceStop(pkg: String): Boolean = runShell("am force-stop $pkg").first == 0
+    fun clearApp(pkg: String): Boolean = runShell("pm clear $pkg").let { it.first == 0 || it.second.contains("Success", true) }
+
+    // --- כיבוי/הפעלה-מחדש של המכשיר ---
+    fun reboot(): Boolean = runShell("svc power reboot").first == 0 || runShell("reboot").first == 0
+    fun shutdown(): Boolean = runShell("svc power shutdown").first == 0 || runShell("reboot -p").first == 0
+
     // מתן הרשאות-על למאמי עצמה דרך Shizuku. אחרי זה מאמי יכולה לשנות הגדרות-מערכת
     // רבות ישירות, גם כש-Shizuku כבוי - שדרוג חד-פעמי משמעותי.
     fun grantSelfPower(): String {
@@ -170,6 +179,35 @@ fun downloadBytesCapped(url: String, maxBytes: Long): ByteArray? {
         }
     } catch (e: Exception) {
         null
+    }
+}
+
+// פעולות Shizuku על אפליקציות ועל המכשיר (הסרה/עצירה/ניקוי/ריסטארט). כולן דורשות
+// אישור (לא אוטומטיות) ו-Shizuku מאושר. a.type קובע את הפעולה; a.app/a.query = האפליקציה.
+fun handleShizukuAppOp(context: Context, a: MamiAction): String {
+    if (!ShizukuManager.hasPermission()) {
+        return "כדי לעשות את זה צריך קודם להפעיל ולאשר את Shizuku (אמור/י \"תפעיל שיזוקו\")."
+    }
+    // ריסטארט/כיבוי - לא צריך אפליקציה.
+    if (a.type == "reboot") {
+        val q = (a.query + " " + a.text).lowercase()
+        val off = q.contains("off") || q.contains("כיבוי") || q.contains("תכבה") || q.contains("shutdown") || q.contains("תכבי")
+        return if (off) {
+            if (ShizukuManager.shutdown()) "מכבה את הטלפון..." else "לא הצלחתי לכבות."
+        } else {
+            if (ShizukuManager.reboot()) "מפעיל מחדש את הטלפון..." else "לא הצלחתי להפעיל מחדש."
+        }
+    }
+    // שאר הפעולות דורשות זיהוי חבילה.
+    val raw = a.app.ifBlank { a.query }.trim()
+    if (raw.isBlank()) return "איזו אפליקציה?"
+    val pkg = if (raw.contains(".") && !raw.contains(" ")) raw else knownPackageFor(raw)
+    if (pkg == null) return "לא זיהיתי את האפליקציה \"$raw\". נסה/י לתת את שם החבילה המדויק (למשל com.whatsapp)."
+    return when (a.type) {
+        "uninstall_app" -> if (ShizukuManager.uninstall(pkg)) "הסרתי את $raw ✅" else "לא הצלחתי להסיר את $raw (ייתכן שזו אפליקציית מערכת)."
+        "force_stop" -> if (ShizukuManager.forceStop(pkg)) "עצרתי את $raw (force-stop) ✅" else "לא הצלחתי לעצור את $raw."
+        "clear_app" -> if (ShizukuManager.clearApp(pkg)) "ניקיתי את הנתונים של $raw ✅ (האפליקציה תתחיל כמו חדשה)." else "לא הצלחתי לנקות את $raw."
+        else -> "פעולה לא מוכרת."
     }
 }
 
