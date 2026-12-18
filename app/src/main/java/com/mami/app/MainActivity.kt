@@ -467,6 +467,7 @@ clipboard, share: text.
 calendar: text כותרת, time YYYY-MM-DD HH:MM, seconds משך.
 add_contact: contact שם, text מספר.
 settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, airplane או ריק. text אופציונלי = "on"/"off" (או "הדלק"/"כבה"). אם המשתמש הפעיל את Shizuku, אז ל-wifi/bluetooth/airplane/data עם text=on/off מאמי מדליקה/מכבה *בשקט* בלי לפתוח מסך (כולל מצב טיסה ונתונים סלולריים, שבלי Shizuku חסומים לאפליקציות); אחרת (או בלי text) פשוט נפתח מסך ההגדרה המתאים.
+install_apk: התקנה *שקטה* של קובץ APK דרך Shizuku (בלי מסך ההתקנה הרגיל). url = קישור https לקובץ APK או נתיב לקובץ מקומי. דורש שה-Shizuku מופעל ומאושר, ותמיד דורש אישור מהמשתמש. שונה מ-install_app (שפותח את גוגל פליי). השתמשי רק כשהמשתמש נותן קובץ/קישור APK מפורש ומבקש להתקין אותו. דוגמה: "תתקין את ה-APK הזה https://.../app.apk" => {"type":"install_apk","url":"https://.../app.apk"}.
 shizuku: ניהול Shizuku - "הרשאת-על" (רמת ADB בלי רוט) שמאפשרת פעולות-מערכת מאחורי הקלעים (כיבוי/הדלקת Wi-Fi/Bluetooth בשקט, התקנות, מתן הרשאות). query: ריק/"status" = לבדוק מצב; "enable" (או "הפעל"/"אשר") = לבקש אישור מהמשתמש; "power" = לתת למאמי הרשאות-על. השתמשי כששואלים "מה המצב של שיזוקו", "תפעילי שיזוקו", "תאשרי שיזוקו". דוגמאות: "תפעיל שיזוקו" => {"type":"shizuku","query":"enable"}; "מה קורה עם שיזוקו" => {"type":"shizuku","query":"status"}.
 dnd: הפעלה/כיבוי של "נא לא להפריע" בפועל. query on או off (אפשר גם בעברית כמו "תפעילי"/"תכבי"). בפעם הראשונה צריך אישור חד-פעמי של המשתמש במסך שנפתח.
 lock_device: נעילת מסך המכשיר מיד. בפעם הראשונה צריך אישור חד-פעמי של המשתמש (הפעלת מנהל מכשיר) במסך שנפתח.
@@ -1156,6 +1157,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "email" -> "לשלוח מייל ל${a.contact}: \"${a.text}\""
     "open_app" -> "לפתוח את ${a.app}"
     "install_app" -> "לפתוח את גוגל פליי כדי להתקין " + a.app.ifBlank { a.query }
+    "install_apk" -> "להתקין קובץ APK בשקט: " + a.url.ifBlank { a.query }
     "open_url" -> "לפתוח את האתר ${a.url}"
     "navigate" -> "לנווט אל ${a.query}"
     "youtube" -> "לחפש ביוטיוב: ${a.query}"
@@ -2032,6 +2034,29 @@ fun runAction(context: Context, a: MamiAction): String {
                 } else {
                     "פתחתי את גוגל פליי. לחץ על התקן"
                 }
+            }
+            "install_apk" -> {
+                // התקנה שקטה של קובץ APK (מקישור או מנתיב מקומי) דרך Shizuku. דורש אישור.
+                if (!ShizukuManager.hasPermission()) {
+                    return "כדי להתקין בשקט צריך קודם להפעיל ולאשר את Shizuku (אמור/י \"תפעיל שיזוקו\"). בלי זה אפשר להתקין רק דרך גוגל פליי."
+                }
+                val src = a.url.ifBlank { a.query }.trim()
+                if (src.isBlank()) return "איזה קובץ APK להתקין? (קישור https או נתיב לקובץ)"
+                val bytes: ByteArray = try {
+                    if (src.startsWith("http://") || src.startsWith("https://")) {
+                        downloadBytesCapped(src, 300L * 1024 * 1024) ?: return "לא הצלחתי להוריד APK מ-$src"
+                    } else {
+                        val f = java.io.File(src.removePrefix("file://"))
+                        if (!f.exists()) return "לא מצאתי קובץ בנתיב: $src"
+                        if (f.length() > 400L * 1024 * 1024) return "הקובץ גדול מדי להתקנה"
+                        f.readBytes()
+                    }
+                } catch (e: Exception) {
+                    return "שגיאה בקריאת קובץ ההתקנה: " + (e.message ?: "")
+                }
+                val (code, msg) = ShizukuManager.installApkBytes(bytes)
+                if (code == 0 || msg.contains("Success", true)) "התקנתי את האפליקציה בהצלחה ✅ (בשקט, דרך Shizuku)"
+                else "ההתקנה נכשלה: $msg"
             }
             "open_url" -> {
                 val u = fixUrl(a.url) ?: return "לא הבנתי איזה אתר לפתוח"

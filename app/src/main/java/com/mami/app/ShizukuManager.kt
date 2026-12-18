@@ -51,10 +51,8 @@ object ShizukuManager {
         false
     }
 
-    // מריץ פקודת shell דרך Shizuku (ברמת ADB). מחזיר (קוד-יציאה, פלט). קוד -1 =
-    // Shizuku לא זמin/לא מאושר, או שגיאה. משתמש ב-newProcess (API פנימי) ברפלקציה.
-    fun runShell(cmd: String): Pair<Int, String> {
-        if (!hasPermission()) return -1 to "Shizuku לא זמין או לא מאושר"
+    // יוצר תהליך shell ברמת Shizuku (ADB) דרך newProcess (API פנימי) ברפלקציה.
+    private fun newProc(args: Array<String>): Process? {
         return try {
             val m = Shizuku::class.java.getDeclaredMethod(
                 "newProcess",
@@ -63,13 +61,41 @@ object ShizukuManager {
                 String::class.java
             )
             m.isAccessible = true
-            val proc = m.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
+            m.invoke(null, args, null, null) as Process
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    // מריץ פקודת shell דרך Shizuku. מחזיר (קוד-יציאה, פלט). קוד -1 = לא זמין/שגיאה.
+    fun runShell(cmd: String): Pair<Int, String> {
+        if (!hasPermission()) return -1 to "Shizuku לא זמין או לא מאושר"
+        val proc = newProc(arrayOf("sh", "-c", cmd)) ?: return -1 to "שגיאת Shizuku"
+        return try {
             val out = proc.inputStream.bufferedReader().use { it.readText() }
             val err = proc.errorStream.bufferedReader().use { it.readText() }
             val code = proc.waitFor()
             code to (out + err).trim()
         } catch (e: Throwable) {
             -1 to (e.message ?: "שגיאת Shizuku")
+        }
+    }
+
+    // התקנה שקטה של APK ע"י הזרמת הבייטים ישירות ל-pm install (בלי בעיות הרשאות קבצים,
+    // כי shell לא יכול לקרוא קבצים פרטיים של מאמי). מחזיר (קוד, הודעה).
+    fun installApkBytes(bytes: ByteArray): Pair<Int, String> {
+        if (!hasPermission()) return -1 to "Shizuku לא מאושר"
+        if (bytes.isEmpty()) return -1 to "קובץ ההתקנה ריק"
+        val proc = newProc(arrayOf("sh", "-c", "pm install -r -S ${bytes.size} -"))
+            ?: return -1 to "שגיאת Shizuku"
+        return try {
+            proc.outputStream.use { it.write(bytes) }
+            val out = proc.inputStream.bufferedReader().use { it.readText() }
+            val err = proc.errorStream.bufferedReader().use { it.readText() }
+            val code = proc.waitFor()
+            code to (out + err).trim().ifBlank { if (code == 0) "Success" else "קוד $code" }
+        } catch (e: Throwable) {
+            -1 to (e.message ?: "שגיאת התקנה")
         }
     }
 
@@ -120,6 +146,32 @@ private const val SHIZUKU_SETUP_GUIDE =
     "2. פתח אותה והפעל אותה לפי ההוראות שבה - באנדרואיד 11 ומעלה זה דרך \"ניפוי באגים אלחוטי\", בלי מחשב.\n" +
     "3. חזור אליי ואמור \"הפעל שיזוקו\" כדי שאבקש אישור.\n" +
     "שים לב: אחרי כל כיבוי של הטלפון צריך להפעיל את Shizuku מחדש."
+
+// הורדת בייטים עם תקרת גודל (למניעת הורדות ענק). מחזיר null בכישלון.
+fun downloadBytesCapped(url: String, maxBytes: Long): ByteArray? {
+    return try {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 20000
+        conn.readTimeout = 120000
+        conn.instanceFollowRedirects = true
+        if (conn.responseCode !in 200..299) return null
+        conn.inputStream.use { ins ->
+            val buf = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = ins.read(chunk)
+                if (n < 0) break
+                total += n
+                if (total > maxBytes) return null
+                buf.write(chunk, 0, n)
+            }
+            buf.toByteArray()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
 
 // פעולת הצ'אט "shizuku": בדיקת מצב, בקשת אישור, ומתן הרשאות-על.
 // query: status (ברירת מחדל) | enable/on | power.

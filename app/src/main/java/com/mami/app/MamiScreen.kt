@@ -713,7 +713,7 @@ fun MamiScreen() {
         // call נכלל כי כשאיש הקשר לא שמור מאמי מחפשת את המספר ברשת לפני החיוג.
         if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send" || a.type == "call" ||
             a.type == "social_comment" || a.type == "social_like" || a.type == "social_post" ||
-            a.type == "reply_comment") {
+            a.type == "reply_comment" || a.type == "install_apk") {
             status = when (a.type) {
                 "telegram_send" -> "שולחת בטלגרם..."
                 "call" -> "מחייגת..."
@@ -721,6 +721,7 @@ fun MamiScreen() {
                 "social_like" -> "שמה לייק..."
                 "social_post" -> "פותחת יצירה..."
                 "reply_comment" -> "משיבה לתגובה..."
+                "install_apk" -> "מורידה ומתקינה..."
                 else -> "עובדת מול GitHub..."
             }
             Thread {
