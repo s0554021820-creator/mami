@@ -678,7 +678,8 @@ fun askAI(
     nvidiaModel: String = NVIDIA_DEFAULT_MODEL,
     engineOrder: String = "claude,nvidia,groq",
     serverUrl: String = "",
-    serverToken: String = ""
+    serverToken: String = "",
+    serverDeviceId: String = ""
 ): String {
     val system = buildSystemPrompt(facts, device, skills)
     val groqMessages = JSONArray()
@@ -700,7 +701,7 @@ fun askAI(
     // אם מוגדר שרת מאמי - מנסים אותו קודם (המפתחות מוסתרים בשרת). אם נכשל, ממשיכים
     // למנועים המקומיים כגיבוי, כך שתמיד תהיה תשובה.
     if (serverUrl.isNotBlank()) {
-        val r = serverChat(serverUrl, serverToken, groqMessages)
+        val r = serverChat(serverUrl, serverToken, groqMessages, deviceId = serverDeviceId)
         if (r != null) return r
     }
 
@@ -2238,6 +2239,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MamiLog.installCrashHandler(this)
         try { rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermListener) } catch (e: Throwable) {}
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)

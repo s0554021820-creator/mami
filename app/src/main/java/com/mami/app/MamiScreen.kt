@@ -4653,6 +4653,31 @@ fun MamiScreen() {
 
                     }
 
+                    SettingsFolder("יומן ותקלות (לדיבאג)") {
+                    SectionTitle("יומן תקלות")
+                    Text("השגיאות והקריסות האחרונות של מאמי. נשמר רק על הטלפון שלך, לא נשלח לשום מקום. עוזר להבין למה משהו נכשל.", color = SubColor, fontSize = 12.sp)
+                    val errLog = remember { mutableStateOf(MamiLog.recent(context)) }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { errLog.value = MamiLog.recent(context) }) { Text("רענן") }
+                        OutlinedButton(onClick = {
+                            val all = MamiLog.recent(context).joinToString("\n")
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("mami-log", all))
+                            addMsg(false, "העתקתי את יומן התקלות")
+                        }) { Text("העתק") }
+                        OutlinedButton(onClick = { MamiLog.clear(context); errLog.value = emptyList() }) { Text("נקה") }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    if (errLog.value.isEmpty()) {
+                        Text("אין תקלות ביומן 🎉", color = SubColor, fontSize = 13.sp)
+                    } else {
+                        errLog.value.forEach { line ->
+                            Text(line, color = TextColor, fontSize = 11.sp, modifier = Modifier.padding(vertical = 2.dp))
+                        }
+                    }
+                    }
+
                     SettingsFolder("קול ומילת הפעלה") {
 
                     SectionTitle("עוזרת ברירת מחדל")

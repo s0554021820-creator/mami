@@ -72,7 +72,7 @@ fun serverLinkNew(serverUrl: String, appToken: String, deviceId: String): String
 
 // קריאת AI דרך השרת. messages = מערך {role, content} (כולל הודעת system ראשונה).
 // מחזיר את הטקסט, או null אם נכשל (ואז הקורא ייפול חזרה למנוע מקומי).
-fun serverChat(serverUrl: String, appToken: String, messages: JSONArray, maxTokens: Int = 2048): String? {
+fun serverChat(serverUrl: String, appToken: String, messages: JSONArray, maxTokens: Int = 2048, deviceId: String = ""): String? {
     val base = normBase(serverUrl)
     if (base.isBlank()) return null
     return try {
@@ -83,6 +83,8 @@ fun serverChat(serverUrl: String, appToken: String, messages: JSONArray, maxToke
         conn.doOutput = true
         conn.setRequestProperty("Content-Type", "application/json")
         if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        // מזהה מכשיר (אם יש) - כדי שהגבלת הקצב בשרת תהיה לכל מכשיר, לא לפי IP משותף.
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
         val body = JSONObject()
             .put("engine", "auto")
             .put("messages", messages)

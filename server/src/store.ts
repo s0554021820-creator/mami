@@ -17,6 +17,20 @@ export async function loadBlob(env: Env, device: string, name: string): Promise<
   return await env.MAMI_KV.get(blobKey(device, name));
 }
 
+// --- הגבלת קצב (rate limit) להגנה על תקציב ה-AI ---
+// סופר כמה בקשות הגיעו ממזהה נתון (מכשיר אם יש, אחרת IP) ביום הנוכחי. מחזיר true
+// אם מותר להמשיך, false אם עברו את התקרה. בלי KV - תמיד מתירים (לא שוברים כלום).
+export async function allowRate(env: Env, who: string, limitPerDay: number): Promise<boolean> {
+  if (!env.MAMI_KV) return true;
+  const day = new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+  const key = `rate:${day}:${who}`;
+  const cur = parseInt((await env.MAMI_KV.get(key)) || "0", 10) || 0;
+  if (cur >= limitPerDay) return false;
+  // TTL ~48 שעות כדי שהמפתח יתנקה לבד אחרי שהיום עבר.
+  await env.MAMI_KV.put(key, String(cur + 1), { expirationTtl: 60 * 60 * 48 });
+  return true;
+}
+
 // --- תזכורות/פעולות מתוזמנות שהשרת מריץ (גם כשהאפליקציה סגורה) ---
 export interface ScheduledItem {
   id: string;

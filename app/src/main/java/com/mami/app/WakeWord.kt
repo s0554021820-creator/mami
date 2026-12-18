@@ -203,6 +203,7 @@ class WakeWordService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        MamiLog.installCrashHandler(this)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CH_WAKE, "מילת הפעלה של מאמי", NotificationManager.IMPORTANCE_LOW))
         val notif = Notification.Builder(this, CH_WAKE)

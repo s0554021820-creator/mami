@@ -81,6 +81,7 @@ class AssistActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MamiLog.installCrashHandler(this)
         applyLang(getSharedPreferences("mami_prefs", Context.MODE_PRIVATE))
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {

@@ -2,7 +2,7 @@ import { Env } from "./env";
 import { json, text, cors, readJson } from "./http";
 import { checkAppToken, deviceId } from "./auth";
 import { chat, selfTest, ChatRequest } from "./ai";
-import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode } from "./store";
+import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, allowRate } from "./store";
 import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
 
@@ -59,6 +59,12 @@ export default {
     if (path === "/ai/chat" && req.method === "POST") {
       const body = await readJson<ChatRequest>(req);
       if (!body) return json(env, { ok: false, error: "bad json" }, 400);
+      // הגבלת קצב להגנה על תקציב ה-AI: תקרה נדיבה ליום לכל מזהה (מכשיר אם נשלח,
+      // אחרת כתובת ה-IP). לא חוסם שימוש רגיל, רק מבול חריג.
+      const who = req.headers.get("X-Device-Id") || req.headers.get("CF-Connecting-IP") || "anon";
+      if (!(await allowRate(env, who, 800))) {
+        return json(env, { ok: false, error: "rate_limited", say: "הגעת למכסת הבקשות להיום. נסה שוב מחר 🙏" }, 429);
+      }
       const res = await chat(env, body);
       return json(env, res, res.ok ? 200 : 502);
     }
