@@ -466,7 +466,8 @@ media: query play_pause, play, pause, next, prev, stop.
 clipboard, share: text.
 calendar: text כותרת, time YYYY-MM-DD HH:MM, seconds משך.
 add_contact: contact שם, text מספר.
-settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, airplane או ריק. שימי לב: מצב טיסה עצמו אי אפשר להפעיל ישירות מתוך אפליקציה (מגבלת אבטחה של אנדרואיד), רק לפתוח את ההגדרה למשתמש.
+settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, airplane או ריק. text אופציונלי = "on"/"off" (או "הדלק"/"כבה"). אם המשתמש הפעיל את Shizuku, אז ל-wifi/bluetooth עם text=on/off מאמי מדליקה/מכבה *בשקט* בלי לפתוח מסך; אחרת (או בלי text) פשוט נפתח מסך ההגדרה המתאים. מצב טיסה - רק פתיחת המסך (מגבלת אנדרואיד).
+shizuku: ניהול Shizuku - "הרשאת-על" (רמת ADB בלי רוט) שמאפשרת פעולות-מערכת מאחורי הקלעים (כיבוי/הדלקת Wi-Fi/Bluetooth בשקט, התקנות, מתן הרשאות). query: ריק/"status" = לבדוק מצב; "enable" (או "הפעל"/"אשר") = לבקש אישור מהמשתמש; "power" = לתת למאמי הרשאות-על. השתמשי כששואלים "מה המצב של שיזוקו", "תפעילי שיזוקו", "תאשרי שיזוקו". דוגמאות: "תפעיל שיזוקו" => {"type":"shizuku","query":"enable"}; "מה קורה עם שיזוקו" => {"type":"shizuku","query":"status"}.
 dnd: הפעלה/כיבוי של "נא לא להפריע" בפועל. query on או off (אפשר גם בעברית כמו "תפעילי"/"תכבי"). בפעם הראשונה צריך אישור חד-פעמי של המשתמש במסך שנפתח.
 lock_device: נעילת מסך המכשיר מיד. בפעם הראשונה צריך אישור חד-פעמי של המשתמש (הפעלת מנהל מכשיר) במסך שנפתח.
 create_button: כפתור אישי למסך הראשי. query שם הכפתור, text הפקודה שמאמי תבצע בלחיצה (משפט כמו שהמשתמש היה אומר), contact ביטוי קולי אופציונלי שמפעיל אותו, app צבע (violet, rose, aqua, green, amber, red, blue, gray).
@@ -1341,6 +1342,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "checklist" -> "ליצור צ'קליסט"
     "habit" -> "לנהל מעקב הרגלים"
     "telegram_link" -> "לחבר את הטלגרם לחשבון"
+    "shizuku" -> "לנהל Shizuku (פעולות מערכת מתקדמות)"
     "csv_table" -> "ליצור טבלה"
     "gpa" -> "לחשב ממוצע ציונים"
     "grade_needed" -> "לחשב ציון נדרש"
@@ -2170,8 +2172,18 @@ class MainActivity : ComponentActivity() {
 
     private var stoppedAt = 0L
 
+    // Shizuku: כשהמשתמש מאשר למאמי להשתמש ב-Shizuku, נותנים לה אוטומטית הרשאות-על
+    // (שדרוג חד-פעמי שממשיך לעבוד גם כש-Shizuku כבוי אחר כך).
+    private val shizukuPermListener =
+        rikka.shizuku.Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+            if (grantResult == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                Thread { try { ShizukuManager.grantSelfPower() } catch (e: Throwable) {} }.start()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try { rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermListener) } catch (e: Throwable) {}
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         MamiTheme.preset = prefs.getInt("theme", 0).coerceIn(0, MamiTheme.presets.size)
@@ -2270,5 +2282,10 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         pip = isInPictureInPictureMode
+    }
+
+    override fun onDestroy() {
+        try { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuPermListener) } catch (e: Throwable) {}
+        super.onDestroy()
     }
 }

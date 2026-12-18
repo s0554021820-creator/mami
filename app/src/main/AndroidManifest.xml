@@ -152,6 +152,14 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/mami_accessibility_config" />
         </service>
+        <!-- Shizuku: ספק שמחבר את מאמי לשירות ה-Shizuku (הרשאת-של בלי רוט). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <receiver
             android:name=".MamiDeviceAdminReceiver"
             android:permission="android.permission.BIND_DEVICE_ADMIN"

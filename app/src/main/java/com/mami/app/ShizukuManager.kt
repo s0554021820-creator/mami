@@ -1,0 +1,131 @@
+package com.mami.app
+
+import android.content.Context
+import android.content.pm.PackageManager
+import rikka.shizuku.Shizuku
+
+// ============================================================
+// Shizuku = "הרשאת-של" (רמת ADB) בלי רוט. כשהמשתמש התקין את אפליקציית Shizuku
+// והפעיל אותה (ניפוי-באגים אלחוטי באנדרואיד 11+, בלי מחשב), מאמי יכולה לבקש ממנו
+// להריץ פקודות-מערכת "מאחורי הקלעים" - דברים שאפליקציה רגילה חסומה מלעשות:
+// להדליק/לכבות Wi-Fi/Bluetooth בשקט, להתקין אפליקציות, ולתת לעצמה הרשאות-על.
+//
+// הכל אופציונלי ובטוח: אם Shizuku לא מותקן/כבוי/לא אושר - כל פונקציה פשוט מחזירה
+// "לא זמין", ומאמי ממשיכה לעבוד כרגיל בדרכים הישנות. אין כאן רוט ואין עקיפה של
+// הסכמת המשתמש - הוא זה שמתקין ומפעיל את Shizuku ומאשר למאמי להשתמש בו.
+// ============================================================
+
+const val SHIZUKU_REQ_CODE = 7788
+
+object ShizukuManager {
+
+    // האם שירות ה-Shizuku חי כרגע (מותקן + הופעל על ידי המשתמש).
+    fun isAvailable(): Boolean = try {
+        Shizuku.pingBinder()
+    } catch (e: Throwable) {
+        false
+    }
+
+    // האם המשתמש כבר אישר למאמי להשתמש ב-Shizuku.
+    fun hasPermission(): Boolean = try {
+        if (!isAvailable()) false
+        else if (Shizuku.isPreV11()) false // גרסאות ישנות מאוד - לא נתמך כאן
+        else Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (e: Throwable) {
+        false
+    }
+
+    // האם המשתמש כבר דחה בעבר (כדי לא להציק שוב ושוב).
+    fun deniedBefore(): Boolean = try {
+        isAvailable() && !Shizuku.isPreV11() && Shizuku.shouldShowRequestPermissionRationale()
+    } catch (e: Throwable) {
+        false
+    }
+
+    // מבקש מהמשתמש אישור חד-פעמי (מוקפץ ע"י Shizuku). דורש שהמאזין נרשם מראש
+    // (ב-MainActivity). מחזיר false אם אי אפשר לבקש כרגע.
+    fun requestPermission(): Boolean = try {
+        if (!isAvailable() || Shizuku.isPreV11()) false
+        else { Shizuku.requestPermission(SHIZUKU_REQ_CODE); true }
+    } catch (e: Throwable) {
+        false
+    }
+
+    // מריץ פקודת shell דרך Shizuku (ברמת ADB). מחזיר (קוד-יציאה, פלט). קוד -1 =
+    // Shizuku לא זמin/לא מאושר, או שגיאה. משתמש ב-newProcess (API פנימי) ברפלקציה.
+    fun runShell(cmd: String): Pair<Int, String> {
+        if (!hasPermission()) return -1 to "Shizuku לא זמין או לא מאושר"
+        return try {
+            val m = Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java
+            )
+            m.isAccessible = true
+            val proc = m.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
+            val out = proc.inputStream.bufferedReader().use { it.readText() }
+            val err = proc.errorStream.bufferedReader().use { it.readText() }
+            val code = proc.waitFor()
+            code to (out + err).trim()
+        } catch (e: Throwable) {
+            -1 to (e.message ?: "שגיאת Shizuku")
+        }
+    }
+
+    // --- פעולות-מערכת שקטות (רק כש-Shizuku מאושר) ---
+
+    fun setWifi(on: Boolean): Boolean =
+        runShell("svc wifi " + if (on) "enable" else "disable").first == 0
+
+    fun setBluetooth(on: Boolean): Boolean =
+        runShell("svc bluetooth " + if (on) "enable" else "disable").first == 0
+
+    // מתן הרשאות-על למאמי עצמה דרך Shizuku. אחרי זה מאמי יכולה לשנות הגדרות-מערכת
+    // רבות ישירות, גם כש-Shizuku כבוי - שדרוג חד-פעמי משמעותי.
+    fun grantSelfPower(): String {
+        if (!hasPermission()) return "Shizuku לא מאושר"
+        val perms = listOf(
+            "android.permission.WRITE_SECURE_SETTINGS",
+            "android.permission.WRITE_SETTINGS"
+        )
+        val results = perms.map { p -> p to runShell("pm grant com.mami.app $p").first }
+        val ok = results.count { it.second == 0 }
+        return "ניתנו $ok מתוך ${perms.size} הרשאות-על."
+    }
+}
+
+private const val SHIZUKU_SETUP_GUIDE =
+    "כדי להפעיל פעולות-מערכת מאחורי הקלעים (בלי רוט):\n" +
+    "1. התקן את האפליקציה \"Shizuku\" מחנות Google Play.\n" +
+    "2. פתח אותה והפעל אותה לפי ההוראות שבה - באנדרואיד 11 ומעלה זה דרך \"ניפוי באגים אלחוטי\", בלי מחשב.\n" +
+    "3. חזור אליי ואמור \"הפעל שיזוקו\" כדי שאבקש אישור.\n" +
+    "שים לב: אחרי כל כיבוי של הטלפון צריך להפעיל את Shizuku מחדש."
+
+// פעולת הצ'אט "shizuku": בדיקת מצב, בקשת אישור, ומתן הרשאות-על.
+// query: status (ברירת מחדל) | enable/on | power.
+fun handleShizuku(context: Context, a: MamiAction): String {
+    val cmd = a.query.trim().lowercase()
+    return when {
+        cmd == "enable" || cmd == "on" || cmd.contains("הפעל") || cmd.contains("אשר") -> {
+            if (!ShizukuManager.isAvailable()) {
+                "Shizuku עדיין לא פעיל במכשיר.\n\n$SHIZUKU_SETUP_GUIDE"
+            } else if (ShizukuManager.hasPermission()) {
+                "Shizuku כבר מאושר ✅ " + ShizukuManager.grantSelfPower()
+            } else {
+                val asked = ShizukuManager.requestPermission()
+                if (asked) "שלחתי בקשת אישור ל-Shizuku - אשר/י בחלון שקופץ, ואז אוכל לבצע פעולות-מערכת בשקט."
+                else "לא הצלחתי לבקש אישור כרגע. ודא/י ש-Shizuku פועל ונסה/י שוב."
+            }
+        }
+        cmd == "power" || cmd.contains("הרשא") -> {
+            if (!ShizukuManager.hasPermission()) "קודם צריך להפעיל ולאשר את Shizuku (אמור/י \"הפעל שיזוקו\")."
+            else ShizukuManager.grantSelfPower()
+        }
+        else -> {
+            if (!ShizukuManager.isAvailable()) "Shizuku לא פעיל כרגע.\n\n$SHIZUKU_SETUP_GUIDE"
+            else if (ShizukuManager.hasPermission()) "Shizuku פעיל ומאושר ✅ אני יכולה לבצע פעולות-מערכת מאחורי הקלעים (כיבוי/הדלקת Wi-Fi ו-Bluetooth בשקט, התקנות, הרשאות)."
+            else "Shizuku מותקן ופעיל, אבל עדיין לא אישרת לי להשתמש בו. אמור/י \"הפעל שיזוקו\" כדי לאשר."
+        }
+    }
+}

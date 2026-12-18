@@ -139,7 +139,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel" ||
         a.type == "dnd" || a.type == "brightness" || a.type == "ringer_mode" || a.type == "rotation" ||
         a.type == "screen_timeout" || a.type == "font_scale" || a.type == "habit" ||
-        a.type == "telegram_link" ||
+        a.type == "telegram_link" || a.type == "shizuku" ||
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
@@ -335,8 +335,19 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 "פתחתי הוספת איש קשר. לחץ על שמירה"
             }
             "settings" -> {
+                val q = a.query.trim().lowercase()
+                val want = (a.text + " " + a.query).trim().lowercase()
+                val turnOn = want.contains("on") || want.contains("הדלק") || want.contains("הפעל") || want.contains("פתח")
+                val turnOff = want.contains("off") || want.contains("כבה") || want.contains("סגור") || want.contains("נתק")
+                // כיבוי/הדלקה *שקטים* של Wi-Fi/Bluetooth דרך Shizuku (אם מאושר) - בלי לפתוח מסך.
+                if ((turnOn || turnOff) && (q == "wifi" || q == "bluetooth") && ShizukuManager.hasPermission()) {
+                    val name = if (q == "wifi") "Wi-Fi" else "Bluetooth"
+                    val ok = if (q == "wifi") ShizukuManager.setWifi(turnOn) else ShizukuManager.setBluetooth(turnOn)
+                    if (ok) return if (turnOn) "הדלקתי $name ✅ (בשקט, דרך Shizuku)" else "כיביתי $name ✅ (בשקט, דרך Shizuku)"
+                    // אם נכשל - ממשיכים לפתיחת מסך ההגדרות הרגיל למטה.
+                }
                 launchIntent(context, Intent(settingsAction(a.query)))
-                if (a.query.trim().lowercase() == "airplane") {
+                if (q == "airplane") {
                     "אין לאפליקציות גישה להפעיל מצב טיסה ישירות מטעמי אבטחה של אנדרואיד, אז פתחתי את ההגדרה בשבילך: לחץ על המתג שם"
                 } else {
                     "פתחתי את ההגדרות"
@@ -770,6 +781,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "extract_numbers" -> extractNumbers(a.text.ifBlank { a.query })
             "checklist" -> checklist(a.text.ifBlank { a.query })
             "habit" -> handleHabit(context, a)
+            "shizuku" -> handleShizuku(context, a)
             "csv_table" -> csvTable(a.text.ifBlank { a.query })
             "heart_rate_zones" -> heartRateZones(a.query.ifBlank { a.text })
             "one_rep_max" -> oneRepMax(a.query.ifBlank { a.text })

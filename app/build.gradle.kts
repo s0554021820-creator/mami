@@ -86,4 +86,8 @@ dependencies {
     implementation("ai.picovoice:porcupine-android:3.0.2")
     // מנוע JavaScript להרצת קוד (כלי קוד/אנליזה כמו בקלוד). optimizationLevel=-1 חובה באנדרואיד.
     implementation("org.mozilla:rhino:1.7.14")
+    // Shizuku: הרשאת-של (ADB) בלי רוט. מאפשר פעולות-מערכת "מאחורי הקלעים" (כיבוי/הדלקת
+    // Wi-Fi/Bluetooth בשקט, התקנה שקטה, מתן הרשאות) כשהמשתמש הפעיל את Shizuku במכשיר.
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 }
