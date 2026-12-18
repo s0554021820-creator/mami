@@ -137,7 +137,7 @@ val autoDefaults = mapOf(
 )
 
 fun autoKeyOf(a: MamiAction): String = when (a.type) {
-    "call" -> "call"
+    "call", "guided_call" -> "call"
     "sms" -> "sms"
     "whatsapp" -> "whatsapp"
     "whatsapp_reply" -> "whatsapp_reply"
