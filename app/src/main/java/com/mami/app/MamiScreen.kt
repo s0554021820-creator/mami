@@ -667,7 +667,7 @@ fun MamiScreen() {
         var instance: TextToSpeech? = null
         instance = TextToSpeech(context) { initStatus ->
             if (initStatus == TextToSpeech.SUCCESS) {
-                instance?.setLanguage(Locale("he", "IL"))
+                instance?.setLanguage(localeForLang(activeLangCode()))
             }
         }
         instance
@@ -1857,7 +1857,7 @@ fun MamiScreen() {
                     } else {
                         // אם היה תרגום בתור הזה - מדברים בשפת היעד (אם יש קול מותקן למכשיר),
                         // ואם לא - חוזרים לעברית כברירת מחדל כדי שזה לא "ידלוף" לתורות הבאות.
-                        tts?.setLanguage(translateLocale ?: java.util.Locale("he", "IL"))
+                        tts?.setLanguage(translateLocale ?: localeForLang(activeLangCode()))
                         tts?.speak(finalText.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
                     }
                 }
@@ -2650,7 +2650,7 @@ fun MamiScreen() {
                         addMsg(false, "מה להקריא?")
                     } else {
                         addMsg(false, readAloud)
-                        tts?.setLanguage(java.util.Locale("he", "IL"))
+                        tts?.setLanguage(localeForLang(activeLangCode()))
                         tts?.speak(readAloud.take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_read")
                     }
                 }
@@ -2977,7 +2977,7 @@ fun MamiScreen() {
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "he-IL")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechTag(activeLangCode()))
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
@@ -3613,7 +3613,7 @@ fun MamiScreen() {
                                         text = m.text,
                                         onSpeak = { s ->
                                             try {
-                                                tts?.setLanguage(java.util.Locale("he", "IL"))
+                                                tts?.setLanguage(localeForLang(activeLangCode()))
                                                 tts?.speak(s.take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_btn")
                                             } catch (e: Exception) {
                                             }
@@ -4256,6 +4256,33 @@ fun MamiScreen() {
                         greetingText = greetingInput.trim()
                         prefs.edit().putString("greeting_override", greetingText).apply()
                     }) { Text("שמור ברכה") }
+
+                    SectionTitle("שפה")
+                    Text("השפה שבה מאמי תענה, תזהה דיבור ותקריא. ברירת המחדל מזוהה אוטומטית לפי שפת המכשיר.", color = SubColor, fontSize = 12.sp)
+                    var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "").trim()) }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MAMI_LANGS.forEach { opt ->
+                            val selected = opt.code == langSel
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) BubbleColor else SurfaceColor)
+                                    .clickable {
+                                        langSel = opt.code
+                                        prefs.edit().putString("mami_lang", opt.code).apply()
+                                        applyLang(prefs)
+                                        tts?.setLanguage(localeForLang(activeLangCode()))
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Text(opt.label, color = TextColor, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
 
                     SectionTitle("מראה")
                     SettingsSwitch("מסך בהיר (בסגנון Gemini)", MamiTheme.light) {

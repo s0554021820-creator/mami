@@ -222,7 +222,7 @@ class WakeWordService : Service() {
         try {
             tts = TextToSpeech(applicationContext) { st ->
                 if (st == TextToSpeech.SUCCESS) {
-                    try { tts?.language = Locale("he", "IL") } catch (e: Exception) {}
+                    try { tts?.language = localeForLang(activeLangCode()) } catch (e: Exception) {}
                     ttsReady = true
                 }
             }
@@ -230,6 +230,7 @@ class WakeWordService : Service() {
         try { toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 70) } catch (e: Exception) {}
 
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        applyLang(prefs)
         val pvKey = (prefs.getString("picovoice_key", "") ?: "").trim()
         usePorcupine = prefs.getBoolean("wake_engine_porcupine", false) && pvKey.isNotBlank()
         if (usePorcupine) {
@@ -360,7 +361,7 @@ class WakeWordService : Service() {
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "he-IL")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechTag(activeLangCode()))
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
@@ -416,7 +417,7 @@ class WakeWordService : Service() {
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "he-IL")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechTag(activeLangCode()))
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
         }
         try {

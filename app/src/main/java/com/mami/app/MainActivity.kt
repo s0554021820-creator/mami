@@ -473,6 +473,7 @@ uninstall_app: הסרת אפליקציה דרך Shizuku (דורש Shizuku מאו
 force_stop: עצירה כפויה של אפליקציה תקועה דרך Shizuku (דורש Shizuku + אישור). app/query = האפליקציה. דוגמה: "תעצרי את אינסטגרם שנתקעה" => {"type":"force_stop","app":"instagram"}.
 clear_app: ניקוי נתוני אפליקציה (מתחילה כמו חדשה, מוחק הגדרות/התחברות!) דרך Shizuku (דורש Shizuku + אישור). app/query = האפליקציה. דוגמה: "תנקי את הנתונים של כרום" => {"type":"clear_app","app":"chrome"}.
 reboot: הפעלה-מחדש או כיבוי של הטלפון דרך Shizuku (דורש Shizuku + אישור). query ריק/"restart" = הפעלה מחדש; "off"/"shutdown"/"כיבוי" = כיבוי. דוגמאות: "תאתחלי את הטלפון" => {"type":"reboot"}; "תכבי את הטלפון" => {"type":"reboot","query":"off"}.
+language: שינוי השפה של מאמי (שפת התשובות + זיהוי הקול + ההקראה). query/text = שם השפה שהמשתמש ביקש, בעברית או בשפת היעד: למשל "אנגלית"/"English", "ערבית"/"العربية", "רוסית", "ספרדית", "צרפתית", "גרמנית", "סינית" וכו'. ריק או "אוטומטי"/"שפת המכשיר" = לחזור לשפת המכשיר. השתמשי כששואלים "תדברי איתי באנגלית", "תעברי לערבית", "דבר עברית", "switch to english", "תחזרי לשפת המכשיר". דוגמאות: "תדברי איתי באנגלית" => {"type":"language","query":"English"}; "תעברי לערבית" => {"type":"language","query":"ערבית"}; "תחזרי לשפת המכשיר" => {"type":"language","query":"אוטומטי"}.
 shizuku: ניהול Shizuku - "הרשאת-על" (רמת ADB בלי רוט) שמאפשרת פעולות-מערכת מאחורי הקלעים (כיבוי/הדלקת Wi-Fi/Bluetooth בשקט, התקנות, מתן הרשאות). query: ריק/"status" = לבדוק מצב; "enable" (או "הפעל"/"אשר") = לבקש אישור מהמשתמש; "power" = לתת למאמי הרשאות-על. השתמשי כששואלים "מה המצב של שיזוקו", "תפעילי שיזוקו", "תאשרי שיזוקו". דוגמאות: "תפעיל שיזוקו" => {"type":"shizuku","query":"enable"}; "מה קורה עם שיזוקו" => {"type":"shizuku","query":"status"}.
 dnd: הפעלה/כיבוי של "נא לא להפריע" בפועל. query on או off (אפשר גם בעברית כמו "תפעילי"/"תכבי"). בפעם הראשונה צריך אישור חד-פעמי של המשתמש במסך שנפתח.
 lock_device: נעילת מסך המכשיר מיד. בפעם הראשונה צריך אישור חד-פעמי של המשתמש (הפעלת מנהל מכשיר) במסך שנפתח.
@@ -647,7 +648,11 @@ fun groqTry(savedKey: String, messages: JSONArray): String? {
 fun buildSystemPrompt(facts: List<String>, device: String, skills: String): String {
     val now = java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale("he", "IL"))
         .format(java.util.Date())
-    var p = SYSTEM_PROMPT + "\nהתאריך והשעה עכשיו: " + now + "."
+    // הנחיית שפה: מאמי עונה בשפה שנבחרה (ברירת מחדל - שפת המכשיר). גובר על ברירת
+    // המחדל העברית שבתוך ההנחיה. ההוראות עצמן בעברית - ה-AI מבין אותן בכל שפה.
+    val langName = languageEnglishName(activeLangCode())
+    val langLine = "LANGUAGE (highest priority): Write the \"say\" field ONLY in $langName. This overrides any other language instruction below. Keep JSON keys and action values as specified.\n"
+    var p = langLine + SYSTEM_PROMPT + "\nהתאריך והשעה עכשיו: " + now + "."
     if (device.isNotBlank()) {
         p += "\nפרטי המכשיר של המשתמש (קראת אותם מהטלפון עצמו): " + device + "."
     }
@@ -1351,6 +1356,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "telegram_link" -> "לחבר את הטלגרם לחשבון"
     "shizuku" -> "לנהל Shizuku (פעולות מערכת מתקדמות)"
     "diagnose" -> "לבדוק בעיות בטלפון"
+    "language" -> "לשנות את שפת מאמי"
     "uninstall_app" -> "להסיר את " + a.app.ifBlank { a.query }
     "force_stop" -> "לעצור את " + a.app.ifBlank { a.query }
     "clear_app" -> "לנקות את הנתונים של " + a.app.ifBlank { a.query }
@@ -2230,6 +2236,7 @@ class MainActivity : ComponentActivity() {
         try { rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermListener) } catch (e: Throwable) {}
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        applyLang(prefs)
         MamiTheme.preset = prefs.getInt("theme", 0).coerceIn(0, MamiTheme.presets.size)
         MamiTheme.compact = prefs.getBoolean("compact", false)
         MamiTheme.light = prefs.getBoolean("theme_light", true)

@@ -81,10 +81,11 @@ class AssistActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyLang(getSharedPreferences("mami_prefs", Context.MODE_PRIVATE))
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true
-                try { tts?.language = Locale("he") } catch (e: Exception) {}
+                try { tts?.language = localeForLang(activeLangCode()) } catch (e: Exception) {}
             }
         }
         val night = (resources.configuration.uiMode and
@@ -278,7 +279,7 @@ class AssistActivity : ComponentActivity() {
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "he-IL")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechTag(activeLangCode()))
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
         try { r.startListening(intent) } catch (e: Exception) {

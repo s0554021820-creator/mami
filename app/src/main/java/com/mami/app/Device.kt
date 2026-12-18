@@ -139,7 +139,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel" ||
         a.type == "dnd" || a.type == "brightness" || a.type == "ringer_mode" || a.type == "rotation" ||
         a.type == "screen_timeout" || a.type == "font_scale" || a.type == "habit" ||
-        a.type == "telegram_link" || a.type == "shizuku" || a.type == "diagnose" ||
+        a.type == "telegram_link" || a.type == "shizuku" || a.type == "diagnose" || a.type == "language" ||
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
@@ -791,6 +791,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             "habit" -> handleHabit(context, a)
             "shizuku" -> handleShizuku(context, a)
             "diagnose" -> diagnoseDevice(context)
+            "language" -> handleLanguage(context, a)
             "uninstall_app", "force_stop", "clear_app", "reboot" -> handleShizukuAppOp(context, a)
             "csv_table" -> csvTable(a.text.ifBlank { a.query })
             "heart_rate_zones" -> heartRateZones(a.query.ifBlank { a.text })
