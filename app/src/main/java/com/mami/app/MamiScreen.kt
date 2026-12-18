@@ -155,6 +155,21 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
 fun isBackground(a: MamiAction): Boolean =
     isSilent(a) || isAuto(a) || a.type == "create_button" || a.type == "add_skill"
 
+// מנרמל מספר טלפון ישראלי ל-E.164 (+972...) לצורך חיוג דרך השרת. מחזיר null
+// אם לא נראה כמו מספר תקין.
+fun normalizeIlPhone(s: String?): String? {
+    if (s.isNullOrBlank()) return null
+    val plus = s.trim().startsWith("+")
+    val only = s.filter { it.isDigit() }
+    return when {
+        plus && only.length in 10..15 -> "+$only"
+        only.startsWith("972") && only.length in 11..13 -> "+$only"
+        only.startsWith("0") && only.length in 9..10 -> "+972" + only.drop(1)
+        !only.startsWith("0") && only.length == 9 -> "+972$only"
+        else -> null
+    }
+}
+
 // פעולות "מחקר" (קריאה/חישוב בלבד, בלי תופעות לוואי): מריצות ומחזירות טקסט.
 // זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
@@ -574,6 +589,36 @@ fun MamiScreen() {
         persist()
     }
 
+    // מעקב חי אחרי שיחת-סוכן: מושך סטטוס מהשרת כל 3 שניות ומעדכן בצ'אט רק
+    // כשהשלב משתנה (מחייג → מנווט → ממתין → נציג ענה, מחבר אותך).
+    fun pollCallStatus(svcUrl: String, svcToken: String, id: String) {
+        Thread {
+            var last = ""
+            var tries = 0
+            while (tries < 160) {               // ~8 דקות תקרה
+                try { Thread.sleep(3000) } catch (e: InterruptedException) { break }
+                tries++
+                val st = CallAgent.status(svcUrl, svcToken, id) ?: continue
+                if (st.status != last && st.statusText.isNotBlank()) {
+                    last = st.status
+                    val line = when (st.status) {
+                        "connected" -> "✅ " + st.statusText
+                        "human_detected" -> "🙋 " + st.statusText
+                        "failed", "no_answer" -> "😕 " + st.statusText
+                        else -> "⏳ " + st.statusText
+                    }
+                    mainHandler.post { addMsg(false, line) }
+                }
+                if (st.done) {
+                    if (!st.summary.isNullOrBlank()) {
+                        mainHandler.post { addMsg(false, "📝 סיכום השיחה: " + st.summary) }
+                    }
+                    break
+                }
+            }
+        }.start()
+    }
+
     fun addFacts(newFacts: List<String>) {
         var list = facts
         for (f in newFacts) {
@@ -763,6 +808,36 @@ fun MamiScreen() {
                             status = ""
                             if (w.startsWith("מזג האוויר")) addRichMsg("", weather = w)
                             else addMsg(false, w)
+                        }
+                    }.start()
+                    ""
+                }
+            }
+            "agent_call" -> {
+                // סוכן שיחות: מאמי מתקשרת למוקד, מנווטת בתפריט, מזהה נציג ומחברת אותך.
+                // המספר שלך לחיוג חוזר: מהפקודה אם ניתן, אחרת שמור, אחרת שואלים.
+                val given = normalizeIlPhone(a.text) ?: normalizeIlPhone(a.query)
+                val saved = dataPrefs.getString("mami_user_phone", "") ?: ""
+                val userPhone = given ?: saved
+                if (userPhone.isBlank()) {
+                    "כדי שאחבר אותך אחרי שאגיע לנציג, אני צריכה את מספר הטלפון שלך לחיוג חוזר. מה המספר שלך?"
+                } else {
+                    if (given != null && given != saved) dataPrefs.edit().putString("mami_user_phone", given).apply()
+                    val svcUrl = effectiveServerUrl(prefs)
+                    val svcToken = effectiveServerToken(prefs)
+                    val company = a.contact.ifBlank { a.query }
+                    val rawPhone = normalizeIlPhone(a.url) ?: ""
+                    status = "מתקשרת..."
+                    Thread {
+                        val res = CallAgent.start(svcUrl, svcToken, company, rawPhone, a.app, a.query, userPhone)
+                        mainHandler.post {
+                            status = ""
+                            if (res.ok && res.id != null) {
+                                addMsg(false, "📞 יוצאת לדרך — מתקשרת" + (if (company.isNotBlank()) " ל$company" else "") + " ואנווט בתפריט. אעדכן אותך כאן בכל שלב, וברגע שנציג יענה אחבר אותך.")
+                                pollCallStatus(svcUrl, svcToken, res.id)
+                            } else {
+                                addMsg(false, res.message ?: "לא הצלחתי לפתוח את השיחה כרגע.")
+                            }
                         }
                     }.start()
                     ""

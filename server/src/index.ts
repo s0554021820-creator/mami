@@ -5,6 +5,11 @@ import { chat, selfTest, ChatRequest } from "./ai";
 import { saveBlob, loadBlob, listScheduled, putScheduled } from "./store";
 import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
+import {
+  startCall, callStatus, cancelCall, companies,
+  twimlOutboundHandler, twimlUserHandler, twimlHoldHandler, amdHandler,
+  statusCallbackHandler, confHandler, mediaStreamHandler,
+} from "./call/handlers";
 
 // ========================================================================
 // ה-Worker הראשי של מאמי. נקודות קצה:
@@ -42,9 +47,48 @@ export default {
       return json(env, await selfTest(env));
     }
 
+    // --- Webhooks של סוכן השיחות (Twilio) - אימות בחתימת Twilio, לא ב-app-token ---
+    if (path === "/call/stream") {
+      return mediaStreamHandler(req, env, url, url.origin);
+    }
+    if (path === "/call/twiml/outbound" && req.method === "POST") {
+      return await twimlOutboundHandler(req, env, url, url.origin);
+    }
+    if (path === "/call/twiml/user" && req.method === "POST") {
+      return await twimlUserHandler(req, env, url, url.origin);
+    }
+    if (path === "/call/twiml/hold" && req.method === "POST") {
+      return await twimlHoldHandler(req, env, url, url.origin);
+    }
+    if (path === "/call/amd" && req.method === "POST") {
+      return await amdHandler(req, env, url, url.origin);
+    }
+    if (path === "/call/status-callback" && req.method === "POST") {
+      return await statusCallbackHandler(req, env, url, url.origin);
+    }
+    if (path === "/call/conf" && req.method === "POST") {
+      return await confHandler(req, env, url, url.origin);
+    }
+
     // כל השאר דורש מפתח אפליקציה (אם הוגדר)
     if (!checkAppToken(req, env)) {
       return json(env, { ok: false, error: "unauthorized" }, 401);
+    }
+
+    // --- סוכן השיחות: בקרה ממאמי (דורש app-token) ---
+    if (path === "/call/start" && req.method === "POST") {
+      return await startCall(req, env, url.origin);
+    }
+    if (path === "/call/status" && req.method === "GET") {
+      const id = url.searchParams.get("id") || "";
+      if (!id) return json(env, { ok: false, error: "need id" }, 400);
+      return await callStatus(env, id);
+    }
+    if (path === "/call/cancel" && req.method === "POST") {
+      return await cancelCall(req, env);
+    }
+    if (path === "/call/companies" && req.method === "GET") {
+      return await companies(env, url.searchParams.get("category") || "");
     }
 
     // --- פרוקסי AI ---

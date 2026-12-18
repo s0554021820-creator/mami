@@ -26,4 +26,9 @@ export interface Env {
   // התראות push (FCM, שלב "מאמי יוזמת")
   FCM_PROJECT_ID?: string;
   FCM_SERVICE_ACCOUNT_JSON?: string;
+
+  // טלפוניה (סוכן שיחות "ספידי") - Twilio. בלי אלה שיחות אמיתיות לא מתבצעות.
+  TWILIO_ACCOUNT_SID?: string;
+  TWILIO_AUTH_TOKEN?: string;
+  TWILIO_NUMBER?: string; // מספר Twilio שממנו מחייגים (E.164)
 }
