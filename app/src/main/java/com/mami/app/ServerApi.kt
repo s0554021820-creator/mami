@@ -35,6 +35,41 @@ fun effectiveServerToken(prefs: SharedPreferences): String {
 
 private fun normBase(url: String): String = url.trim().trimEnd('/')
 
+// מזהה מכשיר יציב (נוצר פעם אחת ונשמר). משמש לסנכרון בענן ולקישור טלגרם, כך
+// שכל הנתונים בשרת שייכים למכשיר הזה בלבד.
+fun stableDeviceId(prefs: SharedPreferences): String {
+    val existing = (prefs.getString("mami_device_id", "") ?: "").trim()
+    if (existing.isNotBlank()) return existing
+    val id = java.util.UUID.randomUUID().toString()
+    prefs.edit().putString("mami_device_id", id).apply()
+    return id
+}
+
+// יוצר קוד קישור חד-פעמי (6 ספרות) כדי לחבר את הטלגרם לחשבון. מחזיר את הקוד, או
+// null אם השרת עדיין לא תומך בזה (אין KV). רשת - להריץ מחוץ ל-thread הראשי.
+fun serverLinkNew(serverUrl: String, appToken: String, deviceId: String): String? {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return null
+    return try {
+        val conn = URL("$base/link/new").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        conn.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) return null
+        val resp = conn.inputStream.bufferedReader().use { it.readText() }
+        val o = JSONObject(resp)
+        if (!o.optBoolean("ok", false)) return null
+        o.optString("code", "").ifBlank { null }
+    } catch (e: Exception) {
+        null
+    }
+}
+
 // קריאת AI דרך השרת. messages = מערך {role, content} (כולל הודעת system ראשונה).
 // מחזיר את הטקסט, או null אם נכשל (ואז הקורא ייפול חזרה למנוע מקומי).
 fun serverChat(serverUrl: String, appToken: String, messages: JSONArray, maxTokens: Int = 2048): String? {

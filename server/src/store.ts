@@ -52,3 +52,71 @@ export async function addScheduled(env: Env, item: ScheduledItem): Promise<void>
   all.push(item);
   await putScheduled(env, all);
 }
+
+// ========================================================================
+// "שרת חכם": קישור טלגרם לחשבון + זיכרון שיחה. הכל ב-KV; בלי KV הכל מתנהג
+// כמו קודם (צ'אט בסיסי) ולא נשבר דבר.
+// ========================================================================
+
+// קוד קישור חד-פעמי (קצר תוקף) שהאפליקציה מייצרת, והמשתמש שולח לבוט כ-/link CODE.
+export async function makeLinkCode(env: Env, device: string): Promise<string | null> {
+  if (!env.MAMI_KV) return null;
+  const code = Math.floor(100000 + Math.random() * 900000).toString(); // 6 ספרות
+  await env.MAMI_KV.put(`link:${code}`, device, { expirationTtl: 600 }); // 10 דק'
+  return code;
+}
+
+export async function consumeLinkCode(env: Env, code: string): Promise<string | null> {
+  if (!env.MAMI_KV) return null;
+  const device = await env.MAMI_KV.get(`link:${code}`);
+  if (!device) return null;
+  await env.MAMI_KV.delete(`link:${code}`);
+  return device;
+}
+
+// מיפוי צ'אט טלגרם -> מכשיר (אחרי קישור), ובכיוון ההפוך (לשליחה יזומה).
+export async function linkChat(env: Env, chatId: string, device: string): Promise<void> {
+  if (!env.MAMI_KV) return;
+  await env.MAMI_KV.put(`tgchat:${chatId}`, device);
+  await env.MAMI_KV.put(`tgdev:${device}`, chatId);
+}
+
+export async function deviceForChat(env: Env, chatId: string): Promise<string | null> {
+  if (!env.MAMI_KV) return null;
+  return await env.MAMI_KV.get(`tgchat:${chatId}`);
+}
+
+export async function chatForDevice(env: Env, device: string): Promise<string | null> {
+  if (!env.MAMI_KV) return null;
+  return await env.MAMI_KV.get(`tgdev:${device}`);
+}
+
+// עובדות (הזיכרון של מאמי) שהאפליקציה מגבה לענן תחת השם "facts" (מערך מחרוזות).
+export async function factsForDevice(env: Env, device: string): Promise<string[]> {
+  const raw = await loadBlob(env, device, "facts");
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+// זיכרון שיחה קצר לכל צ'אט טלגרם (להמשכיות אמיתית, לא "דג זהב").
+export interface TgMsg { role: "user" | "assistant"; content: string; }
+
+export async function getHistory(env: Env, chatId: string): Promise<TgMsg[]> {
+  if (!env.MAMI_KV) return [];
+  const raw = await env.MAMI_KV.get(`tghist:${chatId}`);
+  if (!raw) return [];
+  try { return JSON.parse(raw) as TgMsg[]; } catch { return []; }
+}
+
+export async function pushHistory(env: Env, chatId: string, user: string, assistant: string): Promise<void> {
+  if (!env.MAMI_KV) return;
+  const hist = await getHistory(env, chatId);
+  hist.push({ role: "user", content: user }, { role: "assistant", content: assistant });
+  const trimmed = hist.slice(-12); // 6 סבבים אחרונים
+  await env.MAMI_KV.put(`tghist:${chatId}`, JSON.stringify(trimmed), { expirationTtl: 60 * 60 * 24 * 7 });
+}

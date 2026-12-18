@@ -2,7 +2,7 @@ import { Env } from "./env";
 import { json, text, cors, readJson } from "./http";
 import { checkAppToken, deviceId } from "./auth";
 import { chat, selfTest, ChatRequest } from "./ai";
-import { saveBlob, loadBlob, listScheduled, putScheduled } from "./store";
+import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode } from "./store";
 import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
 
@@ -69,6 +69,13 @@ export default {
       if (!name) return json(env, { ok: false, error: "need name" }, 400);
       const value = await loadBlob(env, deviceId(req), name);
       return json(env, { ok: true, value });
+    }
+
+    // --- קישור חשבון טלגרם: מייצר קוד חד-פעמי למכשיר ---
+    if (path === "/link/new" && req.method === "POST") {
+      const code = await makeLinkCode(env, deviceId(req));
+      if (!code) return json(env, { ok: false, error: "kv_required" }, 503);
+      return json(env, { ok: true, code });
     }
 
     // --- כלים מובנים (בלי מפתח מהמשתמש) ---

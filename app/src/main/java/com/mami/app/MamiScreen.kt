@@ -574,6 +574,19 @@ fun MamiScreen() {
         persist()
     }
 
+    // מגבה את הזיכרון (העובדות) לענן כדי שמאמי "תכיר" את המשתמש גם בטלגרם ובמכשירים אחרים.
+    fun syncFactsToCloud(current: List<String>) {
+        val url = effectiveServerUrl(prefs)
+        val token = effectiveServerToken(prefs)
+        val dev = stableDeviceId(prefs)
+        if (url.isBlank()) return
+        Thread {
+            val arr = org.json.JSONArray()
+            for (f in current) arr.put(f)
+            serverSyncSave(url, token, dev, "facts", arr.toString())
+        }.start()
+    }
+
     fun addFacts(newFacts: List<String>) {
         var list = facts
         for (f in newFacts) {
@@ -581,6 +594,7 @@ fun MamiScreen() {
         }
         facts = list.takeLast(200)
         saveFacts(dataPrefs, facts)
+        syncFactsToCloud(facts)
     }
 
     // קובעת תזכורת מיקום: מתרגמת שם מקום לקואורדינטות, שומרת, ורושמת התראת קרבה.
@@ -674,6 +688,27 @@ fun MamiScreen() {
     }
 
     fun runOne(a: MamiAction) {
+        // חיבור טלגרם: מייצר קוד חד-פעמי מול השרת ומציג למשתמש מה לעשות.
+        if (a.type == "telegram_link") {
+            status = "מכינה קוד חיבור..."
+            Thread {
+                val url = effectiveServerUrl(prefs)
+                val token = effectiveServerToken(prefs)
+                val dev = stableDeviceId(prefs)
+                val code = serverLinkNew(url, token, dev)
+                mainHandler.post {
+                    status = ""
+                    val res = if (code != null)
+                        "קוד החיבור שלך: $code\n\nפתח/י את הבוט של מאמי בטלגרם ושלח/י לו:\n/link $code\n\n" +
+                        "הקוד תקף ל-10 דקות. אחרי החיבור אני אכיר אותך ואזכור את מה שחשוב לך גם בטלגרם 💙"
+                    else
+                        "כרגע החיבור לטלגרם לא זמין (השרת עדיין לא מוכן לכך). אפשר לנסות שוב בהמשך."
+                    addMsg(false, res)
+                    logAction(dataPrefs, "telegram_link -> " + (if (code != null) "code issued" else "unavailable"))
+                }
+            }.start()
+            return
+        }
         // פעולות שדורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
         // call נכלל כי כשאיש הקשר לא שמור מאמי מחפשת את המספר ברשת לפני החיוג.
         if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send" || a.type == "call" ||

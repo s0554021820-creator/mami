@@ -139,6 +139,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "clipboard" || a.type == "settings" || a.type == "speedy_cancel" ||
         a.type == "dnd" || a.type == "brightness" || a.type == "ringer_mode" || a.type == "rotation" ||
         a.type == "screen_timeout" || a.type == "font_scale" || a.type == "habit" ||
+        a.type == "telegram_link" ||
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
