@@ -4,7 +4,10 @@ import { Env } from "./env";
 // בכותרת X-App-Token (או Authorization: Bearer ...). כך השרת לא פתוח לכולם.
 // אם לא הוגדר APP_TOKEN בכלל - לא חוסמים (נוח לפיתוח), אבל ב-README ממליצים להגדיר.
 export function checkAppToken(req: Request, env: Env): boolean {
-  if (!env.APP_TOKEN) return true; // לא הוגדר סוד - לא חוסמים
+  // אבטחה (fail-closed): אם לא הוגדר APP_TOKEN - חוסמים הכל, לא פותחים. בשרת אמיתי
+  // באוויר "נכשל-פתוח" פירושו שכל אחד יכול לשרוף את מפתחות ה-AI (כסף אמיתי) ולגעת
+  // בנתונים ב-KV. עדיף שהשרת ייפול-סגור. ה-APP_TOKEN מוגדר כ-Secret ב-Cloudflare.
+  if (!env.APP_TOKEN) return false;
   const h = req.headers.get("X-App-Token") || "";
   const auth = req.headers.get("Authorization") || "";
   const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7) : "";

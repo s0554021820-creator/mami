@@ -24,10 +24,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.webkit.CookieManager
-import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
 import android.webkit.WebChromeClient
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.MediaController
@@ -492,45 +490,36 @@ fun YouTubePlayer(videoId: String, onClose: () -> Unit, onOpenApp: () -> Unit) {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = false
-                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                        webViewClient = WebViewClient()
+                        // טעינה ישירה של נגן ההטמעה הרשמי של יוטיוב דרך youtube.com (https
+                        // בלבד) - אמין יותר מ-IFrame API עם origin מזויף, וגם בלי גשר JS
+                        // ובלי mixed-content, כך שאין משטח-תקיפה מיותר בתוך הנגן.
                         webChromeClient = WebChromeClient()
                         setBackgroundColor(android.graphics.Color.BLACK)
-                        // תיקון הבאג האמיתי: בלי עוגיות צד-שלישי מופעלות, ה-iframe
-                        // של יוטיוב (שרץ מדומיין אחר) נתקע בשחור בלי לדווח שום שגיאה.
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        addJavascriptInterface(
-                            object {
-                                @JavascriptInterface
-                                fun onPlayerError(code: Int) {
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                playerStarted = true
+                            }
+                            @Deprecated("נתמך לגרסאות ישנות")
+                            override fun onReceivedError(
+                                view: WebView?, errorCode: Int, description: String?, failingUrl: String?
+                            ) {
+                                // רק כשל של עמוד הנגן עצמו (לא משאב משני) מציג הודעת נפילה.
+                                if (failingUrl != null && failingUrl.contains("/embed/")) {
                                     uiHandler.post { playerError = true }
                                 }
-                                @JavascriptInterface
-                                fun onPlayerState(state: Int) {
-                                    if (state == 1) uiHandler.post { playerStarted = true }
-                                }
-                            },
-                            "MamiPlayerBridge"
-                        )
+                            }
+                        }
                     }
                 },
                 update = { wv ->
                     if (wv.tag != videoId) {
                         wv.tag = videoId
-                        val html = "<html><body style='margin:0;background:#000'>" +
-                            "<div id='player'></div>" +
-                            "<script src='https://www.youtube.com/iframe_api'></script>" +
-                            "<script>" +
-                            "var player;" +
-                            "function onYouTubeIframeAPIReady(){" +
-                            "player=new YT.Player('player',{height:'100%',width:'100%',videoId:'" + videoId + "'," +
-                            "playerVars:{autoplay:1,playsinline:1,rel:0}," +
-                            "events:{'onError':function(e){MamiPlayerBridge.onPlayerError(e.data);}," +
-                            "'onStateChange':function(e){MamiPlayerBridge.onPlayerState(e.data);}}" +
-                            "});}" +
-                            "</script></body></html>"
-                        wv.loadDataWithBaseURL("https://www.mami-app.com", html, "text/html", "utf-8", null)
+                        // מנקים את מזהה הסרטון לתווים חוקיים בלבד (אותיות/ספרות/_/-), כדי
+                        // שטקסט מה-AI/חיפוש לא יוכל "להזריק" משהו לכתובת.
+                        val safeId = videoId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(16)
+                        wv.loadUrl("https://www.youtube.com/embed/$safeId?autoplay=1&playsinline=1&rel=0&modestbranding=1")
                     }
                 },
                 onRelease = { wv -> wv.destroy() }
