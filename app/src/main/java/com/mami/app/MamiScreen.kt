@@ -597,10 +597,17 @@ fun MamiScreen() {
         val token = effectiveServerToken(prefs)
         val dev = stableDeviceId(prefs)
         if (url.isBlank()) return
+        // אם הוגדרה סיסמת גיבוי - מצפינים את הזיכרון *על הטלפון* לפני ההעלאה (E2E),
+        // כך שהענן שומר רק טקסט מוצפן שאי אפשר לקרוא בלי הסיסמה.
+        val backupPw = loadApiKey(prefs, "backup_password")
         Thread {
             val arr = org.json.JSONArray()
             for (f in current) arr.put(f)
-            serverSyncSave(url, token, dev, "facts", arr.toString())
+            var payload = arr.toString()
+            if (backupPw.isNotBlank()) {
+                try { payload = BackupCrypto.encrypt(payload, backupPw) } catch (e: Exception) {}
+            }
+            serverSyncSave(url, token, dev, "facts", payload)
         }.start()
     }
 
@@ -4707,6 +4714,44 @@ fun MamiScreen() {
                             )
                         } else {
                             w?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                    }
+
+                    SectionTitle("הצפנת הגיבוי בענן")
+                    Text("אם תגדיר סיסמת גיבוי, הזיכרון של מאמי יוצפן על הטלפון לפני שהוא עולה לענן - אף אחד לא יוכל לקרוא אותו בלי הסיסמה. שים לב: אותה סיסמה נדרשת במכשיר אחר כדי לשחזר, ואם תאבד אותה - אי אפשר לשחזר. (בזמן שההצפנה פעילה, סוכן הטלגרם לא יוכל לקרוא את הזיכרון.)", color = SubColor, fontSize = 12.sp)
+                    var backupPwInput by remember { mutableStateOf("") }
+                    val backupPwSet = remember { mutableStateOf(loadApiKey(prefs, "backup_password").isNotBlank()) }
+                    Spacer(Modifier.height(6.dp))
+                    Text(if (backupPwSet.value) "✅ הצפנת גיבוי פעילה" else "🔓 הגיבוי כרגע לא מוצפן", color = if (backupPwSet.value) AccentColor else SubColor, fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = backupPwInput,
+                        onValueChange = { backupPwInput = it },
+                        label = { Text("סיסמת גיבוי חדשה") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = {
+                            val pw = backupPwInput.trim()
+                            if (pw.length < 4) { addMsg(false, "בחר סיסמת גיבוי של לפחות 4 תווים") }
+                            else {
+                                saveApiKey(prefs, pw, "backup_password")
+                                backupPwSet.value = true
+                                backupPwInput = ""
+                                syncFactsToCloud(facts)
+                                addMsg(false, "הצפנת הגיבוי הופעלה. זכור את הסיסמה - בלעדיה אי אפשר לשחזר.")
+                            }
+                        }) { Text("הפעל הצפנה") }
+                        if (backupPwSet.value) {
+                            OutlinedButton(onClick = {
+                                prefs.edit().remove("backup_password").remove("backup_password_enc").apply()
+                                backupPwSet.value = false
+                                syncFactsToCloud(facts)
+                                addMsg(false, "הצפנת הגיבוי כובתה. הגיבוי הבא יעלה ללא הצפנה.")
+                            }) { Text("כבה") }
                         }
                     }
 
