@@ -90,4 +90,6 @@ dependencies {
     // Wi-Fi/Bluetooth בשקט, התקנה שקטה, מתן הרשאות) כשהמשתמש הפעיל את Shizuku במכשיר.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // בדיקות יחידה (רצות ב-JVM, בלי מכשיר) - תופסות שבירות בפונקציות הליבה.
+    testImplementation("junit:junit:4.13.2")
 }

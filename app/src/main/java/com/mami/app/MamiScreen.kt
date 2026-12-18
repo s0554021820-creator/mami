@@ -371,6 +371,21 @@ fun SectionTitle(text: String) {
     Spacer(Modifier.height(8.dp))
 }
 
+// שורה במסך הפתיחה: אימוג'י + כותרת + הסבר קצר.
+@Composable
+fun OnboardRow(emoji: String, title: String, body: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(emoji, fontSize = 24.sp, modifier = Modifier.padding(end = 12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(body, color = SubColor, fontSize = 13.sp)
+        }
+    }
+}
+
 // "תיקייה" מתקפלת בהגדרות: כותרת לחיצה שפותחת/סוגרת קבוצת הגדרות, כדי שההגדרות
 // יהיו מסודרות בקבוצות (תיקייה בתוך תיקייה) במקום רשימה ארוכה אחת. סגורה כברירת
 // מחדל כדי שהמסך יהיה נקי; לחיצה פותחת את הקבוצה.
@@ -469,6 +484,8 @@ fun MamiScreen() {
     var skillText by remember { mutableStateOf("") }
     var skillUrl by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
+    var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var showLog by remember { mutableStateOf(false) }
     var indexMsg by remember { mutableStateOf("") }
     var greetingText by remember { mutableStateOf(prefs.getString("greeting_override", "") ?: "") }
@@ -3822,6 +3839,48 @@ fun MamiScreen() {
                         }
                     }
                 }
+            }
+        }
+
+        if (showOnboarding && !inPip) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(BgColor)
+                    .clickable(enabled = false) { }
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(Modifier.height(24.dp))
+                Box(
+                    modifier = Modifier.size(84.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(AccentColor, androidx.compose.ui.graphics.lerp(AccentColor, Color.White, 0.4f)))),
+                    contentAlignment = Alignment.Center
+                ) { Text("✦", color = OnAccent, fontSize = 44.sp) }
+                Spacer(Modifier.height(16.dp))
+                Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("העוזרת החכמה שלך לאנדרואיד", color = SubColor, fontSize = 15.sp)
+                Spacer(Modifier.height(22.dp))
+                OnboardRow("💬", "שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")
+                OnboardRow("📱", "אני גם עושה דברים בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות, תזכורות ועוד.")
+                OnboardRow("🎤", "דברי אליי", "לחיצה על המיקרופון, או מילת ההפעלה \"מאמי\". אפשר גם להקליד.")
+                OnboardRow("🔒", "הפרטיות שלך", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח - לא נשמרות על המכשיר בגלוי.")
+                OnboardRow("⚙️", "הרשאות לפי צורך", "חלק מהיכולות (כמו \"לראות\" ולפעול במסך) מבקשות הרשאת נגישות. תמיד תבחרי - שום דבר לא קורה בלי אישור.")
+                Spacer(Modifier.height(26.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(AccentColor)
+                        .clickable {
+                            prefs.edit().putBoolean("onboarded", true).apply()
+                            showOnboarding = false
+                        }
+                        .padding(vertical = 15.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("יאללה, בוא נתחיל", color = OnAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                Spacer(Modifier.height(10.dp))
+                Text("אפשר לשנות הכל אחר כך בהגדרות ⚙️", color = SubColor, fontSize = 12.sp)
+                Spacer(Modifier.height(24.dp))
             }
         }
 
