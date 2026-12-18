@@ -10,17 +10,25 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import ai.picovoice.porcupine.Porcupine
 import ai.picovoice.porcupine.PorcupineManager
 import org.json.JSONArray
+import java.util.Locale
 
 // ממפה שם מילת הפעלה שנשמר בהגדרות למילה המובנית של Porcupine.
 fun builtInKeyword(name: String): Porcupine.BuiltInKeyword = when (name.trim().lowercase()) {
@@ -75,6 +83,19 @@ fun findWakeMatch(text: String, phrase: String): Int {
             }
         }
         if (ok) return words.subList(0, start + phraseWords.size).joinToString(" ").length
+    }
+    // נפילה-לאחור: אם המשפט המלא לא התאים (למשל ה"היי" נבלע), מספיק שזוהה *השם*
+    // (המילה האחרונה בביטוי, בד"כ "מאמי") כמעט במדויק. דורש התאמה הדוקה (מרחק 1)
+    // כדי לא להיתפס סתם באמצע דיבור.
+    if (phraseWords.size >= 2) {
+        val name = phraseWords.last()
+        if (name.length >= 3) {
+            for (i in words.indices) {
+                if (levenshtein(words[i], name) <= 1) {
+                    return words.subList(0, i + 1).joinToString(" ").length
+                }
+            }
+        }
     }
     return -1
 }
@@ -138,6 +159,14 @@ class WakeWordService : Service() {
     private var porcupine: PorcupineManager? = null
     private var usePorcupine = false
 
+    // TTS: כדי שמאמי *תענה בקול* כשמדברים אליה דרך מילת ההשכמה (שיחה אמיתית בלי ידיים).
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    // "שיחה רציפה": אחרי שמאמי עונה, היא מקשיבה עוד רגע לשאלת המשך *בלי* מילת הפעלה.
+    // תחום ל-2 סבבים כדי לא להיתקע בלולאה או לרסק סוללה; מתאפס בכל הפעלה חדשה.
+    private var followupDepth = 0
+    private var toneGen: ToneGenerator? = null
+
     // הגנות יציבות: 'listening' מונע הפעלה כפולה של ההאזנה (הסיבה המרכזית
     // ל-ERROR_RECOGNIZER_BUSY ולולאות שמרסקות סוללה); 'consecutiveErrors' מאט
     // בהדרגה (backoff) כשיש שגיאות רצופות; ו-watchdog מרענן בכוח אם המנוע נתקע
@@ -189,6 +218,17 @@ class WakeWordService : Service() {
         running = true
         lastActivityAt = System.currentTimeMillis()
 
+        // מנוע הדיבור (תשובות בקול). נטען פעם אחת; אם נכשל - פשוט לא מדברים בקול.
+        try {
+            tts = TextToSpeech(applicationContext) { st ->
+                if (st == TextToSpeech.SUCCESS) {
+                    try { tts?.language = Locale("he", "IL") } catch (e: Exception) {}
+                    ttsReady = true
+                }
+            }
+        } catch (e: Exception) { ttsReady = false }
+        try { toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 70) } catch (e: Exception) {}
+
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         val pvKey = (prefs.getString("picovoice_key", "") ?: "").trim()
         usePorcupine = prefs.getBoolean("wake_engine_porcupine", false) && pvKey.isNotBlank()
@@ -238,6 +278,7 @@ class WakeWordService : Service() {
     private fun onPorcupineWake() {
         if (!running) return
         try { porcupine?.stop() } catch (e: Exception) {}
+        onWakeDetected()
         listenForCommand()
     }
 
@@ -306,10 +347,10 @@ class WakeWordService : Service() {
                     scheduleRestart(250L)
                     return
                 }
+                onWakeDetected()
                 val rest = bestText.substring(bestIdx).trim(':', ',', ' ', '.', '،')
                 if (rest.isNotBlank()) {
                     handleCommand(rest)
-                    scheduleRestart(800L)
                 } else {
                     listenForCommand()
                 }
@@ -368,8 +409,7 @@ class WakeWordService : Service() {
                 lastActivityAt = System.currentTimeMillis()
                 consecutiveErrors = 0
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                if (text.isNotBlank()) handleCommand(text)
-                resumeWake(800L)
+                if (text.isNotBlank()) handleCommand(text) else resumeWake(800L)
             }
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -386,6 +426,62 @@ class WakeWordService : Service() {
         } catch (e: Exception) {
             listening = false
             scheduleRestart(backoffDelay())
+        }
+    }
+
+    // צליל קצר + רטט ברגע שמילת ההשכמה זוהתה, כדי שהמשתמש *ידע* שמאמי הקשיבה
+    // ועכשיו הזמן לומר את הפקודה (כמו ה"דינג" של עוזר קולי). הכל על המכשיר, בחינם.
+    private fun playWakeCue() {
+        try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 150) } catch (e: Exception) {}
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator?.vibrate(VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                if (Build.VERSION.SDK_INT >= 26) {
+                    v?.vibrate(VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION") v?.vibrate(60)
+                }
+            }
+        } catch (e: Exception) {}
+    }
+
+    // כל פתיחת "שיחה" חדשה (זוהתה מילת השכמה) מאפסת את מונה ההמשך.
+    private fun onWakeDetected() {
+        followupDepth = 0
+        playWakeCue()
+    }
+
+    // משמיעה בקול את תשובת מאמי, ואחרי שסיימה לדבר - עוברת לשיחת-המשך או חוזרת להקשיב.
+    private fun speakAndThen(textToSay: String) {
+        val t = tts
+        if (t == null || !ttsReady || textToSay.isBlank()) { afterSpeak(); return }
+        t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) { mainHandler.post { afterSpeak() } }
+            @Deprecated("deprecated in API") override fun onError(utteranceId: String?) { mainHandler.post { afterSpeak() } }
+            override fun onError(utteranceId: String?, errorCode: Int) { mainHandler.post { afterSpeak() } }
+        })
+        try {
+            t.speak(textToSay.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami_wake")
+        } catch (e: Exception) { afterSpeak() }
+    }
+
+    // אחרי שמאמי דיברה: אם "שיחה רציפה" פעילה ולא חרגנו - מקשיבים לשאלת המשך בלי
+    // מילת הפעלה; אחרת חוזרים להקשין למילת ההשכמה.
+    private fun afterSpeak() {
+        if (!running) return
+        val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        val followup = prefs.getBoolean("wake_followup", true)
+        if (followup && followupDepth < 2) {
+            followupDepth++
+            mainHandler.postDelayed({ if (running) { try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 90) } catch (e: Exception) {}; listenForCommand() } }, 350L)
+        } else {
+            followupDepth = 0
+            resumeWake(800L)
         }
     }
 
@@ -428,8 +524,9 @@ class WakeWordService : Service() {
                 for (act in parsed.actions.take(8)) {
                     if (act.type in needScreen) toOpen.add(act) else toRun.add(act)
                 }
+                val needsApproval = toRun.isNotEmpty() && !toRun.all { wakeAutoApproved(prefs, it) }
                 if (toRun.isNotEmpty()) {
-                    if (toRun.all { wakeAutoApproved(prefs, it) }) {
+                    if (!needsApproval) {
                         for (a in toRun) {
                             val r = runAction(this, a)
                             logAction(prefs, describe(a) + " -> " + r)
@@ -439,6 +536,15 @@ class WakeWordService : Service() {
                     }
                 }
                 if (toOpen.isNotEmpty()) openMamiWith(toOpen)
+
+                // התשובה בקול: רק אם לא פתחנו מסך (שם מאמי כבר מדברת) ולא ממתינים לאישור.
+                val sayText = parsed.say.trim()
+                if (toOpen.isEmpty() && !needsApproval && sayText.isNotEmpty()) {
+                    speakAndThen(sayText)
+                } else {
+                    followupDepth = 0
+                    resumeWake(800L)
+                }
             }
         }.start()
     }
@@ -507,6 +613,11 @@ class WakeWordService : Service() {
         } catch (e: Exception) {
         }
         porcupine = null
+        try { tts?.stop(); tts?.shutdown() } catch (e: Exception) {}
+        tts = null
+        ttsReady = false
+        try { toneGen?.release() } catch (e: Exception) {}
+        toneGen = null
         super.onDestroy()
     }
 }
