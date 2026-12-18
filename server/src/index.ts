@@ -42,6 +42,14 @@ export default {
       return json(env, await selfTest(env));
     }
 
+    // רישום ה-webhook של טלגרם - מתירים גם ?token= כדי שאפשר יהיה להפעיל בלחיצה מהדפדפן בטלפון.
+    if (path === "/telegram/setup" && req.method === "GET") {
+      const qToken = url.searchParams.get("token") || "";
+      const okToken = checkAppToken(req, env) || (!!env.APP_TOKEN && qToken === env.APP_TOKEN);
+      if (!okToken) return json(env, { ok: false, error: "unauthorized" }, 401);
+      return await setTelegramWebhook(env, url.origin);
+    }
+
     // כל השאר דורש מפתח אפליקציה (אם הוגדר)
     if (!checkAppToken(req, env)) {
       return json(env, { ok: false, error: "unauthorized" }, 401);
@@ -84,11 +92,6 @@ export default {
     }
     if (path === "/tools/news" && req.method === "GET") {
       return json(env, { ok: true, text: await news(url.searchParams.get("topic") || "") });
-    }
-
-    // --- רישום ה-webhook של טלגרם (קוראים פעם אחת אחרי הפריסה) ---
-    if (path === "/telegram/setup" && req.method === "GET") {
-      return await setTelegramWebhook(env, url.origin);
     }
 
     return json(env, { ok: false, error: "not found" }, 404);
