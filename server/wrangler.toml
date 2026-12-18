@@ -9,9 +9,9 @@ compatibility_flags = ["nodejs_compat"]
 # הפריסה הראשונה עובדת גם בלי זה. כדי להפעיל סנכרון/תזכורות: צור KV בלוח הבקרה
 # של Cloudflare, ובטל את ההערה מהשורות הבאות עם ה-id שקיבלת (אפשר לערוך את
 # הקובץ הזה דרך github.com מהטלפון), ואז לפרוס שוב. ראו README.
-# [[kv_namespaces]]
-# binding = "MAMI_KV"
-# id = "REPLACE_WITH_KV_ID"
+[[kv_namespaces]]
+binding = "MAMI_KV"
+id = "f51ebc1408d3468999fd30a3836504c4"
 
 # הפעלה מתוזמנת ("מאמי יוזמת" - בוקר טוב/תזכורות). ברירת מחדל: כל 15 דקות.
 [triggers]
