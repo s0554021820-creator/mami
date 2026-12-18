@@ -2058,8 +2058,13 @@ fun runAction(context: Context, a: MamiAction): String {
                 }
                 val src = a.url.ifBlank { a.query }.trim()
                 if (src.isBlank()) return "איזה קובץ APK להתקין? (קישור https או נתיב לקובץ)"
+                // אבטחה: התקנה שקטה חייבת להיות מקישור מאובטח (https). קישור http רגיל
+                // ניתן ל"חטיפה" בדרך (MITM) והחלפה ב-APK זדוני שיותקן בשקט - לכן חוסמים.
+                if (src.startsWith("http://")) {
+                    return "מטעמי אבטחה אפשר להתקין בשקט רק מקישור מאובטח (https), לא מ-http רגיל. קישור http ניתן לחטיפה והחלפה בקובץ זדוני."
+                }
                 val bytes: ByteArray = try {
-                    if (src.startsWith("http://") || src.startsWith("https://")) {
+                    if (src.startsWith("https://")) {
                         downloadBytesCapped(src, 300L * 1024 * 1024) ?: return "לא הצלחתי להוריד APK מ-$src"
                     } else {
                         val f = java.io.File(src.removePrefix("file://"))

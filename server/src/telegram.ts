@@ -58,7 +58,7 @@ export async function handleTelegramWebhook(req: Request, env: Env): Promise<Res
   if (textIn.startsWith("/link")) {
     const code = textIn.replace("/link", "").trim();
     if (!code) {
-      await tgSend(env, chatId, "שלח/י: /link ואחריו הקוד מהאפליקציה (6 ספרות).");
+      await tgSend(env, chatId, "שלח/י: /link ואחריו הקוד מהאפליקציה (8 ספרות).");
       return new Response("ok", { status: 200 });
     }
     const device = await consumeLinkCode(env, code);

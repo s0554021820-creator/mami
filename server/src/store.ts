@@ -61,7 +61,11 @@ export async function addScheduled(env: Env, item: ScheduledItem): Promise<void>
 // קוד קישור חד-פעמי (קצר תוקף) שהאפליקציה מייצרת, והמשתמש שולח לבוט כ-/link CODE.
 export async function makeLinkCode(env: Env, device: string): Promise<string | null> {
   if (!env.MAMI_KV) return null;
-  const code = Math.floor(100000 + Math.random() * 900000).toString(); // 6 ספרות
+  // קוד אקראי חזק (crypto, לא Math.random שניתן לניחוש) בן 8 ספרות - כדי שלא יהיה
+  // אפשר לנחש/להריץ בכוח קוד תקֵף ולחטוף את הקישור של משתמש אחר.
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  const code = (10000000 + (buf[0] % 90000000)).toString(); // 8 ספרות
   await env.MAMI_KV.put(`link:${code}`, device, { expirationTtl: 600 }); // 10 דק'
   return code;
 }

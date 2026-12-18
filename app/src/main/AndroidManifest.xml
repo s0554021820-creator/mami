@@ -74,7 +74,7 @@
         </activity>
         <activity
             android:name=".AssistActivity"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTop"
             android:excludeFromRecents="true"
             android:theme="@style/MamiAssistTheme"
