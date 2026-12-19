@@ -129,9 +129,9 @@ object Speedy {
 fun ensureChannels(c: Context) {
     val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     nm.createNotificationChannel(
-        NotificationChannel(CH_RUN, "Lion מחכה עובדת ברקע", NotificationManager.IMPORTANCE_LOW)
+        NotificationChannel(CH_RUN, "מאמי מחכה עובדת ברקע", NotificationManager.IMPORTANCE_LOW)
     )
-    val alert = NotificationChannel(CH_ALERT, "התראות Lion מחכה", NotificationManager.IMPORTANCE_HIGH)
+    val alert = NotificationChannel(CH_ALERT, "התראות מאמי מחכה", NotificationManager.IMPORTANCE_HIGH)
     alert.enableVibration(true)
     alert.vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 800)
     alert.setSound(
@@ -184,7 +184,7 @@ class SpeedyService : Service() {
     private fun runNotification(n: Int): Notification {
         return Notification.Builder(this, CH_RUN)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("Lion מחכה בשבילך")
+            .setContentTitle("מאמי מחכה בשבילך")
             .setContentText(if (n == 1) "משימה אחת פעילה" else "$n משימות פעילות")
             .setContentIntent(openAppIntent())
             .setOngoing(true)
@@ -245,7 +245,7 @@ class SpeedyService : Service() {
             if (t.kind == "wait") {
                 if (now >= t.dueAt) {
                     SpeedyStore.remove(this, t.id)
-                    alert("Lion מחכה", t.label.ifBlank { "הגיע הזמן" })
+                    alert("מאמי מחכה", t.label.ifBlank { "הגיע הזמן" })
                 }
             } else if (t.kind == "web") {
                 val last = lastCheck[t.id] ?: 0L
@@ -256,7 +256,7 @@ class SpeedyService : Service() {
             } else if (t.kind == "hold") {
                 if (t.dueAt > 0 && now > t.dueAt) {
                     SpeedyStore.remove(this, t.id)
-                    alert("Lion מחכה", "עבר הזמן שהגדרת ולא זיהיתי נציג: " + t.label)
+                    alert("מאמי מחכה", "עבר הזמן שהגדרת ולא זיהיתי נציג: " + t.label)
                 }
             }
         }
@@ -293,7 +293,7 @@ class SpeedyService : Service() {
                     }
                     if (hit && SpeedyStore.load(this).any { it.id == t.id }) {
                         SpeedyStore.remove(this, t.id)
-                        alert("Lion מחכה", "זה קרה: " + t.label)
+                        alert("מאמי מחכה", "זה קרה: " + t.label)
                     }
                 }
             }

@@ -15,7 +15,7 @@ import org.json.JSONObject
 // לא רק תזכורת-התראה, אלא *ביצוע בפועל* של פקודה בזמן שנקבע, גם כשהאפליקציה סגורה.
 // למשל: "כל בוקר ב-7 תכבי נא לא להפריע ותנגני מוזיקה", "בעוד שעתיים תשלחי הודעה ל...".
 //
-// איך זה עובד: בזמן ההפעלה, receiver מעיר את Lion ברקע, שולח את הפקודה למנוע ה-AI
+// איך זה עובד: בזמן ההפעלה, receiver מעיר את מאמי ברקע, שולח את הפקודה למנוע ה-AI
 // (כמו מילת השכמה), ומריץ את הפעולות שחוזרות - אותן פעולות רקע שרצות ממילת השכמה.
 // פעולות שדורשות מסך (פתיחת אפליקציה וכו') עדיין יפעלו, אבל ייתכן שיידרש שהמכשיר
 // יהיה פתוח. מוצגת התראה שמסכמת מה בוצע.
@@ -96,7 +96,7 @@ fun rescheduleAllSchedActions(context: Context, prefs: android.content.SharedPre
 }
 
 // ============================================================
-// פרואקטיביות: Lion יוזמת בעצמה. "סיכום בוקר" יומי ש-Lion מכינה ושולחת לבד
+// פרואקטיביות: מאמי יוזמת בעצמה. "סיכום בוקר" יומי שמאמי מכינה ושולחת לבד
 // (מזג אוויר, מה ביומן היום, מה פספסת), מותאם למי שאתה. בנוי על אותה תשתית
 // פעולות-מתוזמנות, עם מזהה קבוע כדי שאפשר להחליף/לבטל אותו בקלות.
 // נשלט מהצ'אט ("מהיום כל בוקר ב-7 תעדכני אותי") או מההגדרות.
@@ -127,7 +127,7 @@ fun setProactiveBrief(context: Context, prefs: android.content.SharedPreferences
 }
 
 // ============================================================
-// שעון חכם תוך-יומי: Lion בודקת מעצמה כל שעה (בשעות הערות) אם יש משהו
+// שעון חכם תוך-יומי: מאמי בודקת מעצמה כל שעה (בשעות הערות) אם יש משהו
 // ששווה להתריע עליו - פגישה שמתקרבת, גשם/מזג אוויר בדרך, משהו דחוף - ורק
 // אז שולחת התראה קצרה ואישית. אם אין כלום, היא שותקת (לא מציקה). היא קודם
 // אוספת נתונים (יומן + מזג אוויר) ואז *מחליטה בעצמה* אם בכלל להתריע.
@@ -226,7 +226,7 @@ private fun notifyIntraday(context: Context, msg: String) {
     )
     val n = Notification.Builder(context, CH_ALERT)
         .setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle("💡 Lion שמה לב")
+        .setContentTitle("💡 מאמי שמה לב")
         .setContentText(msg.take(80))
         .setStyle(Notification.BigTextStyle().bigText(msg.trim()))
         .setContentIntent(pi)
@@ -315,7 +315,7 @@ private fun notifySched(context: Context, id: Long, command: String, summary: St
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     val proactive = id == PROACTIVE_ID
-    val title = if (proactive) "☀️ בוקר טוב! התדריך שלך מ-Lion" else "Lion ביצעה פעולה מתוזמנת"
+    val title = if (proactive) "☀️ בוקר טוב! התדריך שלך ממאמי" else "מאמי ביצעה פעולה מתוזמנת"
     val shortText = if (proactive) summary.take(80) else command
     val body = if (proactive) summary.trim() else (command + "\n" + summary).trim()
     val n = Notification.Builder(context, CH_ALERT)

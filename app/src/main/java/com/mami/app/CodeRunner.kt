@@ -5,7 +5,7 @@ import org.mozilla.javascript.ContextFactory
 import org.mozilla.javascript.Scriptable
 
 // ============================================================
-// כלי קוד - הרצת JavaScript אמיתית בתוך Lion (כמו כלי האנליזה של קלוד).
+// כלי קוד - הרצת JavaScript אמיתית בתוך מאמי (כמו כלי האנליזה של קלוד).
 // מאפשר חישובים מורכבים, עיבוד נתונים, טקסט, JSON, תאריכים וכו'. מריץ את
 // הקוד במנוע Rhino בסביבה מבודדת (בלי גישה למחלקות Java / רשת / קבצים).
 // optimizationLevel=-1 חובה באנדרואיד כי Rhino לא יכול לייצר bytecode על ART.

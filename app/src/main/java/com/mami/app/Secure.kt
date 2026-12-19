@@ -98,5 +98,5 @@ fun isLocked(context: Context): Boolean {
 fun lockIntent(context: Context): Intent? {
     val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
     if (!km.isDeviceSecure) return null
-    return km.createConfirmDeviceCredentialIntent("Lion", "אשר כדי להיכנס")
+    return km.createConfirmDeviceCredentialIntent("מאמי", "אשר כדי להיכנס")
 }

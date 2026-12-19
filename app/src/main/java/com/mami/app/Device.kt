@@ -297,7 +297,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
             }
             "clipboard" -> {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Lion", a.text))
+                cm.setPrimaryClip(ClipData.newPlainText("מאמי", a.text))
                 "העתקתי ללוח"
             }
             "share" -> {
@@ -417,7 +417,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 if (ShizukuManager.hasPermission())
                     "לא זיהיתי בדיוק איזו הגדרה - פתחתי את ההגדרות כדי שתשנה/י ידנית."
                 else
-                    "פתחתי את מסך ההגדרות המתאים לשינוי ידני. (כדי שאוכל לשנות הגדרות בשקט מאחורי המסך, הפעל/י Shizuku בהגדרות של Lion.)"
+                    "פתחתי את מסך ההגדרות המתאים לשינוי ידני. (כדי שאוכל לשנות הגדרות בשקט מאחורי המסך, הפעל/י Shizuku בהגדרות של מאמי.)"
             }
             "brightness" -> {
                 // בהירות מסך. דורש הרשאת "שינוי הגדרות מערכת" - אם אין, פותחים אותה.
@@ -426,7 +426,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                         launchIntent(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)))
                     } catch (e: Exception) {
                     }
-                    return "כדי לשנות בהירות אני צריכה הרשאת \"שינוי הגדרות מערכת\". פתחתי את המסך - אשר/י ל-Lion ואז בקש/י שוב."
+                    return "כדי לשנות בהירות אני צריכה הרשאת \"שינוי הגדרות מערכת\". פתחתי את המסך - אשר/י למאמי ואז בקש/י שוב."
                 }
                 val q = a.query.trim().lowercase()
                 val cur = try { Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (e: Exception) { 128 }
@@ -463,7 +463,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                         launchIntent(context, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                     } catch (e: Exception) {
                     }
-                    return "כדי לעבור לשקט/רטט אני צריכה הרשאת \"נא לא להפריע\". פתחתי את המסך - אשר/י ל-Lion ואז בקש/י שוב."
+                    return "כדי לעבור לשקט/רטט אני צריכה הרשאת \"נא לא להפריע\". פתחתי את המסך - אשר/י למאמי ואז בקש/י שוב."
                 }
                 try {
                     am.ringerMode = mode
@@ -549,7 +549,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     SpeedyTask(System.nanoTime(), "wait", a.text.ifBlank { "הגיע הזמן" }, "", "", "", due, 0)
                 )
                 Speedy.start(context)
-                "Lion תחכה ותתריע בשבילך. אפשר לעשות בינתיים כל דבר אחר"
+                "מאמי תחכה ותתריע בשבילך. אפשר לעשות בינתיים כל דבר אחר"
             }
             "speedy_web" -> {
                 val u = fixUrl(a.url) ?: return "לא הבנתי איזה אתר לעקוב אחריו"
@@ -568,7 +568,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     )
                 )
                 Speedy.start(context)
-                "Lion עוקבת אחרי האתר ברקע ותתריע כשזה יקרה"
+                "מאמי עוקבת אחרי האתר ברקע ותתריע כשזה יקרה"
             }
             "speedy_hold" -> {
                 val hasMic = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
@@ -589,20 +589,20 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     }
                 }
                 if (hasMic) {
-                    "Lion מאזינה לקו. שים על רמקול, השאר את הטלפון קרוב, והמשך בענייניך. אתריע כשנציג יענה (ניסיוני)"
+                    "מאמי מאזינה לקו. שים על רמקול, השאר את הטלפון קרוב, והמשך בענייניך. אתריע כשנציג יענה (ניסיוני)"
                 } else {
-                    "Lion מחכה מוכנה, אבל חסרה הרשאת מיקרופון. לחץ פעם אחת על המיקרופון ב-Lion ואשר, ואז בקש שוב"
+                    "מאמי מחכה מוכנה, אבל חסרה הרשאת מיקרופון. לחץ פעם אחת על המיקרופון במאמי ואשר, ואז בקש שוב"
                 }
             }
             "speedy_cancel" -> {
                 SpeedyStore.clear(context)
-                "ביטלתי את כל ההמתנות של Lion מחכה"
+                "ביטלתי את כל ההמתנות של מאמי מחכה"
             }
             "dnd" -> {
                 val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (!nm.isNotificationPolicyAccessGranted) {
                     launchIntent(context, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-                    "כדי שאוכל להפעיל ולכבות \"נא לא להפריע\" אני צריכה הרשאה מיוחדת. פתחתי את המסך: מצא שם את Lion והדלק את המתג, ואז בקש שוב"
+                    "כדי שאוכל להפעיל ולכבות \"נא לא להפריע\" אני צריכה הרשאה מיוחדת. פתחתי את המסך: מצא שם את מאמי והדלק את המתג, ואז בקש שוב"
                 } else {
                     when (normalizeOnOff(a.query.ifBlank { a.text })) {
                         "on" -> {
@@ -625,7 +625,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                         .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
                         .putExtra(
                             DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                            "כדי ש-Lion תוכל לנעול את המסך כשתבקש ממנה"
+                            "כדי שמאמי תוכל לנעול את המסך כשתבקש ממנה"
                         )
                     launchIntent(context, i)
                     "כדי שאוכל לנעול את המסך אני צריכה הרשאת מנהל מכשיר. פתחתי את המסך: אשר שם, ואז בקש שוב"
@@ -868,7 +868,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
 // קוראת דף אינטרנט אמיתי (לא חיפוש) ומחזירה טקסט נקי ממנו, בלי שרת משלנו -
 // ישירות מהטלפון, בדיוק כמו שחיפוש האינטרנט כבר עובד.
 // קריאת "מאמר" נקייה: מסירה תפריטים/כותרות/פוטר/סקריפטים ומעדיפה את גוף התוכן,
-// כדי ש-Lion תוכל לסכם עמוד אינטרנט בצורה טובה (קריאה+סיכום אוטומטי).
+// כדי שמאמי תוכל לסכם עמוד אינטרנט בצורה טובה (קריאה+סיכום אוטומטי).
 fun readArticle(url: String, maxChars: Int = 9000): String? {
     return try {
         val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
@@ -922,7 +922,7 @@ fun fetchUrlText(url: String, maxChars: Int = 6000): String? {
 
 // קורא למחבר/סקיל חיצוני: שולח את הקלט ב-POST (JSON) לכתובת שהמשתמש הגדיר,
 // ומחזיר את גוף התשובה (טקסט או JSON) חתוך לאורך סביר. זה מה שמאפשר לחבר
-// שירותים/סקילים מהאינטרנט ל-Lion - בדיוק כמו מחבר בקלוד.
+// שירותים/סקילים מהאינטרנט למאמי - בדיוק כמו מחבר בקלוד.
 fun callSkillEndpoint(url: String, input: String, maxChars: Int = 6000, auth: String = ""): String? {
     return try {
         val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
@@ -976,7 +976,7 @@ fun callSkillEndpoint(url: String, input: String, maxChars: Int = 6000, auth: St
 }
 
 // מאתר כתובת של קובץ מדיה (וידאו/תמונה/שמע) בתוך תשובת מחבר (טקסט או JSON).
-// מאפשר לחבר API אמיתי שמייצר וידאו/תמונה ומחזיר קישור - ו-Lion תוריד ותציג אותו.
+// מאפשר לחבר API אמיתי שמייצר וידאו/תמונה ומחזיר קישור - ומאמי תוריד ותציג אותו.
 fun extractMediaUrl(resp: String): String? {
     val mediaExt = "(?:mp4|mov|webm|mkv|m4v|png|jpe?g|gif|webp|bmp|mp3|wav|m4a|ogg|aac)"
     // קודם: קישור ישיר לקובץ מדיה
@@ -1089,9 +1089,9 @@ fun downloadConnectorMedia(url: String): Pair<File, String>? {
     }
 }
 
-// כלי HTTP כללי - מאפשר ל-Lion לקרוא לכל API חיצוני באופן דינמי (GET/POST),
+// כלי HTTP כללי - מאפשר למאמי לקרוא לכל API חיצוני באופן דינמי (GET/POST),
 // בלי צורך להגדיר מחבר מראש. מחזיר את גוף התשובה חתוך. חלק מיכולת ה"סוכן":
-// Lion קוראת ל-API, מקבלת תוצאה וממשיכה.
+// מאמי קוראת ל-API, מקבלת תוצאה וממשיכה.
 fun httpRequest(url: String, method: String, body: String, maxChars: Int = 6000): String {
     return try {
         val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
@@ -1685,7 +1685,7 @@ fun readClipboard(context: Context): String? {
 fun copyToClipboard(context: Context, text: String): Boolean {
     return try {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("Lion", text))
+        cm.setPrimaryClip(ClipData.newPlainText("מאמי", text))
         true
     } catch (e: Exception) {
         false
@@ -1879,7 +1879,7 @@ fun readNotifications(context: Context, filter: String): String {
     var all = loadAllNotifs(prefs)
     if (all.isEmpty()) {
         return "אין לי התראות שמורות עדיין. כדי שאוכל לקרוא לך התראות צריך להפעיל הרשאת \"גישה להתראות\" " +
-            "(הגדרות ← התראות ← גישה להתראות ← Lion), ואז התראות חדשות שיגיעו יישמרו ואוכל להקריא אותן."
+            "(הגדרות ← התראות ← גישה להתראות ← מאמי), ואז התראות חדשות שיגיעו יישמרו ואוכל להקריא אותן."
     }
     val f = filter.trim()
     if (f.isNotBlank()) {
@@ -1928,7 +1928,7 @@ fun appUsageToday(context: Context): String {
         if (byPkg.isEmpty()) {
             // אין נתונים = כנראה חסרה ההרשאה. פותחים את מסך ההגדרה.
             launchIntent(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            return "כדי שאוכל להציג זמן מסך צריך להפעיל \"גישה לנתוני שימוש\" ל-Lion. פתחתי את המסך: מצא שם את Lion והדלק, ואז בקש שוב."
+            return "כדי שאוכל להציג זמן מסך צריך להפעיל \"גישה לנתוני שימוש\" למאמי. פתחתי את המסך: מצא שם את מאמי והדלק, ואז בקש שוב."
         }
         val pm = context.packageManager
         val top = byPkg.entries.sortedByDescending { it.value }.take(6)

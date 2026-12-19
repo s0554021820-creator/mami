@@ -12,14 +12,14 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 // ============================================================
 // שירות נגישות (Accessibility) - בלי רוט ובלי Shizuku, בדיוק כמו שביקשת.
-// מאפשר ל-Lion לקרוא מה כתוב על המסך, ללחוץ על טקסט/כפתור, להקליד לשדה פעיל,
+// מאפשר למאמי לקרוא מה כתוב על המסך, ללחוץ על טקסט/כפתור, להקליד לשדה פעיל,
 // לגלול ולבצע פעולות גלובליות (חזרה/בית/אחרונים) - בכל אפליקציה שפתוחה כרגע,
 // בדיוק כמו אפליקציות אוטומציה מוכרות (למשל Tasker).
 //
 // חששות שחשוב שתדעי:
-// 1. זו הרשאה רחבה - היא מאפשרת ל-Lion "לראות" ו"ללחוץ" בתוך כל אפליקציה, לא רק
-//    ב-Lion עצמה. בגלל זה כל פעולה כזו (screen_tap/screen_type/screen_scroll)
-//    עוברת דרך אותו מנגנון אישור שכבר קיים ב-Lion (לא אוטומטי כברירת מחדל).
+// 1. זו הרשאה רחבה - היא מאפשרת למאמי "לראות" ו"ללחוץ" בתוך כל אפליקציה, לא רק
+//    במאמי עצמה. בגלל זה כל פעולה כזו (screen_tap/screen_type/screen_scroll)
+//    עוברת דרך אותו מנגנון אישור שכבר קיים במאמי (לא אוטומטי כברירת מחדל).
 // 2. בניגוד לפרויקט שהראית לי - אין כאן שום "מסך וירטואלי נסתר" או רוט. הפעולות
 //    קורות על המסך האמיתי שפתוח כרגע ותוכלי לראות אותן (או לראות את התוצאה שלהן).
 // 3. דורש אישור ידני חד-פעמי שלך ב-Settings → Accessibility.
@@ -31,15 +31,15 @@ class MamiAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile var instance: MamiAccessibilityService? = null
 
-        // הלחיצה האחרונה שהמשתמש עשה (מה ש-Lion "ראתה"): טקסט/תיאור, זמן, ומיקום.
+        // הלחיצה האחרונה שהמשתמש עשה (מה שמאמי "ראתה"): טקסט/תיאור, זמן, ומיקום.
         @Volatile var lastTapText: String = ""
         @Volatile var lastTapTime: Long = 0L
         @Volatile var lastTapX: Int = -1
         @Volatile var lastTapY: Int = -1
         @Volatile var lastTapLong: Boolean = false
 
-        // "מה Lion רואה על המסך": טקסט המסך של האפליקציה האחרונה שהמשתמש היה בה
-        // (לפני שחלונית Lion נפתחה מעליה), כדי ש-Lion תוכל לעזור לגבי מה שמוצג.
+        // "מה מאמי רואה על המסך": טקסט המסך של האפליקציה האחרונה שהמשתמש היה בה
+        // (לפני שחלונית מאמי נפתחה מעליה), כדי שמאמי תוכל לעזור לגבי מה שמוצג.
         @Volatile var lastAppPackage: String = ""
         @Volatile var lastScreenText: String = ""
         @Volatile var lastScreenTime: Long = 0L
@@ -48,7 +48,7 @@ class MamiAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() { instance = this }
     override fun onDestroy() { instance = null; super.onDestroy() }
 
-    // מאזין לאירועי לחיצה - כך Lion יודעת *על מה* המשתמש לחץ (זה מה שאפשר
+    // מאזין לאירועי לחיצה - כך מאמי יודעת *על מה* המשתמש לחץ (זה מה שאפשר
     // לראות דרך הנגישות; מעקב רציף אחרי האצבע עצמה מוגבל באנדרואיד ולא נתמך
     // בלי לחסום את המסך).
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -73,7 +73,7 @@ class MamiAccessibilityService : AccessibilityService() {
             } catch (e: Exception) {
             }
         }
-        // מטמון תוכן המסך כשעוברים לאפליקציה אחרת (לא Lion עצמה ולא המסך הבית/מערכת).
+        // מטמון תוכן המסך כשעוברים לאפליקציה אחרת (לא מאמי עצמה ולא המסך הבית/מערכת).
         if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             try {
                 val pkg = event.packageName?.toString() ?: ""
@@ -122,9 +122,9 @@ class MamiAccessibilityService : AccessibilityService() {
     }
 
     // קוראת את המסך *כולו* - מכל החלונות הפתוחים, לא רק החלון הפעיל.
-    // חשוב: כשחלונית Lion פתוחה מעל אפליקציה אחרת, rootInActiveWindow מחזיר את
-    // החלון של Lion בלבד. לכן אנחנו עוברים על כל החלונות (windows) ומדלגים על
-    // החלון/שכבת-העל של Lion עצמה, כדי ש-Lion "תראה" את מה שמאחוריה על המסך.
+    // חשוב: כשחלונית מאמי פתוחה מעל אפליקציה אחרת, rootInActiveWindow מחזיר את
+    // החלון של מאמי בלבד. לכן אנחנו עוברים על כל החלונות (windows) ומדלגים על
+    // החלון/שכבת-העל של מאמי עצמה, כדי שמאמי "תראה" את מה שמאחוריה על המסך.
     fun readScreen(): List<String> {
         val out = mutableListOf<String>()
         val visit: (AccessibilityNodeInfo) -> Unit = { n ->
@@ -138,7 +138,7 @@ class MamiAccessibilityService : AccessibilityService() {
                 for (w in wins) {
                     val root = try { w.root } catch (e: Exception) { null } ?: continue
                     val pkg = root.packageName?.toString() ?: ""
-                    if (pkg == packageName) continue       // מדלגים על החלון של Lion עצמה
+                    if (pkg == packageName) continue       // מדלגים על החלון של מאמי עצמה
                     if (pkg == "com.android.systemui") continue
                     collect(root, visit)
                     readAny = true
@@ -146,9 +146,9 @@ class MamiAccessibilityService : AccessibilityService() {
             }
         } catch (e: Exception) {}
         if (!readAny) {
-            // גיבוי: החלון הפעיל - אבל רק אם אינו Lion עצמה. אם זו Lion (חלונית
+            // גיבוי: החלון הפעיל - אבל רק אם אינו מאמי עצמה. אם זו מאמי (חלונית
             // העוזר פתוחה ואין חלון אחר ברשימה), מחזירים ריק, כדי ש-snapshotScreenText
-            // ייפול חזרה לתוכן המסך שנקלט *לפני* ש-Lion נפתחה (lastScreenText).
+            // ייפול חזרה לתוכן המסך שנקלט *לפני* שמאמי נפתחה (lastScreenText).
             val root = rootInActiveWindow
             val pkg = root?.packageName?.toString() ?: ""
             if (root != null && pkg != packageName) collect(root, visit)
@@ -323,7 +323,7 @@ class MamiAccessibilityService : AccessibilityService() {
     // שפות) במקום לפי מזהי-תצוגה פנימיים - כך זה עמיד יותר לשינויי גרסאות ועובד
     // על אינסטגרם/טיקטוק/פייסבוק/X וכו'. הכל על המסך האמיתי שפתוח כרגע, והמשתמש
     // רואה הכל. זה עדיין תלוי-אפליקציה: אם כפתור לא נמצא, הפעולה מחזירה false
-    // ו-Lion אומרת בכנות שצריך ללחוץ ידנית - בלי להעמיד פנים שזה הצליח.
+    // ומאמי אומרת בכנות שצריך ללחוץ ידנית - בלי להעמיד פנים שזה הצליח.
     // ============================================================
 
     // מוצא צומת לחיץ שהטקסט/התיאור שלו תואם אחד מהמועמדים. קודם התאמה מדויקת
@@ -387,7 +387,7 @@ class MamiAccessibilityService : AccessibilityService() {
     private val replyLabels = listOf("Reply", "הגב", "השב", "הגיבי", "תגובה", "השיבי")
 
     // קורא את התגובות הגלויות על המסך (מסך התגובות של סרטון/פוסט). מחזיר שורות
-    // טקסט - Lion תזהה מתוכן אילו הן תגובות של אנשים ותנסח מענה לכל אחת.
+    // טקסט - מאמי תזהה מתוכן אילו הן תגובות של אנשים ותנסח מענה לכל אחת.
     fun readVisibleComments(): List<String> =
         readScreen().map { it.trim() }.filter { it.length in 2..300 }.distinct().take(40)
 

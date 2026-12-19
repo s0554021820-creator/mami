@@ -7,7 +7,7 @@ import android.os.Environment
 import java.io.File
 
 // הקלטת שמע מהמיקרופון למשך מספר שניות, ושמירה לקובץ m4a ב-Music/Mami.
-// רץ בת'רד רקע (יש Thread.sleep). דורש הרשאת מיקרופון (כבר מבוקשת ב-Lion).
+// רץ בת'רד רקע (יש Thread.sleep). דורש הרשאת מיקרופון (כבר מבוקשת במאמי).
 // מחזיר את הקובץ או null.
 fun recordAudio(context: Context, seconds: Int): File? {
     val secs = seconds.coerceIn(2, 300)

@@ -6,7 +6,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 // כלי מודיעין שוק למשקיעים: חדשות פיננסיות, מה מדברים עליו ברשתות, ושערי קריפטו.
-// כל אלה מספקים מידע גולמי ש-Lion מצליבה ומנתחת - לא ייעוץ השקעות.
+// כל אלה מספקים מידע גולמי שמאמי מצליבה ומנתחת - לא ייעוץ השקעות.
 
 private fun finGet(urlStr: String, accept: String = ""): String? = try {
     val conn = URL(urlStr).openConnection() as HttpURLConnection

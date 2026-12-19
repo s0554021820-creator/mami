@@ -23,7 +23,7 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
 
-  // התראות push (FCM, שלב "Lion יוזמת")
+  // התראות push (FCM, שלב "מאמי יוזמת")
   FCM_PROJECT_ID?: string;
   FCM_SERVICE_ACCOUNT_JSON?: string;
 }

@@ -1,5 +1,5 @@
 // כלים מובנים בשרת שלא דורשים מפתח מהמשתמש: מזג אוויר (Open-Meteo) וחדשות
-// (Google News RSS). כך Lion נותנת ערך "מובנה" בלי שהמשתמש יביא מפתח.
+// (Google News RSS). כך מאמי נותנת ערך "מובנה" בלי שהמשתמש יביא מפתח.
 
 // --- מזג אוויר (Open-Meteo, חינם, בלי מפתח) ---
 export async function weather(city: string): Promise<string> {

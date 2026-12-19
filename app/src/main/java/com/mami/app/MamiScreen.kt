@@ -129,7 +129,7 @@ val approvalItems = listOf(
     "alarm" to "שעון מעורר וטיימר",
     "install" to "התקנה מגוגל פליי (עדיין צריך ללחוץ התקן)",
     "misc" to "יומן, אנשי קשר, שיתוף, כפתורים וסקילים",
-    "wait" to "Lion מחכה: המתנה ומעקב ברקע",
+    "wait" to "מאמי מחכה: המתנה ומעקב ברקע",
     "device_setting" to "שינוי הגדרות מכשיר לא-רגישות (מיקום/כהה/חיסכון/סיבוב...) — אף פעם לא כספים או אבטחה"
 )
 
@@ -158,7 +158,7 @@ fun isBackground(a: MamiAction): Boolean =
     isSilent(a) || isAuto(a) || a.type == "create_button" || a.type == "add_skill"
 
 // פעולות "מחקר" (קריאה/חישוב בלבד, בלי תופעות לוואי): מריצות ומחזירות טקסט.
-// זה הלב של מצב הסוכן - Lion מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
+// זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
 fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
     "search", "read_url", "read_article", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
@@ -220,7 +220,7 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: Str
         "telegram_check" -> telegramCheck(tgToken)
         "read_comments" -> {
             val svc = MamiAccessibilityService.instance
-            if (svc == null) "אין הרשאת נגישות - לא יכולה לקרוא את המסך. הפעל/י אותה בהגדרות > נגישות > Lion."
+            if (svc == null) "אין הרשאת נגישות - לא יכולה לקרוא את המסך. הפעל/י אותה בהגדרות > נגישות > מאמי."
             else svc.readVisibleComments().joinToString("\n").ifBlank {
                 "לא קראתי תגובות מהמסך. ודא/י שאת במסך התגובות של הסרטון."
             }
@@ -233,7 +233,7 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: Str
 
 // כמה זמן להמתין *אחרי* צעד לפני הצעד הבא ברצף אוטומציה של שליטה באפליקציה.
 // מתרגם את עוצמת הקול (RMS) ומשך/קצב הדיבור לרמז קצר בעברית על *איך* המשתמש
-// דיבר, כדי ש-Lion תעריך מצב רוח. זה לא ניתוח רגשות מלא - רק אות אמיתי של
+// דיבר, כדי שמאמי תעריך מצב רוח. זה לא ניתוח רגשות מלא - רק אות אמיתי של
 // עוצמה וקצב, שמשתלב עם תוכן המילים. מחזיר "" אם הכל "רגיל" (אין מה לציין).
 fun voiceMoodHint(rms: List<Float>, durMs: Long, text: String): String {
     if (rms.size < 3 || durMs < 400) return ""
@@ -409,7 +409,7 @@ fun OnboardRow(emoji: String, title: String, body: String) {
 // "תיקייה" מתקפלת בהגדרות: כותרת לחיצה שפותחת/סוגרת קבוצת הגדרות, כדי שההגדרות
 // יהיו מסודרות בקבוצות (תיקייה בתוך תיקייה) במקום רשימה ארוכה אחת. סגורה כברירת
 // מחדל כדי שהמסך יהיה נקי; לחיצה פותחת את הקבוצה.
-// מחברים מובנים מוכנים של Lion: (שם, הוראות, אימוג'י). הוראות בלבד - עובדים מיד בלי URL/מפתח.
+// מחברים מובנים מוכנים של מאמי: (שם, הוראות, אימוג'י). הוראות בלבד - עובדים מיד בלי URL/מפתח.
 val MAMI_PRESET_SKILLS: List<Triple<String, String, String>> = listOf(
     Triple("מורה פרטי", "כשהמשתמש שואל שאלת לימוד או מבקש הסבר, הסבירי בסבלנות ובצעדים קטנים, עם דוגמה פשוטה, ובסוף שאלי שאלה קצרה כדי לוודא שהבין. התאימי את הרמה לגיל/רמת הידע.", "📚"),
     Triple("עורך לשוני", "כשמבקשים לבדוק או לשפר טקסט בעברית, תקני שגיאות כתיב, פיסוק ותחביר, שפרי ניסוח, ושמרי על המשמעות והטון המקוריים. החזירי את הגרסה המתוקנת, ואם צריך ציַני בקצרה מה שונה.", "✏️"),
@@ -605,13 +605,13 @@ fun MamiScreen() {
         persist()
     }
 
-    // הודעה של Lion עם מפה מוטמעת ו/או תמונה מהרשת בתוך הבועה.
+    // הודעה של מאמי עם מפה מוטמעת ו/או תמונה מהרשת בתוך הבועה.
     fun addRichMsg(text: String, mapQuery: String = "", imageUrl: String = "", weather: String = "") {
         messages = messages + ChatMsg(false, text, mapQuery, imageUrl, weather)
         persist()
     }
 
-    // מגבה את הזיכרון (העובדות) לענן כדי ש-Lion "תכיר" את המשתמש גם בטלגרם ובמכשירים אחרים.
+    // מגבה את הזיכרון (העובדות) לענן כדי שמאמי "תכיר" את המשתמש גם בטלגרם ובמכשירים אחרים.
     fun syncFactsToCloud(current: List<String>) {
         val url = effectiveServerUrl(prefs)
         val token = effectiveServerToken(prefs)
@@ -669,7 +669,7 @@ fun MamiScreen() {
                     addMsg(
                         false,
                         "קבעתי: אזכיר לך " + dir + place + " \"" + item.text + "\".\n" +
-                            "טיפ: כדי שזה יעבוד גם כש-Lion סגורה, ודא שהרשאת המיקום מוגדרת \"אפשר כל הזמן\" בהגדרות האפליקציה."
+                            "טיפ: כדי שזה יעבוד גם כשמאמי סגורה, ודא שהרשאת המיקום מוגדרת \"אפשר כל הזמן\" בהגדרות האפליקציה."
                     )
                 } else {
                     addMsg(false, "שמרתי את התזכורת אבל לא הצלחתי להפעיל את מעקב המיקום (אולי חסרה הרשאת מיקום).")
@@ -700,10 +700,10 @@ fun MamiScreen() {
                 .sortedBy { it.name.lowercase() }
             val list = if (siblings.isEmpty()) listOf(f) else siblings
             holder.play(list, list.indexOfFirst { it.absolutePath == f.absolutePath }.coerceAtLeast(0))
-            addMsg(false, "מנגנת בנגן של Lion: " + f.name)
+            addMsg(false, "מנגנת בנגן של מאמי: " + f.name)
         } else {
             fileView = f
-            addMsg(false, "פתחתי בקורא של Lion: " + f.name)
+            addMsg(false, "פתחתי בקורא של מאמי: " + f.name)
         }
     }
 
@@ -743,7 +743,7 @@ fun MamiScreen() {
                 mainHandler.post {
                     status = ""
                     val res = if (code != null)
-                        "קוד החיבור שלך: $code\n\nפתח/י את הבוט של Lion בטלגרם ושלח/י לו:\n/link $code\n\n" +
+                        "קוד החיבור שלך: $code\n\nפתח/י את הבוט של מאמי בטלגרם ושלח/י לו:\n/link $code\n\n" +
                         "הקוד תקף ל-10 דקות. אחרי החיבור אני אכיר אותך ואזכור את מה שחשוב לך גם בטלגרם 💙"
                     else
                         "כרגע החיבור לטלגרם לא זמין (השרת עדיין לא מוכן לכך). אפשר לנסות שוב בהמשך."
@@ -754,7 +754,7 @@ fun MamiScreen() {
             return
         }
         // פעולות שדורשות רשת - חייבות לרוץ מחוץ לת'רד הראשי.
-        // call נכלל כי כשאיש הקשר לא שמור Lion מחפשת את המספר ברשת לפני החיוג.
+        // call נכלל כי כשאיש הקשר לא שמור מאמי מחפשת את המספר ברשת לפני החיוג.
         if (a.type == "github_create_issue" || a.type == "github_write" || a.type == "telegram_send" || a.type == "call" ||
             a.type == "social_comment" || a.type == "social_like" || a.type == "social_post" ||
             a.type == "reply_comment" || a.type == "install_apk" ||
@@ -813,7 +813,7 @@ fun MamiScreen() {
                     "לא הבנתי איזה אתר לפתוח"
                 } else {
                     browserUrl = u
-                    "פתחתי את $u בדפדפן של Lion"
+                    "פתחתי את $u בדפדפן של מאמי"
                 }
             }
             "show_map" -> {
@@ -892,7 +892,7 @@ fun MamiScreen() {
         if (fg.size > 1 && !Settings.canDrawOverlays(context)) {
             addMsg(
                 false,
-                "כדי לפתוח כמה אפליקציות ברצף, אנדרואיד דורש ממני הרשאה אחת: \"הצגה מעל אפליקציות אחרות\". פתחתי את ההגדרה: הפעל את המתג של Lion, חזור ובקש שוב."
+                "כדי לפתוח כמה אפליקציות ברצף, אנדרואיד דורש ממני הרשאה אחת: \"הצגה מעל אפליקציות אחרות\". פתחתי את ההגדרה: הפעל את המתג של מאמי, חזור ובקש שוב."
             )
             askOverlay(context)
             return
@@ -1040,12 +1040,12 @@ fun MamiScreen() {
         val ghTokenNow = loadApiKey(prefs, "github_token")
         val tgTokenNow = loadApiKey(prefs, "telegram_token")
         // זיכרון שיחה חכם: אם השיחה ארוכה מחלון ההיסטוריה, מוסיפים תקציר
-        // דחוס של ההודעות הישנות כעובדת-הקשר (לא נשמר לצמיתות) כדי ש-Lion "תזכור".
+        // דחוס של ההודעות הישנות כעובדת-הקשר (לא נשמר לצמיתות) כדי שמאמי "תזכור".
         val factsNow = run {
             val older = messages.dropLast(20)
             if (older.size >= 4) {
                 val gist = older.takeLast(60).joinToString(" | ") {
-                    (if (it.fromUser) "משתמש: " else "Lion: ") + it.text.replace("\n", " ").take(100)
+                    (if (it.fromUser) "משתמש: " else "מאמי: ") + it.text.replace("\n", " ").take(100)
                 }.take(1800)
                 facts + ("תקציר השיחה הקודמת (להקשר בלבד): " + gist)
             } else facts
@@ -1080,7 +1080,7 @@ fun MamiScreen() {
             // רמז על איך המשתמש דיבר (עוצמה/קצב) - להקשר בלבד, לא מוצג כבועת המשתמש
             val askWithMood = if (voiceHint.isNotBlank()) "$voiceHint $askForAI" else askForAI
             var raw = askAI(hist, askWithMood, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
-            // מצב סוכן: אם Lion השתמשה בכלי חיפוש/חישוב, מריצים אותו, מחזירים את
+            // מצב סוכן: אם מאמי השתמשה בכלי חיפוש/חישוב, מריצים אותו, מחזירים את
             // התוצאה ל-AI, והוא ממשיך צעד-אחר-צעד עד שיש לו תשובה סופית - כמו קלוד.
             if (agentModeNow) {
                 // מריץ פעולת מחקר/מחבר ומחזיר טקסט תוצאה, או null אם אינה כזו.
@@ -1141,7 +1141,7 @@ fun MamiScreen() {
             var translateReq: Pair<String, String>? = null // (טקסט, שפת יעד)
             var summarizeTextReq: String? = null
             var rewriteReq: Pair<String, String>? = null // (טקסט, סגנון)
-            var codeLabReq: String? = null // משימה ש-Lion תכתוב קוד ותריץ כדי לפתור
+            var codeLabReq: String? = null // משימה שמאמי תכתוב קוד ותריץ כדי לפתור
             var recordSecondsReq: Int = 0
             var colorsReq: Boolean = false
             var shareReq: Pair<List<File>, String>? = null
@@ -1338,7 +1338,7 @@ fun MamiScreen() {
                             if (token == null) {
                                 extras.add("לא הצלחתי להתחבר לגוגל מייל כרגע לשליחה (ייתכן שצריך להתחבר מחדש כדי לאשר הרשאת שליחה)")
                             } else {
-                                val ok = gmailSendMessage(token, act.contact, act.query.ifBlank { "הודעה מ-Lion" }, act.text)
+                                val ok = gmailSendMessage(token, act.contact, act.query.ifBlank { "הודעה ממאמי" }, act.text)
                                 extras.add(if (ok) "שלחתי מייל אל " + act.contact else "לא הצלחתי לשלוח את המייל")
                             }
                         }
@@ -1405,7 +1405,7 @@ fun MamiScreen() {
                                 extras.add("המחבר \"" + sk.title + "\" לא הגיב כרגע")
                             } else {
                                 // תומך גם במחברים אסינכרוניים (יצירת וידאו/תמונה): אם אין קישור
-                                // ישיר, Lion עוקבת אחרי המשימה עד שהמדיה מוכנה.
+                                // ישיר, מאמי עוקבת אחרי המשימה עד שהמדיה מוכנה.
                                 val mediaUrl = resolveConnectorMediaUrl(resp, sk.auth)
                                 val dl = if (mediaUrl != null) downloadConnectorMedia(mediaUrl) else null
                                 if (dl != null) {
@@ -1413,7 +1413,7 @@ fun MamiScreen() {
                                     val kindHeb = when (dl.second) {
                                         "video" -> "סרטון"; "audio" -> "שמע"; else -> "תמונה"
                                     }
-                                    extras.add("המחבר \"" + sk.title + "\" יצר " + kindHeb + " ו-Lion הורידה אותו.")
+                                    extras.add("המחבר \"" + sk.title + "\" יצר " + kindHeb + " ומאמי הורידה אותו.")
                                 } else {
                                     extras.add("המחבר \"" + sk.title + "\": " + resp)
                                 }
@@ -1662,7 +1662,7 @@ fun MamiScreen() {
                     "extract_text" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לקרוא תמונות קיימות אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של Lion, חזור אליי ובקש שוב.")
+                            extras.add("כדי לקרוא תמונות קיימות אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { act.text }
                             val f = if (q.isBlank() || isRecentQuery(q)) {
@@ -1688,7 +1688,7 @@ fun MamiScreen() {
                     "video_trim" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של Lion, חזור אליי ובקש שוב.")
+                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query
                             val f = if (q.isBlank() || isRecentQuery(q)) {
@@ -1709,7 +1709,7 @@ fun MamiScreen() {
                     "video_merge" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של Lion, חזור אליי ובקש שוב.")
+                            extras.add("כדי לערוך סרטונים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val d = searchFiles(act.query, true).firstOrNull()
                             if (d == null) {
@@ -1734,7 +1734,7 @@ fun MamiScreen() {
                     "search_photos" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לחפש בתמונות אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של Lion, חזור אליי ובקש שוב.")
+                            extras.add("כדי לחפש בתמונות אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val res = searchPhotoIndex(context, act.query.ifBlank { ask })
                             if (res.isEmpty()) {
@@ -1752,7 +1752,7 @@ fun MamiScreen() {
                     "merge_pdf", "ask_document", "transcribe" -> {
                         if (!hasAllFiles()) {
                             needFiles = true
-                            extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של Lion, חזור אליי ובקש שוב.")
+                            extras.add("כדי לגשת לקבצים אני צריכה את ההרשאה \"גישה לכל הקבצים\". פתחתי את ההגדרות: הפעל את המתג של מאמי, חזור אליי ובקש שוב.")
                         } else {
                             val q = act.query.ifBlank { ask }
                             if (act.type == "merge_pdf") {
@@ -2453,7 +2453,7 @@ fun MamiScreen() {
                         } else {
                             genSite = f
                             browserUrl = "file://" + f.absolutePath
-                            addMsg(false, "האתר \"" + site.first + "\" מוכן ונפתח בדפדפן של Lion. הקובץ נשמר בתיקיית Documents/Mami/Websites")
+                            addMsg(false, "האתר \"" + site.first + "\" מוכן ונפתח בדפדפן של מאמי. הקובץ נשמר בתיקיית Documents/Mami/Websites")
                         }
                     }
                 }
@@ -2649,7 +2649,7 @@ fun MamiScreen() {
                 }
                 if (noiseReq) {
                     if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        addMsg(false, "כדי למדוד רעש אני צריכה הרשאת מיקרופון. לחץ על המיקרופון ב-Lion פעם אחת ואשר, ואז בקש שוב.")
+                        addMsg(false, "כדי למדוד רעש אני צריכה הרשאת מיקרופון. לחץ על המיקרופון במאמי פעם אחת ואשר, ואז בקש שוב.")
                     } else {
                         status = "מודדת רעש..."
                         Thread {
@@ -3073,7 +3073,7 @@ fun MamiScreen() {
         }
     }
 
-    // מצב לייב: שיחה קולית רציפה (כמו Gemini Live). אחרי ש-Lion מסיימת לדבר -
+    // מצב לייב: שיחה קולית רציפה (כמו Gemini Live). אחרי שמאמי מסיימת לדבר -
     // חוזרים אוטומטית להקשיב, בלי לגעת במסך. עוצרים עם כפתור הסיום.
     fun liveStop() {
         liveMode = false
@@ -3094,7 +3094,7 @@ fun MamiScreen() {
             micLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
-    // כש-Lion מסיימת לדבר במצב לייב - חוזרים להקשיב אוטומטית.
+    // כשמאמי מסיימת לדבר במצב לייב - חוזרים להקשיב אוטומטית.
     DisposableEffect(Unit) {
         tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
@@ -3259,7 +3259,7 @@ fun MamiScreen() {
     }
 
     // גיבוי אוטומטי לענן: אוסף שינויים ושומר לדרייב כל ~25 שניות, ברקע,
-    // כדי שהכל יהיה שמור גם אם מוחקים ומתקינים מחדש את Lion.
+    // כדי שהכל יהיה שמור גם אם מוחקים ומתקינים מחדש את מאמי.
     LaunchedEffect(Unit) {
         while (true) {
             delay(25000)
@@ -3285,7 +3285,7 @@ fun MamiScreen() {
 
     BackHandler(enabled = showSettings) { showSettings = false }
 
-    // מאגר דוגמאות מגוון שמראה את היכולות של Lion. בכל כניסה למסך הבית נבחרות
+    // מאגר דוגמאות מגוון שמראה את היכולות של מאמי. בכל כניסה למסך הבית נבחרות
     // כמה באקראי (כמו ההצעות ב-Gemini/Claude) כדי שתמיד יהיה רענן וללחיצה אחת.
     val suggestionPool = listOf(
         "מה החדשות היום?",
@@ -3325,7 +3325,7 @@ fun MamiScreen() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OrbDot(30.dp)
                                 Spacer(Modifier.width(10.dp))
-                                Text("Lion", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Text("מאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.height(16.dp))
                             Row(
@@ -3425,7 +3425,7 @@ fun MamiScreen() {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                (accountEmail.ifBlank { "Lion" }).trim().take(1).uppercase(),
+                                (accountEmail.ifBlank { "מאמי" }).trim().take(1).uppercase(),
                                 color = Color.White,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -3436,7 +3436,7 @@ fun MamiScreen() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Lion", color = TextColor, style = MamiType.title)
+                                Text("מאמי", color = TextColor, style = MamiType.title)
                                 Text(" ▾", color = SubColor, fontSize = 12.sp)
                             }
                             if (accountEmail.isNotBlank()) {
@@ -3472,7 +3472,7 @@ fun MamiScreen() {
                         ) {
                             Text("⚡", fontSize = 14.sp)
                             Spacer(Modifier.width(8.dp))
-                            Text("Lion מחכה בשבילך (" + speedyTasks.size + ")", color = TextColor, fontSize = 14.sp)
+                            Text("מאמי מחכה בשבילך (" + speedyTasks.size + ")", color = TextColor, fontSize = 14.sp)
                         }
                     }
 
@@ -3631,7 +3631,7 @@ fun MamiScreen() {
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(20.dp))
                                         .border(1.dp, SubColor.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
-                                        .clickable { addMsg(false, "מצב \"משימה\" עדיין לא זמין ב-Lion") }
+                                        .clickable { addMsg(false, "מצב \"משימה\" עדיין לא זמין במאמי") }
                                         .padding(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
                                     Text("משימה", color = SubColor, fontSize = 13.sp)
@@ -3682,7 +3682,7 @@ fun MamiScreen() {
                                                 Thread {
                                                     val link = try {
                                                         val token = googleAccessToken(context, acc, DRIVE_FILE_SCOPE)
-                                                        if (token != null) driveCreateGoogleDoc(token, "Lion - " + s.take(30), s) else null
+                                                        if (token != null) driveCreateGoogleDoc(token, "מאמי - " + s.take(30), s) else null
                                                     } catch (e: Exception) { null }
                                                     mainHandler.post {
                                                         addMsg(false, if (link != null) "נוצר מסמך ב-Google Docs ✓\n" + link else "לא הצלחתי לייצא ל-Docs. ודא שחיבור גוגל פעיל ושה-Drive API מופעל.")
@@ -3743,7 +3743,7 @@ fun MamiScreen() {
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                         ) {
-                            // עיגול מסתובב כש-Lion חושבת/עובדת (לא כשרק מציגים מה שנשמע)
+                            // עיגול מסתובב כשמאמי חושבת/עובדת (לא כשרק מציגים מה שנשמע)
                             if (!showingHeard) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
@@ -3834,7 +3834,7 @@ fun MamiScreen() {
                             onValueChange = { input = it },
                             modifier = Modifier.weight(1f),
                             textStyle = MamiType.body.copy(color = TextColor),
-                            placeholder = { Text("שאל את Lion", color = SubColor, style = MamiType.body) },
+                            placeholder = { Text("שאל את מאמי", color = SubColor, style = MamiType.body) },
                             maxLines = 4,
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
@@ -3896,12 +3896,12 @@ fun MamiScreen() {
                     contentAlignment = Alignment.Center
                 ) { Text("✦", color = OnAccent, fontSize = 44.sp) }
                 Spacer(Modifier.height(16.dp))
-                Text("ברוכים הבאים ל-Lion", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text("העוזרת החכמה שלך לאנדרואיד", color = SubColor, fontSize = 15.sp)
                 Spacer(Modifier.height(22.dp))
                 OnboardRow("💬", "שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")
                 OnboardRow("📱", "אני גם עושה דברים בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות, תזכורות ועוד.")
-                OnboardRow("🎤", "דברי אליי", "לחיצה על המיקרופון, או מילת ההפעלה \"Lion\". אפשר גם להקליד.")
+                OnboardRow("🎤", "דברי אליי", "לחיצה על המיקרופון, או מילת ההפעלה \"מאמי\". אפשר גם להקליד.")
                 OnboardRow("🔒", "הפרטיות שלך", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח - לא נשמרות על המכשיר בגלוי.")
                 OnboardRow("⚙️", "הרשאות לפי צורך", "חלק מהיכולות (כמו \"לראות\" ולפעול במסך) מבקשות הרשאת נגישות. תמיד תבחרי - שום דבר לא קורה בלי אישור.")
                 Spacer(Modifier.height(26.dp))
@@ -4008,7 +4008,7 @@ fun MamiScreen() {
                     }) { Text("שמור מפתח") }
 
                     SectionTitle("מצב סוכן")
-                    Text("כשמופעל, Lion עובדת כמו קלוד מאחורי הקלעים: היא מריצה כלי (חיפוש/קריאת דף/חישוב), מקבלת את התוצאה, וממשיכה צעד אחרי צעד עד שיש לה תשובה מלאה - במקום לענות מכלי אחד בלבד.", color = SubColor, fontSize = 12.sp)
+                    Text("כשמופעל, מאמי עובדת כמו קלוד מאחורי הקלעים: היא מריצה כלי (חיפוש/קריאת דף/חישוב), מקבלת את התוצאה, וממשיכה צעד אחרי צעד עד שיש לה תשובה מלאה - במקום לענות מכלי אחד בלבד.", color = SubColor, fontSize = 12.sp)
                     SettingsSwitch("מצב סוכן רב-שלבי", agentMode) {
                         agentMode = it
                         prefs.edit().putBoolean("agent_mode", it).apply()
@@ -4016,7 +4016,7 @@ fun MamiScreen() {
                     Spacer(Modifier.height(8.dp))
 
                     SectionTitle("מנוע AI")
-                    Text("בחרי איזה מנוע עונה על השאלות שלך, או \"אוטומטי\" כדי ש-Lion תעבור בעצמה למנוע הבא אם הראשון נכשל.", color = SubColor, fontSize = 12.sp)
+                    Text("בחרי איזה מנוע עונה על השאלות שלך, או \"אוטומטי\" כדי שמאמי תעבור בעצמה למנוע הבא אם הראשון נכשל.", color = SubColor, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -4154,7 +4154,7 @@ fun MamiScreen() {
                             geminiKeyInput = ""
                         }
                     }) { Text("שמור מפתח Gemini (ננו בננה)") }
-                    Text("עם מפתח Gemini Lion יוצרת ועורכת תמונות במודל ננו בננה של גוגל - האיכות הכי טובה.", color = SubColor, fontSize = 11.sp)
+                    Text("עם מפתח Gemini מאמי יוצרת ועורכת תמונות במודל ננו בננה של גוגל - האיכות הכי טובה.", color = SubColor, fontSize = 11.sp)
 
                     if (aiEngine == "auto") {
                         Spacer(Modifier.height(14.dp))
@@ -4168,12 +4168,12 @@ fun MamiScreen() {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("Lion תנסה לפי הסדר הזה, ותעבור הלאה בשקט אם מנוע נכשל.", color = SubColor, fontSize = 11.sp)
+                        Text("מאמי תנסה לפי הסדר הזה, ותעבור הלאה בשקט אם מנוע נכשל.", color = SubColor, fontSize = 11.sp)
                     }
 
                     SectionTitle("מחברים")
                     Text(
-                        "חברי את החשבונות שלך ו-Lion תוכל לפעול בהם ממש כמו המחברים של Claude — בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי מ-Lion בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",
+                        "חברי את החשבונות שלך ומאמי תוכל לפעול בהם ממש כמו המחברים של Claude — בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי ממאמי בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",
                         color = SubColor, fontSize = 11.sp
                     )
                     Spacer(Modifier.height(10.dp))
@@ -4195,7 +4195,7 @@ fun MamiScreen() {
                         Spacer(Modifier.height(14.dp))
                         Text("גיבוי ושחזור בענן", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "ההגדרות, הכפתורים, מה ש-Lion זוכרת והשיחות נשמרים בתיקייה פרטית ונסתרת בדרייב של חשבון הגוגל הזה - לא בשרת שלנו, ולא גלוי בדרייב הרגיל שלך. הגיבוי קורה אוטומטית ברקע, ואחרי התקנה מחדש (עם אותו חשבון גוגל מחובר) Lion משחזרת לבד את ההיסטוריה והזיכרון. הכפתורים כאן הם לגיבוי/שחזור ידני מיידי.",
+                            "ההגדרות, הכפתורים, מה שמאמי זוכרת והשיחות נשמרים בתיקייה פרטית ונסתרת בדרייב של חשבון הגוגל הזה - לא בשרת שלנו, ולא גלוי בדרייב הרגיל שלך. הגיבוי קורה אוטומטית ברקע, ואחרי התקנה מחדש (עם אותו חשבון גוגל מחובר) מאמי משחזרת לבד את ההיסטוריה והזיכרון. הכפתורים כאן הם לגיבוי/שחזור ידני מיידי.",
                             color = SubColor,
                             fontSize = 11.sp
                         )
@@ -4235,7 +4235,7 @@ fun MamiScreen() {
                                         }
                                         val ok = json != null && restoreCloudBackup(prefs, dataPrefs, json)
                                         cloudSyncBusy = false
-                                        cloudSyncStatus = if (ok) "השחזור הצליח - סגרי ופתחי מחדש את Lion כדי לראות את הכל"
+                                        cloudSyncStatus = if (ok) "השחזור הצליח - סגרי ופתחי מחדש את מאמי כדי לראות את הכל"
                                             else "לא נמצא גיבוי קודם, או שהשחזור נכשל"
                                     }
                                 }
@@ -4243,7 +4243,7 @@ fun MamiScreen() {
                         }
                     } else {
                         Text(
-                            "לחצי להתחבר עם חשבון הגוגל שלך. אחרי זה Lion תוכל לקרוא ולכתוב ביומן, ב-Gmail, ב-Drive ובאנשי הקשר שלך — בדיוק כמו מחבר ב-Claude.",
+                            "לחצי להתחבר עם חשבון הגוגל שלך. אחרי זה מאמי תוכל לקרוא ולכתוב ביומן, ב-Gmail, ב-Drive ובאנשי הקשר שלך — בדיוק כמו מחבר ב-Claude.",
                             color = SubColor,
                             fontSize = 11.sp
                         )
@@ -4256,7 +4256,7 @@ fun MamiScreen() {
                     Spacer(Modifier.height(16.dp))
                     Text("GitHub", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        "חברי את Lion ל-GitHub והיא תוכל לנהל אותו כמו קלוד: לראות ריפוזיטוריז, לקרוא קבצים וקוד, קומיטים ו-issues, לחפש, לפתוח issue ולשמור/לעדכן קבצים (קומיט). צריך טוקן אישי: נכנסים ל-github.com/settings/tokens, יוצרים Personal Access Token עם הרשאת repo, ומדביקים כאן.",
+                        "חברי את מאמי ל-GitHub והיא תוכל לנהל אותו כמו קלוד: לראות ריפוזיטוריז, לקרוא קבצים וקוד, קומיטים ו-issues, לחפש, לפתוח issue ולשמור/לעדכן קבצים (קומיט). צריך טוקן אישי: נכנסים ל-github.com/settings/tokens, יוצרים Personal Access Token עם הרשאת repo, ומדביקים כאן.",
                         color = SubColor, fontSize = 11.sp
                     )
                     Spacer(Modifier.height(4.dp))
@@ -4291,7 +4291,7 @@ fun MamiScreen() {
                     Spacer(Modifier.height(16.dp))
                     Text("טלגרם", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        "חברי את Lion לטלגרם כדי לשלוח ולקרוא הודעות דרך בוט. איך: פותחים בטלגרם את @BotFather, שולחים /newbot, בוחרים שם, ומעתיקים את הטוקן שמתקבל - ומדביקים כאן. הערה: בוט יכול לשלוח רק למי שכבר כתב לו /start, או לערוצים/קבוצות שהוא חבר בהם.",
+                        "חברי את מאמי לטלגרם כדי לשלוח ולקרוא הודעות דרך בוט. איך: פותחים בטלגרם את @BotFather, שולחים /newbot, בוחרים שם, ומעתיקים את הטוקן שמתקבל - ומדביקים כאן. הערה: בוט יכול לשלוח רק למי שכבר כתב לו /start, או לערוצים/קבוצות שהוא חבר בהם.",
                         color = SubColor, fontSize = 11.sp
                     )
                     Spacer(Modifier.height(4.dp))
@@ -4326,7 +4326,7 @@ fun MamiScreen() {
                     Spacer(Modifier.height(16.dp))
                     Text("AI מובנה", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        "Lion מחוברת ל-AI מובנה מראש, בדיוק כמו Gemini — אין מה להגדיר. המפתחות שמורים ומוסתרים בשרת, והכול עובד אוטומטית מהרגע הראשון. אם השרת לא זמין לרגע, Lion נופלת חזרה למנוע מקומי אם הגדרת מפתח משלך.",
+                        "מאמי מחוברת ל-AI מובנה מראש, בדיוק כמו Gemini — אין מה להגדיר. המפתחות שמורים ומוסתרים בשרת, והכול עובד אוטומטית מהרגע הראשון. אם השרת לא זמין לרגע, מאמי נופלת חזרה למנוע מקומי אם הגדרת מפתח משלך.",
                         color = SubColor, fontSize = 11.sp
                     )
                     Spacer(Modifier.height(4.dp))
@@ -4354,7 +4354,7 @@ fun MamiScreen() {
                     }) { Text("שמור ברכה") }
 
                     SectionTitle("שפה")
-                    Text("השפה שבה Lion תענה, תזהה דיבור ותקריא. ברירת המחדל מזוהה אוטומטית לפי שפת המכשיר.", color = SubColor, fontSize = 12.sp)
+                    Text("השפה שבה מאמי תענה, תזהה דיבור ותקריא. ברירת המחדל מזוהה אוטומטית לפי שפת המכשיר.", color = SubColor, fontSize = 12.sp)
                     var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "").trim()) }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -4499,8 +4499,8 @@ fun MamiScreen() {
                     // ============ סוכן וואטסאפ אוטונומי ============
                     SectionTitle("סוכן וואטסאפ")
                     Text(
-                        "Lion עונה בשמך בוואטסאפ, לבד, כמו סוכן. כשמגיעה הודעה מאיש קשר " +
-                        "שאישרת - Lion מנסחת תשובה עם ה-AI שלה ושולחת אותה בשקט, בלי לפתוח " +
+                        "מאמי עונה בשמך בוואטסאפ, לבד, כמו סוכן. כשמגיעה הודעה מאיש קשר " +
+                        "שאישרת - מאמי מנסחת תשובה עם ה-AI שלה ושולחת אותה בשקט, בלי לפתוח " +
                         "את וואטסאפ. עובד דרך הרשאת \"גישה להתראות\", ורק כל עוד ההתראה פעילה.",
                         color = SubColor, fontSize = 12.sp
                     )
@@ -4551,7 +4551,7 @@ fun MamiScreen() {
                         }
 
                         Spacer(Modifier.height(10.dp))
-                        Text("איך Lion תענה (הוראות לסוכן)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("איך מאמי תענה (הוראות לסוכן)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
                         OutlinedTextField(
                             value = waAgentPersona,
@@ -4638,7 +4638,7 @@ fun MamiScreen() {
                     // ============ סוכן רשתות חברתיות ============
                     SectionTitle("סוכן רשתות")
                     Text(
-                        "Lion עוזרת ברשתות (אינסטגרם/טיקטוק/פייסבוק/X) דרך הנגישות - לייק, " +
+                        "מאמי עוזרת ברשתות (אינסטגרם/טיקטוק/פייסבוק/X) דרך הנגישות - לייק, " +
                         "תגובה (מנסחת לבד) ופתיחת פרסום, על המסך שאתה רואה ומאשר. אין ברשתות " +
                         "שליחה שקטה ברקע כמו בוואטסאפ (זה נגד התנאים שלהן).",
                         color = SubColor, fontSize = 12.sp
@@ -4676,7 +4676,7 @@ fun MamiScreen() {
                     // ============ עדכון בוקר יזום (פרואקטיביות) ============
                     SectionTitle("עדכון בוקר יזום")
                     Text(
-                        "Lion יוזמת: כל בוקר היא מכינה ושולחת לבד תדריך קצר - מזג האוויר להיום, " +
+                        "מאמי יוזמת: כל בוקר היא מכינה ושולחת לבד תדריך קצר - מזג האוויר להיום, " +
                         "מה יש לך ביומן, ומה שפספסת - הכל בהתראה אחת, מותאם אליך. אפשר גם להגיד " +
                         "לי בצ'אט \"מהיום כל בוקר ב-7 תעדכני אותי\".",
                         color = SubColor, fontSize = 12.sp
@@ -4727,7 +4727,7 @@ fun MamiScreen() {
                     SectionTitle("אבטחה")
                     SettingsSwitch("נעילת האפליקציה (קוד או טביעת אצבע של הטלפון)", appLock) {
                         if (it && lockIntent(context) == null) {
-                            addMsg(false, "כדי לנעול את Lion צריך קודם להגדיר קוד נעילה או טביעת אצבע לטלפון")
+                            addMsg(false, "כדי לנעול את מאמי צריך קודם להגדיר קוד נעילה או טביעת אצבע לטלפון")
                         } else {
                             appLock = it
                             prefs.edit().putBoolean("app_lock", it).apply()
@@ -4748,7 +4748,7 @@ fun MamiScreen() {
                     }
 
                     SectionTitle("הצפנת הגיבוי בענן")
-                    Text("אם תגדיר סיסמת גיבוי, הזיכרון של Lion יוצפן על הטלפון לפני שהוא עולה לענן - אף אחד לא יוכל לקרוא אותו בלי הסיסמה. שים לב: אותה סיסמה נדרשת במכשיר אחר כדי לשחזר, ואם תאבד אותה - אי אפשר לשחזר. (בזמן שההצפנה פעילה, סוכן הטלגרם לא יוכל לקרוא את הזיכרון.)", color = SubColor, fontSize = 12.sp)
+                    Text("אם תגדיר סיסמת גיבוי, הזיכרון של מאמי יוצפן על הטלפון לפני שהוא עולה לענן - אף אחד לא יוכל לקרוא אותו בלי הסיסמה. שים לב: אותה סיסמה נדרשת במכשיר אחר כדי לשחזר, ואם תאבד אותה - אי אפשר לשחזר. (בזמן שההצפנה פעילה, סוכן הטלגרם לא יוכל לקרוא את הזיכרון.)", color = SubColor, fontSize = 12.sp)
                     var backupPwInput by remember { mutableStateOf("") }
                     val backupPwSet = remember { mutableStateOf(loadApiKey(prefs, "backup_password").isNotBlank()) }
                     Spacer(Modifier.height(6.dp))
@@ -4789,15 +4789,15 @@ fun MamiScreen() {
 
                     SettingsFolder("בדיקת הרשאות ואמינות") {
                     SectionTitle("בדיקת הרשאות")
-                    Text("בדיקה מהירה אם כל מה ש-Lion צריכה באמת פעיל. ✅ תקין · ⚠️ רשות · ⛔ חסר וקריטי. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
+                    Text("בדיקה מהירה אם כל מה שמאמי צריכה באמת פעיל. ✅ תקין · ⚠️ רשות · ⛔ חסר וקריטי. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
                     var healthTick by remember { mutableStateOf(0) }
                     key(healthTick) {
-                        PermRow(PermHealth.micOk(context), "מיקרופון", "בלי זה אי אפשר לדבר עם Lion.", true) { PermHealth.openAppDetails(context) }
-                        PermRow(PermHealth.batteryOk(context), "פטור מאופטימיזציית סוללה", "הכי חשוב לאמינות: בלי זה אנדרואיד \"הורג\" את Lion ברקע ומילת ההפעלה מפסיקה.", true) { PermHealth.requestBatteryExemption(context) }
-                        PermRow(PermHealth.notifOk(context), "התראות", "כדי ש-Lion תוכל להציג התראות ותזכורות.", false) { PermHealth.openAppDetails(context) }
-                        PermRow(PermHealth.accessibilityOk(context), "שירות נגישות", "נדרש כדי ש-Lion תוכל \"לראות\" ולפעול במסך.", false) { PermHealth.openAccessibility(context) }
+                        PermRow(PermHealth.micOk(context), "מיקרופון", "בלי זה אי אפשר לדבר עם מאמי.", true) { PermHealth.openAppDetails(context) }
+                        PermRow(PermHealth.batteryOk(context), "פטור מאופטימיזציית סוללה", "הכי חשוב לאמינות: בלי זה אנדרואיד \"הורג\" את מאמי ברקע ומילת ההפעלה מפסיקה.", true) { PermHealth.requestBatteryExemption(context) }
+                        PermRow(PermHealth.notifOk(context), "התראות", "כדי שמאמי תוכל להציג התראות ותזכורות.", false) { PermHealth.openAppDetails(context) }
+                        PermRow(PermHealth.accessibilityOk(context), "שירות נגישות", "נדרש כדי שמאמי תוכל \"לראות\" ולפעול במסך.", false) { PermHealth.openAccessibility(context) }
                         PermRow(PermHealth.notifListenerOk(context), "האזנה להתראות", "כדי לקרוא ולסכם התראות נכנסות.", false) { PermHealth.openNotifListener(context) }
-                        PermRow(PermHealth.overlayOk(context), "חלון צף", "כדי להציג את Lion מעל אפליקציות אחרות ולסמן על המסך.", false) { PermHealth.openOverlay(context) }
+                        PermRow(PermHealth.overlayOk(context), "חלון צף", "כדי להציג את מאמי מעל אפליקציות אחרות ולסמן על המסך.", false) { PermHealth.openOverlay(context) }
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { healthTick++ }) { Text("רענן בדיקה") }
@@ -4805,7 +4805,7 @@ fun MamiScreen() {
 
                     SettingsFolder("יומן ותקלות (לדיבאג)") {
                     SectionTitle("יומן תקלות")
-                    Text("השגיאות והקריסות האחרונות של Lion. נשמר רק על הטלפון שלך, לא נשלח לשום מקום. עוזר להבין למה משהו נכשל.", color = SubColor, fontSize = 12.sp)
+                    Text("השגיאות והקריסות האחרונות של מאמי. נשמר רק על הטלפון שלך, לא נשלח לשום מקום. עוזר להבין למה משהו נכשל.", color = SubColor, fontSize = 12.sp)
                     val errLog = remember { mutableStateOf(MamiLog.recent(context)) }
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -4831,9 +4831,9 @@ fun MamiScreen() {
                     SettingsFolder("קול ומילת הפעלה") {
 
                     SectionTitle("עוזרת ברירת מחדל")
-                    Text("כדי להפעיל את Lion בלחיצה ארוכה על כפתור הבית (בדיוק כמו Gemini), צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
+                    Text("כדי להפעיל את מאמי בלחיצה ארוכה על כפתור הבית (בדיוק כמו Gemini), צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
                     Text(
-                        "איך: לוחצים על הכפתור למטה ← נפתח מסך \"עוזר דיגיטלי\" ← לוחצים על \"עוזר דיגיטלי כברירת מחדל\" ← בוחרים \"Lion\". מרגע זה לחיצה ארוכה על כפתור הבית תפתח את Lion, גם כשהטלפון נעול.",
+                        "איך: לוחצים על הכפתור למטה ← נפתח מסך \"עוזר דיגיטלי\" ← לוחצים על \"עוזר דיגיטלי כברירת מחדל\" ← בוחרים \"מאמי\". מרגע זה לחיצה ארוכה על כפתור הבית תפתח את מאמי, גם כשהטלפון נעול.",
                         color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                     Spacer(Modifier.height(6.dp))
@@ -4857,16 +4857,16 @@ fun MamiScreen() {
                         if (!opened) {
                             try {
                                 context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                addMsg(false, "לא הצלחתי לפתוח ישירות את מסך העוזר. נכנס להגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← עוזר דיגיטלי, ובחר שם \"Lion\".")
+                                addMsg(false, "לא הצלחתי לפתוח ישירות את מסך העוזר. נכנס להגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← עוזר דיגיטלי, ובחר שם \"מאמי\".")
                             } catch (e: Exception) {
-                                addMsg(false, "המכשיר הזה לא נותן לפתוח את מסך בחירת העוזר מתוך אפליקציה. אפשר להגיע אליו ידנית: הגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← עוזר דיגיטלי ← Lion.")
+                                addMsg(false, "המכשיר הזה לא נותן לפתוח את מסך בחירת העוזר מתוך אפליקציה. אפשר להגיע אליו ידנית: הגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← עוזר דיגיטלי ← מאמי.")
                             }
                         }
-                    }) { Text("בחירת Lion כעוזרת") }
+                    }) { Text("בחירת מאמי כעוזרת") }
 
                     SectionTitle("מילת הפעלה")
                     Text(
-                        "ברירת המחדל היא \"היי ליאון\" (בעברית, אפשר לשנות למטה). כשהיא פעילה, Lion מקשיבה ברקע כל הזמן, ומבצעת את הפקודה ישר בלי לפתוח את מסך הצ'אט. פעולות שדורשות אישור יופיעו כהתראה עם כפתור אישור. " +
+                        "ברירת המחדל היא \"היי מאמי\" (בעברית, אפשר לשנות למטה). כשהיא פעילה, מאמי מקשיבה ברקע כל הזמן, ומבצעת את הפקודה ישר בלי לפתוח את מסך הצ'אט. פעולות שדורשות אישור יופיעו כהתראה עם כפתור אישור. " +
                             "זה לא דורש שום חשבון או מפתח חיצוני - רק זיהוי הקול הרגיל של אנדרואיד שפועל כל הזמן ברקע, ולכן זה צורך קצת יותר סוללה.",
                         color = TextColor,
                         fontSize = 13.sp
@@ -4908,7 +4908,7 @@ fun MamiScreen() {
                     SectionTitle("מנוע מילת הפעלה אמין (Porcupine)")
                     Text(
                         "זיהוי הקול הרגיל של אנדרואיד לא בנוי להאזנה רציפה ולכן לא תמיד אמין. Porcupine הוא מנוע ייעודי שעובד לא-מקוון (אופליין), מדויק וחסכוני בסוללה. " +
-                            "הוא מזהה מילת הפעלה אנגלית מובנית (חינם), ואחרי הזיהוי Lion קולטת את הפקודה כרגיל. דרוש מפתח גישה חינמי מ-Picovoice.",
+                            "הוא מזהה מילת הפעלה אנגלית מובנית (חינם), ואחרי הזיהוי מאמי קולטת את הפקודה כרגיל. דרוש מפתח גישה חינמי מ-Picovoice.",
                         color = TextColor, fontSize = 13.sp
                     )
                     Text("איך משיגים מפתח: נכנסים ל-console.picovoice.ai, נרשמים בחינם, ומעתיקים את ה-AccessKey לכאן.", color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
@@ -4944,7 +4944,7 @@ fun MamiScreen() {
                         porcupineOn = it
                         prefs.edit().putBoolean("wake_engine_porcupine", it).apply()
                         if (it && picovoiceKey.isBlank()) {
-                            addMsg(false, "הפעלת Porcupine, אבל עדיין חסר מפתח Picovoice. הדבק מפתח למעלה ולחץ \"שמור והפעל מחדש\", אחרת Lion תשתמש במנוע הרגיל.")
+                            addMsg(false, "הפעלת Porcupine, אבל עדיין חסר מפתח Picovoice. הדבק מפתח למעלה ולחץ \"שמור והפעל מחדש\", אחרת מאמי תשתמש במנוע הרגיל.")
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -4959,7 +4959,7 @@ fun MamiScreen() {
                         if (wakeEnabled && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                             stopWakeWord(context)
                             startWakeWord(context)
-                            addMsg(false, if (porcupineOn && picovoiceKey.isNotBlank()) "שמרתי והפעלתי מחדש עם Porcupine ומילת ההפעלה \"" + wakeKeyword + "\"." else "שמרתי. Lion מקשיבה עם המנוע הרגיל.")
+                            addMsg(false, if (porcupineOn && picovoiceKey.isNotBlank()) "שמרתי והפעלתי מחדש עם Porcupine ומילת ההפעלה \"" + wakeKeyword + "\"." else "שמרתי. מאמי מקשיבה עם המנוע הרגיל.")
                         } else {
                             addMsg(false, "שמרתי. כדי שזה יתחיל לפעול, הפעל את \"מילת הפעלה פעילה\" למעלה.")
                         }
@@ -4996,8 +4996,8 @@ fun MamiScreen() {
 
                     SectionTitle("וידאו ומצגות")
                     Text(
-                        "אפשר לבקש מ-Lion \"תחתכי את הסרטון האחרון מ-5 עד 20 שניות\" או \"תמזגי את כל הסרטונים בתיקייה X\" (חיתוך ומיזוג של סרטונים שכבר יש בטלפון). " +
-                            "ואפשר לבקש \"תכיני מצגת בשם X עם השקפים...\" - Lion תבנה מצגת שאפשר לדפדף בה, ולייצא אותה לקובץ PowerPoint (.pptx) אמיתי דרך הכפתור במצגת או בפקודה \"תייצאי את המצגת\". " +
+                        "אפשר לבקש ממאמי \"תחתכי את הסרטון האחרון מ-5 עד 20 שניות\" או \"תמזגי את כל הסרטונים בתיקייה X\" (חיתוך ומיזוג של סרטונים שכבר יש בטלפון). " +
+                            "ואפשר לבקש \"תכיני מצגת בשם X עם השקפים...\" - מאמי תבנה מצגת שאפשר לדפדף בה, ולייצא אותה לקובץ PowerPoint (.pptx) אמיתי דרך הכפתור במצגת או בפקודה \"תייצאי את המצגת\". " +
                             "יצירת וידאו חדש מאפס עדיין לא נתמכת.",
                         color = TextColor,
                         fontSize = 13.sp
@@ -5022,13 +5022,13 @@ fun MamiScreen() {
 
                     SectionTitle("נא לא להפריע ונעילת מסך")
                     Text(
-                        "אפשר לבקש מ-Lion \"תפעילי נא לא להפריע\" או \"נעלי את המסך\". בפעם הראשונה יופיע מסך הרשאה של אנדרואיד - יש לאשר שם פעם אחת, ואז זה יעבוד ישירות.",
+                        "אפשר לבקש ממאמי \"תפעילי נא לא להפריע\" או \"נעלי את המסך\". בפעם הראשונה יופיע מסך הרשאה של אנדרואיד - יש לאשר שם פעם אחת, ואז זה יעבוד ישירות.",
                         color = TextColor,
                         fontSize = 13.sp
                     )
 
                     SectionTitle("כפתורים אישיים")
-                    Text(buttons.size.toString() + " כפתורים. לחיצה ארוכה על כפתור במסך הראשי לעריכה, או תגיד: Lion, תיצרי לי כפתור ש...", color = TextColor, fontSize = 13.sp)
+                    Text(buttons.size.toString() + " כפתורים. לחיצה ארוכה על כפתור במסך הראשי לעריכה, או תגיד: מאמי, תיצרי לי כפתור ש...", color = TextColor, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(onClick = {
                         buttons = defaultButtons()
@@ -5036,15 +5036,15 @@ fun MamiScreen() {
                     }) { Text("אפס לכפתורי ברירת המחדל") }
 
                     SectionTitle("סקילים (הוראות אישיות)")
-                    Text("טקסט ש-Lion תקרא רק כשהכותרת שלו קשורה לשאלה, כדי לחסוך מכסה.", color = SubColor, fontSize = 12.sp)
+                    Text("טקסט שמאמי תקרא רק כשהכותרת שלו קשורה לשאלה, כדי לחסוך מכסה.", color = SubColor, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(onClick = { skillImportLauncher.launch("*/*") }) {
                         Text("ייבוא סקיל מקובץ (טקסט / Word / ZIP)")
                     }
                     Spacer(Modifier.height(10.dp))
 
-                    // גלריית מחברים מובנים של Lion - מוכנים לשימוש מיד (בלי URL ובלי מפתח), בלחיצה אחת.
-                    Text("מחברים מובנים של Lion", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    // גלריית מחברים מובנים של מאמי - מוכנים לשימוש מיד (בלי URL ובלי מפתח), בלחיצה אחת.
+                    Text("מחברים מובנים של מאמי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("מוכנים לשימוש מיד - לחצי \"הוסף\" והם יופעלו לפי הצורך, בלי הגדרות.", color = SubColor, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
                     for (preset in MAMI_PRESET_SKILLS) {
@@ -5080,7 +5080,7 @@ fun MamiScreen() {
 
                     Spacer(Modifier.height(12.dp))
                     Text("מחבר חי מהאינטרנט (מתקדם)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("אפשר גם לחבר מחבר חי: הוסיפי כתובת (URL) ומפתח. Lion תשלח אליו את הקלט ותשתמש בתשובה - כמו מחבר בקלוד.", color = SubColor, fontSize = 12.sp)
+                    Text("אפשר גם לחבר מחבר חי: הוסיפי כתובת (URL) ומפתח. מאמי תשלח אליו את הקלט ותשתמש בתשובה - כמו מחבר בקלוד.", color = SubColor, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
                     for (sk in skills) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -5142,7 +5142,7 @@ fun MamiScreen() {
                     OutlinedButton(onClick = {
                         logLines = loadLog(dataPrefs)
                         showLog = !showLog
-                    }) { Text(if (showLog) "הסתר" else "הצג מה Lion עשתה") }
+                    }) { Text(if (showLog) "הסתר" else "הצג מה מאמי עשתה") }
                     if (showLog) {
                         if (logLines.isEmpty()) Text("עוד לא בוצעו פעולות", color = SubColor, fontSize = 13.sp)
                         for (l in logLines) {
@@ -5150,9 +5150,9 @@ fun MamiScreen() {
                         }
                     }
 
-                    SectionTitle("הזיכרון של Lion" + (if (facts.isNotEmpty()) " (" + facts.size + ")" else ""))
+                    SectionTitle("הזיכרון של מאמי" + (if (facts.isNotEmpty()) " (" + facts.size + ")" else ""))
                     Text(
-                        "כל מה ש-Lion זוכרת עלייך. Lion מוסיפה לכאן לבד עובדות קבועות שאת מספרת (שם, משפחה, העדפות, יעדים), ואפשר גם לערוך, להוסיף או למחוק ידנית. הזיכרון מגובה אוטומטית לדרייב שלך אם חיברת את גוגל.",
+                        "כל מה שמאמי זוכרת עלייך. מאמי מוסיפה לכאן לבד עובדות קבועות שאת מספרת (שם, משפחה, העדפות, יעדים), ואפשר גם לערוך, להוסיף או למחוק ידנית. הזיכרון מגובה אוטומטית לדרייב שלך אם חיברת את גוגל.",
                         color = SubColor, fontSize = 11.sp
                     )
                     Spacer(Modifier.height(8.dp))
@@ -5229,7 +5229,7 @@ fun MamiScreen() {
                     OutlinedTextField(
                         value = factInput,
                         onValueChange = { factInput = it },
-                        label = { Text("הוסף משהו ש-Lion תזכור") },
+                        label = { Text("הוסף משהו שמאמי תזכור") },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
@@ -5296,11 +5296,11 @@ fun MamiScreen() {
                             memStatus = "אין עדיין זיכרון לייצא."
                         } else {
                             try {
-                                val textOut = "הזיכרון של Lion (" + facts.size + " פריטים):\n\n" +
+                                val textOut = "הזיכרון של מאמי (" + facts.size + " פריטים):\n\n" +
                                     facts.joinToString("\n") { "• " + it }
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "הזיכרון של Lion")
+                                    putExtra(Intent.EXTRA_SUBJECT, "הזיכרון של מאמי")
                                     putExtra(Intent.EXTRA_TEXT, textOut)
                                 }
                                 context.startActivity(Intent.createChooser(send, "ייצוא הזיכרון").apply {
@@ -5353,7 +5353,7 @@ fun MamiScreen() {
             ) {
                 MamiOrb(120.dp, 0)
                 Spacer(Modifier.height(16.dp))
-                Text("Lion נעולה", color = TextColor, fontSize = 22.sp)
+                Text("מאמי נעולה", color = TextColor, fontSize = 22.sp)
                 Spacer(Modifier.height(6.dp))
                 Text("הקש כדי לפתוח", color = SubColor, fontSize = 14.sp)
             }
@@ -5394,7 +5394,7 @@ fun MamiScreen() {
             confirmButton = {
                 TextButton(onClick = { showSpeedy = false }) { Text("סגור") }
             },
-            title = { Text("Lion מחכה בשבילך") },
+            title = { Text("מאמי מחכה בשבילך") },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     if (speedyTasks.isEmpty()) {

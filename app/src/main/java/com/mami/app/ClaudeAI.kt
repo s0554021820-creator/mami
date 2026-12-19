@@ -7,7 +7,7 @@ import java.net.URL
 
 // --- תמיכה ב-Claude (Anthropic API) כמנוע AI נוסף לצד Groq ---
 // המשתמש יוצר מפתח משלו בקונסולה של Anthropic (console.anthropic.com), מדביק
-// אותו בהגדרות Lion, ובוחר שם גם איזה מנוע AI להשתמש בו (Groq או Claude).
+// אותו בהגדרות מאמי, ובוחר שם גם איזה מנוע AI להשתמש בו (Groq או Claude).
 // Haiku זול ומהיר - מתאים לשיחה יומיומית. Sonnet חזק יותר אבל יקר משמעותית.
 const val CLAUDE_HAIKU_MODEL = "claude-haiku-5-5"
 const val CLAUDE_SONNET_MODEL = "claude-sonnet-5-5"

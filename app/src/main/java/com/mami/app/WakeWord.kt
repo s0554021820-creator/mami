@@ -41,10 +41,10 @@ fun builtInKeyword(name: String): Porcupine.BuiltInKeyword = when (name.trim().l
 
 const val CH_WAKE = "mami_wake"
 const val WAKE_PENDING_PREF = "wake_pending_actions"
-const val DEFAULT_WAKE_PHRASE = "היי ליאון"
+const val DEFAULT_WAKE_PHRASE = "היי מאמי"
 
 // --- התאמה גמישה (fuzzy) למילת ההפעלה ---
-// זיהוי הקול של אנדרואיד לא תמיד מתעתק "היי ליאון" מדויק (למשל "הי Lion", "איי Lion",
+// זיהוי הקול של אנדרואיד לא תמיד מתעתק "היי מאמי" מדויק (למשל "הי מאמי", "איי מאמי",
 // "היי אמי"), אז בודקים גם קרבה בין מילים ולא רק התאמה מדויקת, ובודקים את כל
 // החלופות שהמנוע מחזיר (EXTRA_MAX_RESULTS) ולא רק את הניחוש הראשון.
 fun levenshtein(a: String, b: String): Int {
@@ -85,7 +85,7 @@ fun findWakeMatch(text: String, phrase: String): Int {
         if (ok) return words.subList(0, start + phraseWords.size).joinToString(" ").length
     }
     // נפילה-לאחור: אם המשפט המלא לא התאים (למשל ה"היי" נבלע), מספיק שזוהה *השם*
-    // (המילה האחרונה בביטוי, בד"כ "Lion") כמעט במדויק. דורש התאמה הדוקה (מרחק 1)
+    // (המילה האחרונה בביטוי, בד"כ "מאמי") כמעט במדויק. דורש התאמה הדוקה (מרחק 1)
     // כדי לא להיתפס סתם באמצע דיבור.
     if (phraseWords.size >= 2) {
         val name = phraseWords.last()
@@ -144,7 +144,7 @@ class WakeApproveReceiver : BroadcastReceiver() {
     }
 }
 
-// מילת ההפעלה לא משתמשת בשירות חיצוני: Lion מקשיבה ברקע עם זיהוי הקול הרגיל
+// מילת ההפעלה לא משתמשת בשירות חיצוני: מאמי מקשיבה ברקע עם זיהוי הקול הרגיל
 // של אנדרואיד (בעברית), ובודקת אם מה שנאמר מתחיל (או מכיל) את מילת ההפעלה.
 // ברגע שזיהתה אותה, היא ממשיכה לבצע את שאר המשפט כפקודה. אין צורך בחשבון
 // או במפתח חיצוני כלשהו - המחיר הוא קצת יותר סוללה, כי ההאזנה פעילה כל הזמן.
@@ -159,10 +159,10 @@ class WakeWordService : Service() {
     private var porcupine: PorcupineManager? = null
     private var usePorcupine = false
 
-    // TTS: כדי ש-Lion *תענה בקול* כשמדברים אליה דרך מילת ההשכמה (שיחה אמיתית בלי ידיים).
+    // TTS: כדי שמאמי *תענה בקול* כשמדברים אליה דרך מילת ההשכמה (שיחה אמיתית בלי ידיים).
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    // "שיחה רציפה": אחרי ש-Lion עונה, היא מקשיבה עוד רגע לשאלת המשך *בלי* מילת הפעלה.
+    // "שיחה רציפה": אחרי שמאמי עונה, היא מקשיבה עוד רגע לשאלת המשך *בלי* מילת הפעלה.
     // תחום ל-2 סבבים כדי לא להיתקע בלולאה או לרסק סוללה; מתאפס בכל הפעלה חדשה.
     private var followupDepth = 0
     private var toneGen: ToneGenerator? = null
@@ -205,9 +205,9 @@ class WakeWordService : Service() {
         super.onCreate()
         MamiLog.installCrashHandler(this)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CH_WAKE, "מילת הפעלה של Lion", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH_WAKE, "מילת הפעלה של מאמי", NotificationManager.IMPORTANCE_LOW))
         val notif = Notification.Builder(this, CH_WAKE)
-            .setContentTitle("Lion מקשיבה למילת ההפעלה")
+            .setContentTitle("מאמי מקשיבה למילת ההפעלה")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
             .build()
@@ -265,7 +265,7 @@ class WakeWordService : Service() {
                 Notification.Builder(this, CH_WAKE)
                     .setContentTitle("מנוע מילת ההפעלה האמין לא נטען")
                     .setContentText("בודק את המפתח של Picovoice. בינתיים חזרתי למנוע הרגיל. (" + (e.message ?: "שגיאה") + ")")
-                    .setStyle(Notification.BigTextStyle().bigText("לא הצלחתי להפעיל את Porcupine: " + (e.message ?: "שגיאה לא ידועה") + ".\nבדוק שהמפתח של Picovoice נכון בהגדרות ← קול ומילת הפעלה. בינתיים Lion חזרה למנוע הזיהוי הרגיל."))
+                    .setStyle(Notification.BigTextStyle().bigText("לא הצלחתי להפעיל את Porcupine: " + (e.message ?: "שגיאה לא ידועה") + ".\nבדוק שהמפתח של Picovoice נכון בהגדרות ← קול ומילת הפעלה. בינתיים מאמי חזרה למנוע הזיהוי הרגיל."))
                     .setSmallIcon(android.R.drawable.ic_dialog_alert)
                     .setAutoCancel(true)
                     .build()
@@ -431,7 +431,7 @@ class WakeWordService : Service() {
         }
     }
 
-    // צליל קצר + רטט ברגע שמילת ההשכמה זוהתה, כדי שהמשתמש *ידע* ש-Lion הקשיבה
+    // צליל קצר + רטט ברגע שמילת ההשכמה זוהתה, כדי שהמשתמש *ידע* שמאמי הקשיבה
     // ועכשיו הזמן לומר את הפקודה (כמו ה"דינג" של עוזר קולי). הכל על המכשיר, בחינם.
     private fun playWakeCue() {
         try { toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 150) } catch (e: Exception) {}
@@ -457,7 +457,7 @@ class WakeWordService : Service() {
         playWakeCue()
     }
 
-    // משמיעה בקול את תשובת Lion, ואחרי שסיימה לדבר - עוברת לשיחת-המשך או חוזרת להקשיב.
+    // משמיעה בקול את תשובת מאמי, ואחרי שסיימה לדבר - עוברת לשיחת-המשך או חוזרת להקשיב.
     private fun speakAndThen(textToSay: String) {
         val t = tts
         if (t == null || !ttsReady || textToSay.isBlank()) { afterSpeak(); return }
@@ -472,7 +472,7 @@ class WakeWordService : Service() {
         } catch (e: Exception) { afterSpeak() }
     }
 
-    // אחרי ש-Lion דיברה: אם "שיחה רציפה" פעילה ולא חרגנו - מקשיבים לשאלת המשך בלי
+    // אחרי שמאמי דיברה: אם "שיחה רציפה" פעילה ולא חרגנו - מקשיבים לשאלת המשך בלי
     // מילת הפעלה; אחרת חוזרים להקשין למילת ההשכמה.
     private fun afterSpeak() {
         if (!running) return
@@ -503,7 +503,7 @@ class WakeWordService : Service() {
             val parsed = parseReply(raw)
             mainHandler.post {
                 // פעולות שצריכות מסך (מזג אוויר, חיפוש, יוטיוב, צפייה בקבצים וכו')
-                // לא רצות ברקע - הן נכנסות לתור ו-Lion נפתחת ומבצעת+מציגה אותן.
+                // לא רצות ברקע - הן נכנסות לתור ומאמי נפתחת ומבצעת+מציגה אותן.
                 // כל השאר רץ ברקע: אוטומטי אם מאושר מראש, אחרת התראת אישור.
                 val needScreen = setOf(
                     "weather", "search", "youtube_summary", "youtube_latest", "news", "tiktok", "whatsapp_open", "social_profile", "play_youtube", "find_file", "list_folder", "open_file",
@@ -539,7 +539,7 @@ class WakeWordService : Service() {
                 }
                 if (toOpen.isNotEmpty()) openMamiWith(toOpen)
 
-                // התשובה בקול: רק אם לא פתחנו מסך (שם Lion כבר מדברת) ולא ממתינים לאישור.
+                // התשובה בקול: רק אם לא פתחנו מסך (שם מאמי כבר מדברת) ולא ממתינים לאישור.
                 val sayText = parsed.say.trim()
                 if (toOpen.isEmpty() && !needsApproval && sayText.isNotEmpty()) {
                     speakAndThen(sayText)
@@ -551,10 +551,10 @@ class WakeWordService : Service() {
         }.start()
     }
 
-    // מכניס פעולות שצריכות מסך לתור (באותו קובץ העדפות שמסך Lion קורא ממנו -
-    // per-account אם מחובר חשבון), ופותח את Lion. הלולאה הפנימית של המסך
+    // מכניס פעולות שצריכות מסך לתור (באותו קובץ העדפות שמסך מאמי קורא ממנו -
+    // per-account אם מחובר חשבון), ופותח את מאמי. הלולאה הפנימית של המסך
     // אוספת את התור ומריצה אותו עם תצוגה. אם אין הרשאת "הצגה מעל אפליקציות"
-    // או שהטלפון נעול, התור פשוט ימתין עד ש-Lion תיפתח - בדיוק כמו היום.
+    // או שהטלפון נעול, התור פשוט ימתין עד שמאמי תיפתח - בדיוק כמו היום.
     private fun openMamiWith(actions: List<MamiAction>) {
         val base = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         val email = base.getString("account_email", "") ?: ""
@@ -587,7 +587,7 @@ class WakeWordService : Service() {
         val fsPi = PendingIntent.getActivity(this, 3, fsIntent, flags)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val n = Notification.Builder(this, CH_WAKE)
-            .setContentTitle("Lion צריכה אישור")
+            .setContentTitle("מאמי צריכה אישור")
             .setContentText(text.take(100))
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setSmallIcon(android.R.drawable.ic_dialog_info)

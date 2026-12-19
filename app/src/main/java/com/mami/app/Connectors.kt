@@ -27,7 +27,7 @@ import org.json.JSONObject
 const val DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 const val GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 const val CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
-// הרשאה צרה וממוקדת - רק לתיקייה הנסתרת והפרטית של Lion עצמה בדרייב של המשתמשת
+// הרשאה צרה וממוקדת - רק לתיקייה הנסתרת והפרטית של מאמי עצמה בדרייב של המשתמשת
 // (appDataFolder), לא לכל הקבצים שלה. זה מה שמאפשר גיבוי/שחזור הגדרות ושיחות
 // בלי לבקש גישה רחבה יותר ממה שבאמת צריך.
 const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
@@ -37,7 +37,7 @@ const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 const val GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 const val CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
 const val CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts.readonly"
-// הרשאת כתיבה ל-Drive מסוג drive.file: מאפשרת ל-Lion ליצור ולערוך רק קבצים
+// הרשאת כתיבה ל-Drive מסוג drive.file: מאפשרת למאמי ליצור ולערוך רק קבצים
 // שהיא עצמה יצרה - לא גישה לכל הקבצים של המשתמשת. כך "שמרי לדרייב" עובד בבטחה.
 const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 
@@ -148,9 +148,9 @@ fun driveReadFileText(token: String, file: DriveFileEntry, maxChars: Int = 20000
 }
 
 // יוצרת קובץ טקסט חדש וגלוי בדרייב של המשתמשת (בשורש) ומחזירה קישור צפייה, או null.
-// משתמשת בהרשאת drive.file - Lion יכולה לגעת רק בקבצים שהיא יצרה.
+// משתמשת בהרשאת drive.file - מאמי יכולה לגעת רק בקבצים שהיא יצרה.
 fun driveCreateTextFile(token: String, name: String, content: String, mime: String = "text/plain"): String? {
-    val fileName = if (name.isBlank()) "Lion_${System.currentTimeMillis()}.txt" else name
+    val fileName = if (name.isBlank()) "מאמי_${System.currentTimeMillis()}.txt" else name
     val boundary = "mami" + System.currentTimeMillis()
     val metaJson = JSONObject().put("name", fileName).toString()
     val body = buildString {
@@ -186,7 +186,7 @@ fun driveCreateTextFile(token: String, name: String, content: String, mime: Stri
 // יוצר מסמך Google Docs אמיתי וניתן לעריכה (לא קובץ טקסט), ע"י העלאת הטקסט
 // עם mimeType של מסמך גוגל - דרייב ממיר אותו אוטומטית למסמך. מחזיר קישור לצפייה/עריכה.
 fun driveCreateGoogleDoc(token: String, name: String, content: String): String? {
-    val fileName = if (name.isBlank()) "Lion_${System.currentTimeMillis()}" else name
+    val fileName = if (name.isBlank()) "מאמי_${System.currentTimeMillis()}" else name
     val boundary = "mamidoc" + System.currentTimeMillis()
     val metaJson = JSONObject()
         .put("name", fileName)
@@ -426,7 +426,7 @@ fun calendarEventsForDay(token: String, dayIso: String): List<CalendarEventEntry
 }
 
 // שליחת מייל אמיתי דרך Gmail API (לא רק קריאה). בונה הודעת MIME פשוטה ומקודדת
-// Base64url כמו שגוגל דורשת. זו פעולה בלתי הפיכה - נשלח בפועל ברגע ש-Lion מחליטה
+// Base64url כמו שגוגל דורשת. זו פעולה בלתי הפיכה - נשלח בפועל ברגע שמאמי מחליטה
 // לקרוא לפעולה הזו, בלי אישור נוסף במסך - חשוב לדעת את זה.
 fun gmailSendMessage(token: String, to: String, subject: String, body: String): Boolean {
     val raw = buildString {
@@ -525,8 +525,8 @@ fun googleContactsSearch(token: String, query: String): List<GoogleContactEntry>
 }
 
 // ============================================================
-// גיבוי/שחזור הגדרות ושיחות דרך התיקייה הנסתרת של Lion בדרייב (appDataFolder) -
-// בלי שרת משלנו: כל חשבון גוגל מקבל עותק פרטי משלו, נסתר, שרק Lion יכולה לגעת
+// גיבוי/שחזור הגדרות ושיחות דרך התיקייה הנסתרת של מאמי בדרייב (appDataFolder) -
+// בלי שרת משלנו: כל חשבון גוגל מקבל עותק פרטי משלו, נסתר, שרק מאמי יכולה לגעת
 // בו. הפעולה יזומה (כפתור "גיבוי"/"שחזור" בהגדרות) ולא אוטומטית, כדי שלא
 // יידרס בטעות משהו חדש יותר בלי שהמשתמשת ביקשה.
 // ============================================================
