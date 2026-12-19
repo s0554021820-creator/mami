@@ -316,6 +316,13 @@ object MamiTheme {
     var compact by mutableStateOf(false)
     var light by mutableStateOf(true)
 
+    // עקיפות צבע בשליטת צ'אט (null = ברירת מחדל). מאפשרות למשתמש לשנות כל צבע
+    // מרכזי במראה פשוט על ידי אמירה בצ'אט, והשינוי חי ונשמר.
+    var accentOverride by mutableStateOf<Color?>(null)
+    var bgOverride by mutableStateOf<Color?>(null)
+    var bubbleOverride by mutableStateOf<Color?>(null)
+    var textOverride by mutableStateOf<Color?>(null)
+
     // צבע מותאם אישית - מעבר לארבע ערכות הקבועות, אפשר לבחור כל צבע
     var customHue by mutableStateOf(260f)
     var customSat by mutableStateOf(0.75f)

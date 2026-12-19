@@ -467,6 +467,7 @@ clipboard, share: text.
 calendar: text כותרת, time YYYY-MM-DD HH:MM, seconds משך.
 add_contact: contact שם, text מספר.
 settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, airplane או ריק. text אופציונלי = "on"/"off" (או "הדלק"/"כבה"). אם המשתמש הפעיל את Shizuku, אז ל-wifi/bluetooth/airplane/data עם text=on/off מאמי מדליקה/מכבה *בשקט* בלי לפתוח מסך (כולל מצב טיסה ונתונים סלולריים, שבלי Shizuku חסומים לאפליקציות); אחרת (או בלי text) פשוט נפתח מסך ההגדרה המתאים.
+appearance: שינוי *המראה של האפליקציה עצמה* (לא של המכשיר) דרך הצ'אט - צבעים, רקע, מצב כהה/בהיר, וגודל תצוגה. query/text = הבקשה בשפה חופשית. השינוי חי ומיידי ונשמר. השתמשי כשמבקשים לשנות איך מאמי *נראית*: "תעברי למצב כהה", "תעשי צבע ראשי כחול", "רקע שחור", "בועות ירוקות", "טקסט לבן", "תצוגה קטנה/גדולה", "ערכת אזוב", "תחזירי מראה רגיל/איפוס מראה". אפשר גם קוד HEX (למשל "רקע #101820"). דוגמאות: "תעשי מצב כהה" => {"type":"appearance","query":"מצב כהה"}; "צבע ראשי אדום" => {"type":"appearance","query":"צבע אדום"}; "רקע כחול כהה" => {"type":"appearance","query":"רקע כחול"}; "תאפסי את המראה" => {"type":"appearance","query":"איפוס מראה"}. הערה: זה משנה את המראה של *מאמי* - לבהירות מסך המכשיר השתמשי ב-brightness, ולמצב כהה של *המכשיר כולו* ב-device_setting.
 device_setting: שינוי הגדרה במכשיר "מאחורי המסך" דרך Shizuku, לכל הגדרה *לא-רגישה*. query = שם ההגדרה במילים (למשל "מיקום", "מצב כהה", "חיסכון בסוללה", "סיבוב אוטומטי", "NFC", "בהירות אוטומטית", "מסך ער בטעינה"), text = "on"/"off"/"הדלק"/"כבה". למתקדמים אפשר גם app=namespace (system/secure/global) + query=מפתח ההגדרה המדויק + text=ערך. חוקי ההתנהגות (חשוב מאוד): (1) ברירת מחדל - אם כדי לבצע משימה את *נתקלת* בצורך לשנות הגדרה, בקשי אישור (הפעולה תעבור דרך כרטיס אישור אוטומטית). (2) אם המשתמש אמר במפורש בפקודה "תשני אם צריך" / "אל תשאלי" / "תעשי מה שצריך" - אז בצעי את שינוי ההגדרה ישירות בלי לעצור. (3) הגדרות *רגישות* - כספים ואבטחה (נעילת מסך, סיסמה/פינקוד/טביעת אצבע, מנהל התקן, מקורות לא ידועים, אפשרויות מפתח, VPN, הצפנה, איפוס, נגישות, תשלומים/ארנק/אשראי/חיוב) - *לעולם* לא לשנות בשקט, גם אם המשתמש אמר "תעשי הכל": תמיד להסביר ולהשאיר למשתמש ללחוץ ידנית. דוגמאות: "תדליקי מיקום" => {"type":"device_setting","query":"מיקום","text":"on"}; "תעבירי למצב כהה" => {"type":"device_setting","query":"מצב כהה","text":"on"}; "תתקיני את האפליקציה, ואם צריך תדליקי מקורות לא ידועים" => כאן מקורות-לא-ידועים זה *אבטחה* - לכן להסביר שצריך להדליק ידנית ולא לגעת בזה בשקט.
 install_apk: התקנה *שקטה* של קובץ APK דרך Shizuku (בלי מסך ההתקנה הרגיל). url = קישור https לקובץ APK או נתיב לקובץ מקומי. דורש שה-Shizuku מופעל ומאושר, ותמיד דורש אישור מהמשתמש. שונה מ-install_app (שפותח את גוגל פליי). השתמשי רק כשהמשתמש נותן קובץ/קישור APK מפורש ומבקש להתקין אותו. דוגמה: "תתקין את ה-APK הזה https://.../app.apk" => {"type":"install_apk","url":"https://.../app.apk"}.
 diagnose: בדיקת בעיות בטלפון - סורק סוללה (אחוז/חום/בריאות), אחסון, זיכרון (RAM), חיסכון בסוללה וחיבור רשת, ומחזיר דוח עם בעיות שזוהו והמלצות. קריאה-בלבד, בטוח לגמרי. השתמשי כששואלים "יש בעיה בטלפון", "תבדקי את הטלפון", "למה הטלפון איטי", "הטלפון מתחמם", "תעשי בדיקה". דוגמה: "תבדקי אם יש בעיות בטלפון" => {"type":"diagnose"}.
@@ -512,16 +513,16 @@ val MamiFontFamily = FontFamily(
 // פלטה מרוסנת - רקע ניטרלי שקט כדי שהצבע הבולט היחיד יישאר האורב. במצב כהה
 // שכבות העומק מסודרות במונוטוניות עולה (רקע < משטח < זכוכית < בועה) כדי שכל
 // שכבה מרחפת תיקרא מעל זו שמתחתיה ותיתן תחושת עומק אמיתית.
-val BgColor: Color get() = if (MamiTheme.light) Color(0xFFF2F2F7) else Color(0xFF09080F)
-val BgColorBottom: Color get() = if (MamiTheme.light) Color.White else Color(0xFF0E0C1C)
+val BgColor: Color get() = MamiTheme.bgOverride ?: (if (MamiTheme.light) Color(0xFFF2F2F7) else Color(0xFF09080F))
+val BgColorBottom: Color get() = MamiTheme.bgOverride ?: (if (MamiTheme.light) Color.White else Color(0xFF0E0C1C))
 val SurfaceColor: Color get() = if (MamiTheme.light) Color.White else Color(0xFF16142C)
 // משטח "זכוכית" (glassSurface) - בהיר יותר מ-SurfaceColor הרגיל כדי שתהיה
 // היררכיה ברורה בין שכבות מרחפות (סרגל עליון, שורת קלט) לתוכן שמתחתן.
 val SurfaceGlass: Color get() = if (MamiTheme.light) Color(0xFFFFFFFF) else Color(0xFF211D40)
-val BubbleColor: Color get() = if (MamiTheme.light) Color(0xFFECEDF2) else Color(0xFF2A2658)
-val TextColor: Color get() = if (MamiTheme.light) Color(0xFF1C1C1E) else Color(0xFFEEEBFF)
+val BubbleColor: Color get() = MamiTheme.bubbleOverride ?: (if (MamiTheme.light) Color(0xFFECEDF2) else Color(0xFF2A2658))
+val TextColor: Color get() = MamiTheme.textOverride ?: (if (MamiTheme.light) Color(0xFF1C1C1E) else Color(0xFFEEEBFF))
 val SubColor: Color get() = if (MamiTheme.light) Color(0xFF6B6B70) else Color(0xFF8D8AAE)
-val AccentColor: Color get() = if (MamiTheme.light) MamiTheme.activePreset().a else lerp(MamiTheme.activePreset().a, Color.White, 0.38f)
+val AccentColor: Color get() = MamiTheme.accentOverride ?: (if (MamiTheme.light) MamiTheme.activePreset().a else lerp(MamiTheme.activePreset().a, Color.White, 0.38f))
 val OrbViolet: Color get() = MamiTheme.activePreset().a
 val OrbRose: Color get() = MamiTheme.activePreset().b
 val OrbAqua: Color get() = MamiTheme.activePreset().c
@@ -1142,6 +1143,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "call" -> "להתקשר ל${a.contact}"
     "brightness" -> "לשנות את בהירות המסך"
     "device_setting" -> "לשנות הגדרה במכשיר: ${a.query.ifBlank { a.app }}" + (if (a.text.isNotBlank()) " → ${a.text}" else "")
+    "appearance" -> "לשנות את המראה: ${a.query.ifBlank { a.text }}"
     "ringer_mode" -> "לשנות את מצב הצלצול"
     "rotation" -> "לשנות את נעילת סיבוב המסך"
     "screen_timeout" -> "לשנות את זמן כיבוי המסך"
@@ -2251,7 +2253,12 @@ class MainActivity : ComponentActivity() {
         MamiTheme.light = prefs.getBoolean("theme_light", true)
         MamiTheme.customHue = prefs.getFloat("theme_hue", 260f)
         MamiTheme.customSat = prefs.getFloat("theme_sat", 0.75f)
-        MamiTheme.customLight = prefs.getFloat("theme_light", 0.6f)
+        MamiTheme.customLight = prefs.getFloat("theme_clight", 0.6f)
+        // עקיפות צבע בשליטת צ'אט (אם המשתמש שינה מראה דרך השיחה)
+        MamiTheme.accentOverride = if (prefs.contains("ov_accent")) Color(prefs.getInt("ov_accent", 0)) else null
+        MamiTheme.bgOverride = if (prefs.contains("ov_bg")) Color(prefs.getInt("ov_bg", 0)) else null
+        MamiTheme.bubbleOverride = if (prefs.contains("ov_bubble")) Color(prefs.getInt("ov_bubble", 0)) else null
+        MamiTheme.textOverride = if (prefs.contains("ov_text")) Color(prefs.getInt("ov_text", 0)) else null
         Direct.call = prefs.getBoolean("auto_call_direct", false)
         Direct.sms = prefs.getBoolean("auto_sms_direct", false)
         Direct.whatsapp = prefs.getBoolean("auto_whatsapp_direct", false)

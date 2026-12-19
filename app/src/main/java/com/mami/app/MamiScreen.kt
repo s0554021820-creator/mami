@@ -4459,7 +4459,7 @@ fun MamiScreen() {
                             value = MamiTheme.customLight,
                             onValueChange = {
                                 MamiTheme.customLight = it
-                                prefs.edit().putFloat("theme_light", it).apply()
+                                prefs.edit().putFloat("theme_clight", it).apply()
                             },
                             valueRange = 0.25f..0.9f
                         )

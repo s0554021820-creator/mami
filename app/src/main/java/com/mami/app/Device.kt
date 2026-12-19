@@ -140,6 +140,7 @@ fun isAuto(a: MamiAction): Boolean =
         a.type == "dnd" || a.type == "brightness" || a.type == "ringer_mode" || a.type == "rotation" ||
         a.type == "screen_timeout" || a.type == "font_scale" || a.type == "habit" ||
         a.type == "telegram_link" || a.type == "shizuku" || a.type == "diagnose" || a.type == "language" ||
+        a.type == "appearance" ||
         // יכולות מידע/פתיחה מהירות בסגנון סירי - פועלות מיד בלי אישור נפרד
         a.type == "random" || a.type == "world_time" || a.type == "notifications_read" ||
         a.type == "camera" || a.type == "nearby" || a.type == "app_usage" ||
@@ -418,6 +419,11 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     "לא זיהיתי בדיוק איזו הגדרה - פתחתי את ההגדרות כדי שתשנה/י ידנית."
                 else
                     "פתחתי את מסך ההגדרות המתאים לשינוי ידני. (כדי שאוכל לשנות הגדרות בשקט מאחורי המסך, הפעל/י Shizuku בהגדרות של מאמי.)"
+            }
+            "appearance" -> {
+                // שינוי המראה של האפליקציה דרך הצ'אט (צבעים/רקע/כהה-בהיר/גודל).
+                // חי ונשמר מיד. בטוח והפיך לחלוטין ("איפוס מראה").
+                applyAppearance(context, (a.query + " " + a.text).trim())
             }
             "brightness" -> {
                 // בהירות מסך. דורש הרשאת "שינוי הגדרות מערכת" - אם אין, פותחים אותה.
