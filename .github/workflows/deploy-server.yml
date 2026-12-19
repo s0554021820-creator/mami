@@ -41,7 +41,12 @@ jobs:
         run: npm install
 
       - name: Deploy Worker
-        run: npx wrangler deploy
+        run: |
+          out=$(npx wrangler deploy 2>&1); echo "$out"
+          url=$(echo "$out" | grep -oiE 'https://[a-z0-9._-]+\.workers\.dev' | head -1)
+          if [ -z "$url" ]; then url="https://mami-server.s0554021820.workers.dev"; fi
+          echo "WORKER_URL=$url" >> "$GITHUB_ENV"
+          echo "Worker URL: $url"
 
       # מגדירים את הסודות אחרי הפריסה (אז ה-Worker כבר קיים). כל סוד ריק מדולג.
       - name: Set secrets
@@ -71,3 +76,24 @@ jobs:
           put_secret GEMINI_API_KEY "$GEMINI_API_KEY"
           put_secret TELEGRAM_BOT_TOKEN "$TELEGRAM_BOT_TOKEN"
           put_secret TELEGRAM_WEBHOOK_SECRET "$TELEGRAM_WEBHOOK_SECRET"
+
+      # רישום אוטומטי של ה-webhook של טלגרם - כך שהמשתמש לא צריך לדעת את APP_TOKEN
+      # ולא צריך לפתוח שום כתובת ידנית. רץ רק אם הוגדרו גם טוקן טלגרם וגם APP_TOKEN.
+      - name: Register Telegram webhook
+        env:
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$APP_TOKEN" ]; then
+            echo "Telegram token or APP_TOKEN missing - skipping webhook registration"
+            exit 0
+          fi
+          url="${WORKER_URL:-https://mami-server.s0554021820.workers.dev}"
+          echo "Waiting a few seconds for secrets to propagate..."
+          sleep 8
+          echo "Registering Telegram webhook at $url/telegram/setup ..."
+          code=$(curl -s -o /tmp/hook.txt -w '%{http_code}' "$url/telegram/setup?token=$APP_TOKEN")
+          echo "HTTP $code"
+          cat /tmp/hook.txt 2>/dev/null || true
+          echo
+          if [ "$code" = "200" ]; then echo "Webhook registered ✅"; else echo "Webhook setup returned $code (non-fatal - check TELEGRAM_BOT_TOKEN/APP_TOKEN)"; fi
