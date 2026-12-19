@@ -232,7 +232,7 @@ class WakeWordService : Service() {
 
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         applyLang(prefs)
-        val pvKey = (prefs.getString("picovoice_key", "") ?: "").trim()
+        val pvKey = loadApiKey(prefs, "picovoice_key").trim()
         usePorcupine = prefs.getBoolean("wake_engine_porcupine", false) && pvKey.isNotBlank()
         if (usePorcupine) {
             startPorcupine(prefs, pvKey)

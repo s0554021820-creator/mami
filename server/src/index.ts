@@ -1,6 +1,6 @@
 import { Env } from "./env";
 import { json, text, cors, readJson } from "./http";
-import { checkAppToken, deviceId } from "./auth";
+import { checkAppToken, checkQueryToken, deviceId } from "./auth";
 import { chat, selfTest, ChatRequest } from "./ai";
 import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, allowRate } from "./store";
 import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
@@ -36,16 +36,14 @@ export default {
 
     // בדיקה עצמית לאבחון (איזה מנוע עובד). מאשרים טוקן בכותרת או ב-?token= (לנוחות דפדפן).
     if (path === "/ai/selftest" && req.method === "GET") {
-      const qToken = url.searchParams.get("token") || "";
-      const okToken = checkAppToken(req, env) || (!!env.APP_TOKEN && qToken === env.APP_TOKEN);
+      const okToken = checkAppToken(req, env) || checkQueryToken(url, env);
       if (!okToken) return json(env, { ok: false, error: "unauthorized" }, 401);
       return json(env, await selfTest(env));
     }
 
     // רישום ה-webhook של טלגרם - מתירים גם ?token= כדי שאפשר יהיה להפעיל בלחיצה מהדפדפן בטלפון.
     if (path === "/telegram/setup" && req.method === "GET") {
-      const qToken = url.searchParams.get("token") || "";
-      const okToken = checkAppToken(req, env) || (!!env.APP_TOKEN && qToken === env.APP_TOKEN);
+      const okToken = checkAppToken(req, env) || checkQueryToken(url, env);
       if (!okToken) return json(env, { ok: false, error: "unauthorized" }, 401);
       return await setTelegramWebhook(env, url.origin);
     }
@@ -61,8 +59,12 @@ export default {
       if (!body) return json(env, { ok: false, error: "bad json" }, 400);
       // הגבלת קצב להגנה על תקציב ה-AI: תקרה נדיבה ליום לכל מזהה (מכשיר אם נשלח,
       // אחרת כתובת ה-IP). לא חוסם שימוש רגיל, רק מבול חריג.
-      const who = req.headers.get("X-Device-Id") || req.headers.get("CF-Connecting-IP") || "anon";
-      if (!(await allowRate(env, who, 800))) {
+      // בנוסף לתקרה לפי מכשיר יש תקרה לפי IP, כי את מזהה המכשיר אפשר להחליף בכל בקשה.
+      const ip = req.headers.get("CF-Connecting-IP") || "noip";
+      const dev = deviceId(req);
+      const devOk = dev ? await allowRate(env, "dev:" + dev, 800) : true;
+      const ipOk = await allowRate(env, "ip:" + ip, 2000);
+      if (!devOk || !ipOk) {
         return json(env, { ok: false, error: "rate_limited", say: "הגעת למכסת הבקשות להיום. נסה שוב מחר 🙏" }, 429);
       }
       const res = await chat(env, body);
@@ -75,19 +77,25 @@ export default {
       if (!body || !body.name || typeof body.value !== "string") {
         return json(env, { ok: false, error: "need name + value" }, 400);
       }
-      await saveBlob(env, deviceId(req), body.name, body.value);
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      await saveBlob(env, dev, body.name, body.value);
       return json(env, { ok: true });
     }
     if (path === "/sync/load" && req.method === "GET") {
       const name = url.searchParams.get("name") || "";
       if (!name) return json(env, { ok: false, error: "need name" }, 400);
-      const value = await loadBlob(env, deviceId(req), name);
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      const value = await loadBlob(env, dev, name);
       return json(env, { ok: true, value });
     }
 
     // --- קישור חשבון טלגרם: מייצר קוד חד-פעמי למכשיר ---
     if (path === "/link/new" && req.method === "POST") {
-      const code = await makeLinkCode(env, deviceId(req));
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      const code = await makeLinkCode(env, dev);
       if (!code) return json(env, { ok: false, error: "kv_required" }, 503);
       return json(env, { ok: true, code });
     }

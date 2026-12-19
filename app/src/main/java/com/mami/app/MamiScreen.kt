@@ -497,7 +497,7 @@ fun MamiScreen() {
     var wakeEnabled by remember { mutableStateOf(prefs.getBoolean("wake_enabled", false)) }
     var wakePhraseInput by remember { mutableStateOf(prefs.getString("wake_phrase", DEFAULT_WAKE_PHRASE) ?: DEFAULT_WAKE_PHRASE) }
     var porcupineOn by remember { mutableStateOf(prefs.getBoolean("wake_engine_porcupine", false)) }
-    var picovoiceKey by remember { mutableStateOf(prefs.getString("picovoice_key", "") ?: "") }
+    var picovoiceKey by remember { mutableStateOf(loadApiKey(prefs, "picovoice_key")) }
     var wakeKeyword by remember { mutableStateOf(prefs.getString("wake_keyword", "jarvis") ?: "jarvis") }
     var logLines by remember { mutableStateOf(listOf<String>()) }
     var showEditor by remember { mutableStateOf(false) }
@@ -4903,8 +4903,9 @@ fun MamiScreen() {
                     }
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(onClick = {
+                        // מפתח Picovoice נשמר מוצפן (Android Keystore) כמו שאר המפתחות
+                        saveApiKey(prefs, picovoiceKey.trim(), "picovoice_key")
                         prefs.edit()
-                            .putString("picovoice_key", picovoiceKey.trim())
                             .putString("wake_keyword", wakeKeyword)
                             .putBoolean("wake_engine_porcupine", porcupineOn)
                             .apply()

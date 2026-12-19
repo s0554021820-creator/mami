@@ -16,15 +16,24 @@ export function checkAppToken(req: Request, env: Env): boolean {
 }
 
 // השוואה בזמן קבוע (מונע דליפת מידע דרך זמן תגובה).
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
 
-// מזהה מכשיר (לא מזהה אישית) לסנכרון/זיכרון. אם אין - "anon".
-export function deviceId(req: Request): string {
-  const d = req.headers.get("X-Device-Id") || "";
-  return d.trim() || "anon";
+// טוקן ב-?token= (לנוחות דפדפן): השוואה בזמן קבוע, ונכשל-סגור אם לא הוגדר APP_TOKEN.
+export function checkQueryToken(url: URL, env: Env): boolean {
+  const q = url.searchParams.get("token") || "";
+  return !!env.APP_TOKEN && q.length > 0 && safeEqual(q, env.APP_TOKEN);
+}
+
+// מזהה מכשיר לסנכרון/זיכרון. המזהה הוא UUID אקראי שהאפליקציה יוצרת פעם אחת, והוא
+// משמש בפועל כ"מפתח" לנתונים של המכשיר - לכן אין יותר דלי משותף "anon" (שכל אחד
+// עם הטוקן יכול היה לקרוא ממנו), ומזהה קצר/חשוד נדחה. מחזיר null אם המזהה לא תקין.
+const DEVICE_ID_RE = /^[A-Za-z0-9-]{16,64}$/;
+export function deviceId(req: Request): string | null {
+  const d = (req.headers.get("X-Device-Id") || "").trim();
+  return DEVICE_ID_RE.test(d) ? d : null;
 }

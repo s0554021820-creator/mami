@@ -7,6 +7,8 @@ plugins {
 // מפתחות ה-AI נקראים מהסביבה (GitHub Secrets) בזמן בנייה. הערה: כל ערך שמוזרק
 // כאן מגיע בסוף לתוך ה-APK וניתן לחילוץ, לכן הדרך הבטוחה היא BYOK - שהמשתמש
 // מדביק מפתח משלו בהגדרות מאמי. ברירת מחדל ריקה כדי שלא יזלוג מפתח לכל מי שמחזיק APK.
+// אבטחה: ה-workflow הרשמי כבר לא מעביר את המפתחות האלה. משאירים את השדות ריקים
+// כברירת מחדל (וגם בנייה מקומית לא תכניס מפתח אם לא הוגדר במכוון).
 val groqKey: String = System.getenv("GROQ_API_KEY") ?: ""
 val claudeKey: String = System.getenv("CLAUDE_API_KEY") ?: ""
 val nvidiaKey: String = System.getenv("NVIDIA_API_KEY") ?: ""
