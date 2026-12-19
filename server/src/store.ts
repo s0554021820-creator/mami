@@ -109,7 +109,7 @@ export async function chatForDevice(env: Env, device: string): Promise<string | 
   return await env.MAMI_KV.get(`tgdev:${device}`);
 }
 
-// עובדות (הזיכרון של מאמי) שהאפליקציה מגבה לענן תחת השם "facts" (מערך מחרוזות).
+// עובדות (הזיכרון של Lion) שהאפליקציה מגבה לענן תחת השם "facts" (מערך מחרוזות).
 export async function factsForDevice(env: Env, device: string): Promise<string[]> {
   const raw = await loadBlob(env, device, "facts");
   if (!raw) return [];

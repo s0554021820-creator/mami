@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 
-// ווידג'ט למסך הבית: לחיצה פותחת את מאמי ומתחילה להאזין מיד.
+// ווידג'ט למסך הבית: לחיצה פותחת את Lion ומתחילה להאזין מיד.
 class MamiWidget : AppWidgetProvider() {
 
     override fun onUpdate(

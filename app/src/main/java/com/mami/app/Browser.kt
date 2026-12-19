@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 
-// דפדפן פנימי בעיצוב אחיד עם שאר מאמי: סרגלי ה"כרום" (למעלה ולמטה) הם עכשיו
+// דפדפן פנימי בעיצוב אחיד עם שאר Lion: סרגלי ה"כרום" (למעלה ולמטה) הם עכשיו
 // שכבות "זכוכית" מרחפות מעל התוכן, באותה שפה עיצובית של שאר האפליקציה -
 // במקום פסים לבנים שטוחים שלא השתנו כשעיצבנו את שאר המסכים.
 private val ChromeBg = Color(0xFFF2F2F7)
@@ -148,7 +148,7 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                         } catch (e: Exception) {
                         }
                     })
-                    DropdownMenuItem(text = { Text("אודות מאמי") }, onClick = {
+                    DropdownMenuItem(text = { Text("אודות Lion") }, onClick = {
                         menuOpen = false
                         aboutOpen = true
                     })
@@ -273,8 +273,8 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                     Text("מ", fontSize = 22.sp, color = Color.White)
                 }
                 Box(Modifier.size(10.dp))
-                Text("מאמי - דפדפן פנימי", style = MamiType.title.copy(fontSize = 15.sp), color = ChromeText)
-                Text("מופעל בתוך אפליקציית מאמי", fontSize = 12.sp, color = ChromeIcon, overflow = TextOverflow.Ellipsis)
+                Text("Lion - דפדפן פנימי", style = MamiType.title.copy(fontSize = 15.sp), color = ChromeText)
+                Text("מופעל בתוך אפליקציית Lion", fontSize = 12.sp, color = ChromeIcon, overflow = TextOverflow.Ellipsis)
             }
         }
     }

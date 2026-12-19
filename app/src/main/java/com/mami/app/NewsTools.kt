@@ -38,7 +38,7 @@ private fun topicUrl(topic: String): String =
 
 fun fetchHeadlines(topic: String, max: Int = 7): String? {
     return try {
-        // נושא ספציפי: חיפוש ממוקד עם יותר כותרות כדי לתת למאמי חומר לסיכום עשיר.
+        // נושא ספציפי: חיפוש ממוקד עם יותר כותרות כדי לתת ל-Lion חומר לסיכום עשיר.
         if (topic.isNotBlank()) {
             val url = "https://news.google.com/rss/search?q=" +
                 java.net.URLEncoder.encode(topic, "UTF-8") + "&hl=he&gl=IL&ceid=IL:he"
@@ -76,7 +76,7 @@ fun fetchHeadlines(topic: String, max: Int = 7): String? {
             sb.append("\n").append(titles.joinToString("\n") { "• " + it }).append("\n")
         }
         sb.append(
-            "\nהנחיה למאמי: הגישי מבזק חדשות עשיר ומסודר בעברית, מחולק לכותרות-מדור " +
+            "\nהנחיה ל-Lion: הגישי מבזק חדשות עשיר ומסודר בעברית, מחולק לכותרות-מדור " +
                 "(פוליטיקה וממשל, ביטחון וחוץ, כלכלה, טכנולוגיה, ספורט ותרבות, בעולם - לפי מה שרלוונטי). " +
                 "תחת כל מדור תני 2-4 שורות עם פירוט קצר, לא רק כותרת יבשה. אל תמציאי פרטים שלא מופיעים כאן. " +
                 "סיימי בשאלה אם להתמקד או להרחיב על אחד הנושאים."

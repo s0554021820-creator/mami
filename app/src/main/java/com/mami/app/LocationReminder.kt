@@ -28,7 +28,7 @@ import java.util.Locale
 //    ייתכן שההתראה תאחר או תוחמץ. ברירת המחדל כאן 150 מטר.
 // 3. שם המקום מתורגם לקואורדינטות דרך Geocoder של המכשיר (דורש רגע של רשת). אם לא
 //    נמצאה כתובת - נבקש מהמשתמש לדייק (עיר/כתובת מלאה).
-// 4. אחרי הפעלה מחדש של המכשיר, מאמי רושמת מחדש את כל התזכורות (BootReceiver).
+// 4. אחרי הפעלה מחדש של המכשיר, Lion רושמת מחדש את כל התזכורות (BootReceiver).
 // ============================================================
 
 data class GeoReminder(
@@ -208,7 +208,7 @@ class ProximityReceiver : BroadcastReceiver() {
         val text = r.text.ifBlank { (if (r.onEnter) "הגעת ל" else "יצאת מ") + r.place }
         val n = Notification.Builder(context, CH_ALERT)
             .setSmallIcon(android.R.drawable.ic_dialog_map)
-            .setContentTitle("תזכורת מיקום ממאמי")
+            .setContentTitle("תזכורת מיקום מ-Lion")
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(pi)

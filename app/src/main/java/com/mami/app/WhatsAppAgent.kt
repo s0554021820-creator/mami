@@ -11,19 +11,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // ============================================================
-// סוכן וואטסאפ אוטונומי של מאמי - "סוכנים מלאים בתוך וואטסאפ".
+// סוכן וואטסאפ אוטונומי של Lion - "סוכנים מלאים בתוך וואטסאפ".
 //
-// הרעיון: כשמגיעה הודעת וואטסאפ מאיש קשר שאישרת, מאמי מנסחת לבד תשובה (עם ה-AI
+// הרעיון: כשמגיעה הודעת וואטסאפ מאיש קשר שאישרת, Lion מנסחת לבד תשובה (עם ה-AI
 // המובנה שלה) ושולחת אותה בשקט דרך אותו מנגנון "השב מההתראה" שכבר קיים - בלי
-// לפתוח את וואטסאפ. כך מאמי מנהלת שיחה בשמך, כמו סוכן.
+// לפתוח את וואטסאפ. כך Lion מנהלת שיחה בשמך, כמו סוכן.
 //
 // מה כן ומה לא (חשוב ואמיתי - בלי הבטחות שווא):
 // 1. אין API אישי לוואטסאפ. הכל עובד דרך הרשאת "גישה להתראות" של אנדרואיד:
-//    מאמי רואה ועונה רק להודעות שמגיעות כהתראה, ורק כל עוד ההתראה עדיין פעילה.
+//    Lion רואה ועונה רק להודעות שמגיעות כהתראה, ורק כל עוד ההתראה עדיין פעילה.
 // 2. ברירת המחדל: הסוכן כבוי, ועובד רק לאנשי קשר שהוספת לרשימת-היתר (opt-in).
 //    אפשר להפעיל "לכל איש קשר" ביודעין, אבל זו בחירה שלך.
 // 3. יש הגבלת-קצב ומניעת-לולאות מובנות כדי שהסוכן לא יציף או ייתקע בלולאה.
-// 4. בכל תשובה שהסוכן שולח, מאמי שולחת לך גם התראת שקיפות ("מאמי השיבה ל-X: ...")
+// 4. בכל תשובה שהסוכן שולח, Lion שולחת לך גם התראת שקיפות ("Lion השיבה ל-X: ...")
 //    כדי שתמיד תדעי מה נשלח בשמך. אפשר גם מצב "הצעה בלבד" (לא שולח, רק מציע).
 // 5. שליחה אוטומטית של הודעות בשמך עלולה לנגוד את תנאי השימוש של וואטסאפ אם
 //    משתמשים בה לספאם/בוט המוני. זה נועד לשימוש אישי שקול, לא להמונים.
@@ -76,7 +76,7 @@ object WaAgent {
         p.edit().putString(PREF_ALLOW, arr.toString()).apply()
     }
 
-    // --- שליטה מהצ'אט (לא מההגדרות): מאמי מפעילה/מכבה ומוסיפה הוראות בדיבור ---
+    // --- שליטה מהצ'אט (לא מההגדרות): Lion מפעילה/מכבה ומוסיפה הוראות בדיבור ---
     fun setEnabled(p: SharedPreferences, on: Boolean) =
         p.edit().putBoolean(PREF_ENABLED, on).apply()
 
@@ -256,7 +256,7 @@ object WaAgent {
         } catch (e: Exception) { "" }
 
         val system = buildString {
-            append("את הסוכן האוטומטי של מאמי שעונה בוואטסאפ בשם בעל/ת המכשיר, לאיש הקשר \"")
+            append("את הסוכן האוטומטי של Lion שעונה בוואטסאפ בשם בעל/ת המכשיר, לאיש הקשר \"")
             append(sender)
             append("\". עני בעברית טבעית וקצרה, כמו הודעת וואטסאפ אמיתית - בלי חתימה, ")
             append("בלי לציין שאת בוט או AI. ")
@@ -301,7 +301,7 @@ object WaAgent {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CH) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CH, "סוכן וואטסאפ של מאמי", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CH, "סוכן וואטסאפ של Lion", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
     }
@@ -312,8 +312,8 @@ object WaAgent {
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val title = when {
                 suggestion -> "💬 הצעת תשובה ל$sender"
-                sent -> "✅ מאמי השיבה ל$sender"
-                else -> "⚠️ מאמי ניסחה תשובה ל$sender (לא נשלחה - ההתראה כבר לא פעילה)"
+                sent -> "✅ Lion השיבה ל$sender"
+                else -> "⚠️ Lion ניסחה תשובה ל$sender (לא נשלחה - ההתראה כבר לא פעילה)"
             }
             val open = Intent(ctx, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

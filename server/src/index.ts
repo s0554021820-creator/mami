@@ -7,13 +7,13 @@ import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
 
 // ========================================================================
-// ה-Worker הראשי של מאמי. נקודות קצה:
+// ה-Worker הראשי של Lion. נקודות קצה:
 //   GET  /health            - בדיקת חיות
 //   POST /ai/chat           - פרוקסי AI (מפתחות מוסתרים בשרת)
 //   POST /sync/save         - שמירת גיבוי/זיכרון בענן (לפי מכשיר)
 //   GET  /sync/load?name=.. - טעינת גיבוי/זיכרון
 // נקודות קצה נוספות (טלגרם webhook, push) ייווספו בשלבים הבאים.
-// scheduled(): רץ לפי cron ("מאמי יוזמת" - בוקר טוב/תזכורות).
+// scheduled(): רץ לפי cron ("Lion יוזמת" - בוקר טוב/תזכורות).
 // ========================================================================
 
 export default {

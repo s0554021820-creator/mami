@@ -62,7 +62,7 @@ import java.util.Locale
 // חלונית עוזר תחתונה חיה (כמו Gemini Live): נפתחת מעל האפליקציה הנוכחית,
 // מקשיבה ברצף, עונה בקול, מאפשרת גם הקלדה, ויכולה "לראות" את המסך שמתחתיה
 // דרך שירות הנגישות. נסגרת בלחיצה על הרקע או על ✕. פעולות שדורשות מסך/אישור
-// נמסרות למסך מאמי המלא.
+// נמסרות למסך Lion המלא.
 // ============================================================
 class AssistActivity : ComponentActivity() {
 
@@ -123,7 +123,7 @@ class AssistActivity : ComponentActivity() {
                         ) { /* בולע לחיצות */ }
                         .padding(20.dp)
                 ) {
-                    // כותרת: נקודת מאמי + שם, ו-✕
+                    // כותרת: נקודת Lion + שם, ו-✕
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -142,7 +142,7 @@ class AssistActivity : ComponentActivity() {
                                 contentAlignment = Alignment.Center
                             ) { Text("✦", color = OnAccent, fontSize = 14.sp) }
                             Spacer(Modifier.width(8.dp))
-                            Text("מאמי", color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Lion", color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Text("✕", color = SubColor, fontSize = 18.sp, modifier = Modifier
                             .clip(CircleShape)
@@ -192,7 +192,7 @@ class AssistActivity : ComponentActivity() {
                         IconPill("🎤") { startListening() }
                         Box(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
                             if (input.isBlank()) {
-                                Text("כתבי או דברי אל מאמי…", color = SubColor, fontSize = 15.sp)
+                                Text("כתבי או דברי אל Lion…", color = SubColor, fontSize = 15.sp)
                             }
                             BasicTextField(
                                 value = input,
@@ -224,10 +224,10 @@ class AssistActivity : ComponentActivity() {
 
                     Spacer(Modifier.height(12.dp))
 
-                    // צ'יפים: ראיית מסך + פתיחת מאמי
+                    // צ'יפים: ראיית מסך + פתיחת Lion
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Chip(if (screenSeen) "👁 רואה את המסך" else "👁 ראי מסך", screenSeen) { seeScreen() }
-                        Chip("פתח את מאמי", false) {
+                        Chip("פתח את Lion", false) {
                             startActivity(Intent(this@AssistActivity, MainActivity::class.java)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                             finish()
@@ -293,12 +293,12 @@ class AssistActivity : ComponentActivity() {
     private fun seeScreen() {
         val svc = MamiAccessibilityService.instance
         if (svc == null) {
-            uiAnswer.value = "כדי שאוכל לראות את המסך צריך להפעיל את שירות הנגישות של מאמי (הגדרות → נגישות → מאמי)."
+            uiAnswer.value = "כדי שאוכל לראות את המסך צריך להפעיל את שירות הנגישות של Lion (הגדרות → נגישות → Lion)."
             return
         }
         val screen = svc.snapshotScreenText()
         if (screen.isBlank()) {
-            uiAnswer.value = "לא הצלחתי לקרוא כלום מהמסך כרגע. נסי לפתוח את מאמי מעל מסך עם תוכן."
+            uiAnswer.value = "לא הצלחתי לקרוא כלום מהמסך כרגע. נסי לפתוח את Lion מעל מסך עם תוכן."
             return
         }
         uiScreenSeen.value = true
@@ -336,8 +336,8 @@ class AssistActivity : ComponentActivity() {
         }.start()
     }
 
-    // פעולות מסך "בטוחות" שאפשר להריץ ישירות מחלונית העוזר, בלי לפתוח את מאמי המלאה:
-    // קריאת מסך, סימון איפה ללחוץ, וניווט בסיסי. כך מאמי "רואה הכל" ומסמנת לך על המסך
+    // פעולות מסך "בטוחות" שאפשר להריץ ישירות מחלונית העוזר, בלי לפתוח את Lion המלאה:
+    // קריאת מסך, סימון איפה ללחוץ, וניווט בסיסי. כך Lion "רואה הכל" ומסמנת לך על המסך
     // האמיתי שמאחוריה, במקום להיפתח כל שנייה.
     private val overlayScreenActions = setOf(
         "screen_read", "highlight", "last_tap", "screen_wait",
@@ -352,7 +352,7 @@ class AssistActivity : ComponentActivity() {
         val handoff = ArrayList<MamiAction>()
         for (a in actions.take(8)) {
             when {
-                // פעולות מסך - מריצים אותן כאן, מעל האפליקציה שמאחור, בלי לפתוח את מאמי
+                // פעולות מסך - מריצים אותן כאן, מעל האפליקציה שמאחור, בלי לפתוח את Lion
                 a.type in overlayScreenActions -> safe.add(a)
                 isBackground(a) && wakeAutoApproved(prefs, a) -> safe.add(a)
                 else -> handoff.add(a)

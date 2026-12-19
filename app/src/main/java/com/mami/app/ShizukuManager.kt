@@ -6,13 +6,13 @@ import rikka.shizuku.Shizuku
 
 // ============================================================
 // Shizuku = "הרשאת-של" (רמת ADB) בלי רוט. כשהמשתמש התקין את אפליקציית Shizuku
-// והפעיל אותה (ניפוי-באגים אלחוטי באנדרואיד 11+, בלי מחשב), מאמי יכולה לבקש ממנו
+// והפעיל אותה (ניפוי-באגים אלחוטי באנדרואיד 11+, בלי מחשב), Lion יכולה לבקש ממנו
 // להריץ פקודות-מערכת "מאחורי הקלעים" - דברים שאפליקציה רגילה חסומה מלעשות:
 // להדליק/לכבות Wi-Fi/Bluetooth בשקט, להתקין אפליקציות, ולתת לעצמה הרשאות-על.
 //
 // הכל אופציונלי ובטוח: אם Shizuku לא מותקן/כבוי/לא אושר - כל פונקציה פשוט מחזירה
-// "לא זמין", ומאמי ממשיכה לעבוד כרגיל בדרכים הישנות. אין כאן רוט ואין עקיפה של
-// הסכמת המשתמש - הוא זה שמתקין ומפעיל את Shizuku ומאשר למאמי להשתמש בו.
+// "לא זמין", ו-Lion ממשיכה לעבוד כרגיל בדרכים הישנות. אין כאן רוט ואין עקיפה של
+// הסכמת המשתמש - הוא זה שמתקין ומפעיל את Shizuku ומאשר ל-Lion להשתמש בו.
 // ============================================================
 
 const val SHIZUKU_REQ_CODE = 7788
@@ -26,7 +26,7 @@ object ShizukuManager {
         false
     }
 
-    // האם המשתמש כבר אישר למאמי להשתמש ב-Shizuku.
+    // האם המשתמש כבר אישר ל-Lion להשתמש ב-Shizuku.
     fun hasPermission(): Boolean = try {
         if (!isAvailable()) false
         else if (Shizuku.isPreV11()) false // גרסאות ישנות מאוד - לא נתמך כאן
@@ -82,7 +82,7 @@ object ShizukuManager {
     }
 
     // התקנה שקטה של APK ע"י הזרמת הבייטים ישירות ל-pm install (בלי בעיות הרשאות קבצים,
-    // כי shell לא יכול לקרוא קבצים פרטיים של מאמי). מחזיר (קוד, הודעה).
+    // כי shell לא יכול לקרוא קבצים פרטיים של Lion). מחזיר (קוד, הודעה).
     fun installApkBytes(bytes: ByteArray): Pair<Int, String> {
         if (!hasPermission()) return -1 to "Shizuku לא מאושר"
         if (bytes.isEmpty()) return -1 to "קובץ ההתקנה ריק"
@@ -174,7 +174,7 @@ object ShizukuManager {
     fun reboot(): Boolean = runShell("svc power reboot").first == 0 || runShell("reboot").first == 0
     fun shutdown(): Boolean = runShell("svc power shutdown").first == 0 || runShell("reboot -p").first == 0
 
-    // מתן הרשאות-על למאמי עצמה דרך Shizuku. אחרי זה מאמי יכולה לשנות הגדרות-מערכת
+    // מתן הרשאות-על ל-Lion עצמה דרך Shizuku. אחרי זה Lion יכולה לשנות הגדרות-מערכת
     // רבות ישירות, גם כש-Shizuku כבוי - שדרוג חד-פעמי משמעותי.
     fun grantSelfPower(): String {
         if (!hasPermission()) return "Shizuku לא מאושר"

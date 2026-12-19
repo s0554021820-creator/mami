@@ -229,7 +229,7 @@ fun UserBubble(text: String) {
 }
 
 // ממיר Markdown פשוט לטקסט מעוצב: **מודגש**, *נטוי*, כותרות (#), ותבליטים (-, *).
-// כך שמאמי יכולה לכתוב עם הדגשות ואמוג'ים והמשתמש יראה עיצוב אמיתי, לא כוכביות.
+// כך ש-Lion יכולה לכתוב עם הדגשות ואמוג'ים והמשתמש יראה עיצוב אמיתי, לא כוכביות.
 fun mamiMarkdown(raw: String): AnnotatedString {
     // רשת ביטחון אחרונה: אם נשארו רצפי בריחה כטקסט, ממירים לשורות אמיתיות
     val text = raw.replace("\\n", "\n").replace("\\t", " ").replace("\\r", "")
@@ -345,7 +345,7 @@ fun AssistantText(
                 fun copyText() {
                     try {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("מאמי", text))
+                        cm.setPrimaryClip(ClipData.newPlainText("Lion", text))
                         Toast.makeText(context, "הועתק", Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
                     }
@@ -475,7 +475,7 @@ fun YouTubePlayer(videoId: String, onClose: () -> Unit, onOpenApp: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "הסרטון הזה לא ניתן לצפייה בתוך מאמי (חסום להטמעה). אפשר לפתוח אותו ביוטיוב.",
+                    "הסרטון הזה לא ניתן לצפייה בתוך Lion (חסום להטמעה). אפשר לפתוח אותו ביוטיוב.",
                     color = Color.White,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
@@ -805,7 +805,7 @@ fun NetworkImageCard(url: String, onOpen: (String) -> Unit) {
 }
 
 // ============================================================
-// כרטיס מזג אוויר בתוך הצ'אט: מפרק את משפט התחזית שמאמי מייצרת ומציג אותו
+// כרטיס מזג אוויר בתוך הצ'אט: מפרק את משפט התחזית ש-Lion מייצרת ומציג אותו
 // כרטיס נקי עם אמוג'י, טמפרטורה נוכחית, טווח יומי וסיכוי לגשם.
 // ============================================================
 private fun weatherEmoji(desc: String): String = when {
@@ -858,7 +858,7 @@ fun WeatherCard(raw: String) {
 
 // ============================================================
 // שורת צ'יפים (הצעות המשך) מתחת לתשובה: לחיצה שולחת את הטקסט כהודעה חדשה.
-// נגללת לצדדים אם יש כמה. מאמי מחליטה מתי להציע אותם.
+// נגללת לצדדים אם יש כמה. Lion מחליטה מתי להציע אותם.
 // ============================================================
 @Composable
 fun ChipsRow(chips: List<String>, onTap: (String) -> Unit) {
