@@ -129,7 +129,8 @@ val approvalItems = listOf(
     "alarm" to "שעון מעורר וטיימר",
     "install" to "התקנה מגוגל פליי (עדיין צריך ללחוץ התקן)",
     "misc" to "יומן, אנשי קשר, שיתוף, כפתורים וסקילים",
-    "wait" to "מאמי מחכה: המתנה ומעקב ברקע"
+    "wait" to "מאמי מחכה: המתנה ומעקב ברקע",
+    "device_setting" to "שינוי הגדרות מכשיר לא-רגישות (מיקום/כהה/חיסכון/סיבוב...) — אף פעם לא כספים או אבטחה"
 )
 
 val autoDefaults = mapOf(
@@ -149,6 +150,7 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
     "calendar", "add_contact", "share", "create_button", "add_skill" -> "misc"
     "speedy_wait", "speedy_web", "speedy_hold", "speedy_cancel" -> "wait"
     "open_app", "open_url", "navigate", "youtube" -> "open"
+    "device_setting" -> "device_setting"
     else -> ""
 }
 
@@ -937,7 +939,15 @@ fun MamiScreen() {
         runSequence(list)
     }
 
-    fun autoApproved(a: MamiAction): Boolean {
+    fun autoApproved(a: MamiAction, preAuth: Boolean = false): Boolean {
+        if (a.type == "device_setting") {
+            // גבול קשיח: הגדרות כספים/אבטחה - לעולם לא בשקט, תמיד אישור מפורש.
+            if (SettingsPolicy.isSensitiveSetting(a.query + " " + a.app + " " + a.text)) return false
+            // אישור-מראש בפקודה ("אם צריך תשני"), או מתג קבוע "בלי לשאול" - מריצים בשקט.
+            if (preAuth) return true
+            val k = autoKeyOf(a)
+            return k.isNotEmpty() && (autoState[k] ?: false)
+        }
         if (isAuto(a)) return true
         val k = autoKeyOf(a)
         return k.isNotEmpty() && (autoState[k] ?: false)
@@ -2950,7 +2960,9 @@ fun MamiScreen() {
                     addMsg(false, if (clip.isNullOrBlank()) "אין כרגע כלום בלוח ההעתקה" else "זה מה שיש בלוח ההעתקה:\n" + clip)
                 }
                 if (toRun.isNotEmpty()) {
-                    if (toRun.all { autoApproved(it) }) {
+                    // האם המשתמש אישר מראש, בפקודה עצמה, לשנות הגדרות לא-רגישות בשקט.
+                    val preAuth = SettingsPolicy.preAuthorizesSettings(text)
+                    if (toRun.all { autoApproved(it, preAuth) }) {
                         execute(toRun.toList())
                     } else {
                         pending = toRun.toList()

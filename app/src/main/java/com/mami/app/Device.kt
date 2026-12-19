@@ -361,6 +361,64 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     "פתחתי את ההגדרות"
                 }
             }
+            "device_setting" -> {
+                // שינוי הגדרת מכשיר "מאחורי המסך". שכבת האישור (ב-MamiScreen) כבר
+                // דאגה שפעולה רגישה לא תגיע לכאן בשקט - אבל כגבול קשיח נוסף אנחנו
+                // חוסמים גם כאן כל ניסיון לגעת בכספים/אבטחה בשקט.
+                val target = (a.query + " " + a.app).trim().lowercase()
+                val valText = a.text.trim().lowercase()
+                if (SettingsPolicy.isSensitiveSetting(target + " " + valText)) {
+                    try { launchIntent(context, Intent(settingsAction(a.query))) } catch (e: Exception) {}
+                    return "זו הגדרת אבטחה/כספים רגישה - אני לא נוגעת בה בשקט 🔒. פתחתי לך את המסך המתאים כדי שתשנה/י ידנית אם תרצה/י."
+                }
+                val on = valText.contains("on") || valText.contains("enable") || valText.contains("true") ||
+                    valText.contains("הדלק") || valText.contains("הפעל") || valText.contains("פתח") ||
+                    valText.contains("כן") || valText.contains("1")
+                val off = valText.contains("off") || valText.contains("disable") || valText.contains("false") ||
+                    valText.contains("כבה") || valText.contains("סגור") || valText.contains("בטל") ||
+                    valText.contains("נתק") || valText.contains("0")
+                val desired = if (off && !on) false else true
+                if (ShizukuManager.hasPermission()) {
+                    val res: Pair<String, Boolean>? = when {
+                        target.contains("location") || target.contains("מיקום") || target.contains("gps") ->
+                            "מיקום" to ShizukuManager.setLocation(desired)
+                        target.contains("nfc") ->
+                            "NFC" to ShizukuManager.setNfc(desired)
+                        target.contains("dark") || target.contains("כהה") || target.contains("לילה") || target.contains("night") ->
+                            "מצב כהה" to ShizukuManager.setDarkMode(desired)
+                        target.contains("battery saver") || target.contains("חיסכון") || target.contains("חסכון") || target.contains("low power") ->
+                            "חיסכון בסוללה" to ShizukuManager.setBatterySaver(desired)
+                        target.contains("rotat") || target.contains("סיבוב") ->
+                            "סיבוב אוטומטי" to ShizukuManager.setAutoRotate(desired)
+                        target.contains("adaptive") || target.contains("בהירות אוטומט") ->
+                            "בהירות אוטומטית" to ShizukuManager.setAdaptiveBrightness(desired)
+                        target.contains("stay") || target.contains("ער בזמן טעינה") || target.contains("ער בטעינה") ->
+                            "מסך ער בזמן טעינה" to ShizukuManager.setStayAwake(desired)
+                        target.contains("wifi") || target.contains("וויפי") || target.contains("אלחוט") ->
+                            "Wi-Fi" to ShizukuManager.setWifi(desired)
+                        target.contains("bluetooth") || target.contains("בלוטות") ->
+                            "Bluetooth" to ShizukuManager.setBluetooth(desired)
+                        // צורה כללית מתקדמת: app=namespace (system/secure/global), query=key, text=value
+                        a.app.trim().lowercase() in listOf("system", "secure", "global") &&
+                            a.query.isNotBlank() && a.text.isNotBlank() ->
+                            a.query.trim() to ShizukuManager.putSetting(a.app, a.query, a.text)
+                        else -> null
+                    }
+                    if (res != null) {
+                        if (res.second) {
+                            return (if (desired) "הדלקתי" else "כיביתי") + " " + res.first + " ✅ (בשקט, דרך Shizuku)"
+                        }
+                        try { launchIntent(context, Intent(settingsAction(a.query))) } catch (e: Exception) {}
+                        return "ניסיתי לשנות " + res.first + " אבל זה לא עבד במכשיר הזה, אז פתחתי את ההגדרות כדי שתשנה/י ידנית."
+                    }
+                }
+                // בלי Shizuku, או הגדרה שלא זיהיתי - פותחים את מסך ההגדרות המתאים.
+                try { launchIntent(context, Intent(settingsAction(a.query))) } catch (e: Exception) {}
+                if (ShizukuManager.hasPermission())
+                    "לא זיהיתי בדיוק איזו הגדרה - פתחתי את ההגדרות כדי שתשנה/י ידנית."
+                else
+                    "פתחתי את מסך ההגדרות המתאים לשינוי ידני. (כדי שאוכל לשנות הגדרות בשקט מאחורי המסך, הפעל/י Shizuku בהגדרות של מאמי.)"
+            }
             "brightness" -> {
                 // בהירות מסך. דורש הרשאת "שינוי הגדרות מערכת" - אם אין, פותחים אותה.
                 if (!Settings.System.canWrite(context)) {

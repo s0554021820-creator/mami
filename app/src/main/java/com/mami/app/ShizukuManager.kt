@@ -120,6 +120,45 @@ object ShizukuManager {
         return a || b
     }
 
+    // --- מתגים בטוחים נוספים דרך Shizuku (בלי לפתוח מסך, בלי לגעת בכספים/אבטחה) ---
+    fun setLocation(on: Boolean): Boolean =
+        runShell("settings put secure location_mode " + if (on) "3" else "0").first == 0 ||
+            runShell("cmd location set-location-enabled " + if (on) "true" else "false").first == 0
+
+    fun setNfc(on: Boolean): Boolean =
+        runShell("svc nfc " + if (on) "enable" else "disable").first == 0
+
+    fun setBatterySaver(on: Boolean): Boolean =
+        runShell("settings put global low_power " + if (on) "1" else "0").first == 0 ||
+            runShell("cmd power set-mode " + if (on) "1" else "0").first == 0
+
+    fun setDarkMode(on: Boolean): Boolean =
+        runShell("cmd uimode night " + if (on) "yes" else "no").first == 0
+
+    fun setAutoRotate(on: Boolean): Boolean =
+        runShell("settings put system accelerometer_rotation " + if (on) "1" else "0").first == 0
+
+    fun setAdaptiveBrightness(on: Boolean): Boolean =
+        runShell("settings put system screen_brightness_mode " + if (on) "1" else "0").first == 0
+
+    fun setStayAwake(on: Boolean): Boolean =
+        runShell("settings put global stay_on_while_plugged_in " + if (on) "3" else "0").first == 0
+
+    // שינוי הגדרה כללי ומוגן: namespace חייב להיות system/secure/global, והמפתח/ערך
+    // מנוקים לתווים בטוחים בלבד כדי שלא יוכלו להזריק פקודות shell.
+    fun putSetting(namespace: String, key: String, value: String): Boolean {
+        val ns = when (namespace.trim().lowercase()) {
+            "secure" -> "secure"
+            "global" -> "global"
+            "system" -> "system"
+            else -> return false
+        }
+        val safeKey = key.trim().filter { it.isLetterOrDigit() || it == '_' }
+        val safeVal = value.trim().filter { it.isLetterOrDigit() || it == '_' || it == '-' || it == '.' }
+        if (safeKey.isBlank() || safeVal.isBlank()) return false
+        return runShell("settings put $ns $safeKey $safeVal").first == 0
+    }
+
     // לחיצת מקש-מערכת (לשימוש כשירות הנגישות כבוי אבל Shizuku פעיל).
     fun key(code: Int): Boolean = runShell("input keyevent $code").first == 0
     fun back(): Boolean = key(4)
