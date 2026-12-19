@@ -371,6 +371,24 @@ fun SectionTitle(text: String) {
     Spacer(Modifier.height(8.dp))
 }
 
+// שורת בדיקת הרשאה: ✓/✗ + שם + הסבר + כפתור "תקן" כשצריך.
+@Composable
+fun PermRow(ok: Boolean, title: String, body: String, critical: Boolean, onFix: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(if (ok) "✅" else if (critical) "⛔" else "⚠️", fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(body, color = SubColor, fontSize = 12.sp)
+        }
+        if (!ok) {
+            OutlinedButton(onClick = onFix) { Text("תקן") }
+        }
+    }
+}
+
 // שורה במסך הפתיחה: אימוג'י + כותרת + הסבר קצר.
 @Composable
 fun OnboardRow(emoji: String, title: String, body: String) {
@@ -4755,6 +4773,22 @@ fun MamiScreen() {
                         }
                     }
 
+                    }
+
+                    SettingsFolder("בדיקת הרשאות ואמינות") {
+                    SectionTitle("בדיקת הרשאות")
+                    Text("בדיקה מהירה אם כל מה שמאמי צריכה באמת פעיל. ✅ תקין · ⚠️ רשות · ⛔ חסר וקריטי. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
+                    var healthTick by remember { mutableStateOf(0) }
+                    key(healthTick) {
+                        PermRow(PermHealth.micOk(context), "מיקרופון", "בלי זה אי אפשר לדבר עם מאמי.", true) { PermHealth.openAppDetails(context) }
+                        PermRow(PermHealth.batteryOk(context), "פטור מאופטימיזציית סוללה", "הכי חשוב לאמינות: בלי זה אנדרואיד \"הורג\" את מאמי ברקע ומילת ההפעלה מפסיקה.", true) { PermHealth.requestBatteryExemption(context) }
+                        PermRow(PermHealth.notifOk(context), "התראות", "כדי שמאמי תוכל להציג התראות ותזכורות.", false) { PermHealth.openAppDetails(context) }
+                        PermRow(PermHealth.accessibilityOk(context), "שירות נגישות", "נדרש כדי שמאמי תוכל \"לראות\" ולפעול במסך.", false) { PermHealth.openAccessibility(context) }
+                        PermRow(PermHealth.notifListenerOk(context), "האזנה להתראות", "כדי לקרוא ולסכם התראות נכנסות.", false) { PermHealth.openNotifListener(context) }
+                        PermRow(PermHealth.overlayOk(context), "חלון צף", "כדי להציג את מאמי מעל אפליקציות אחרות ולסמן על המסך.", false) { PermHealth.openOverlay(context) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { healthTick++ }) { Text("רענן בדיקה") }
                     }
 
                     SettingsFolder("יומן ותקלות (לדיבאג)") {
