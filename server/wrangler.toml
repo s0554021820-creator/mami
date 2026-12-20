@@ -13,6 +13,16 @@ compatibility_flags = ["nodejs_compat"]
 binding = "MAMI_KV"
 id = "f51ebc1408d3468999fd30a3836504c4"
 
+# מסד נתונים רלציוני (Cloudflare D1 / SQLite): זיכרון, רשימות, תזכורות.
+# ה-database_id מוזרק אוטומטית בפריסה (deploy-server.yml) - ה-Action יוצר את מסד
+# הנתונים בפעם הראשונה, מזריק את ה-id כאן, ומריץ את המיגרציות. אם עורכים ידנית:
+# הריצו "npx wrangler d1 create mami-db" והחליפו את __D1_ID__ ב-id שקיבלתם.
+[[d1_databases]]
+binding = "MAMI_DB"
+database_name = "mami-db"
+database_id = "__D1_ID__"
+migrations_dir = "migrations"
+
 # הפעלה מתוזמנת ("מאמי יוזמת" - בוקר טוב/תזכורות). ברירת מחדל: כל 15 דקות.
 [triggers]
 crons = ["*/15 * * * *"]

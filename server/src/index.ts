@@ -3,6 +3,12 @@ import { json, text, cors, readJson } from "./http";
 import { checkAppToken, checkQueryToken, deviceId } from "./auth";
 import { chat, selfTest, ChatRequest } from "./ai";
 import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, allowRate } from "./store";
+import {
+  hasDb, memoryList, memorySet, memoryDelete,
+  listsAll, listCreate, listRename, listDelete,
+  itemAdd, itemToggle, itemDelete, itemsClearDone,
+  remindersAll, reminderAdd, reminderDone, reminderDelete, remindersDue,
+} from "./db";
 import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
 
@@ -100,6 +106,105 @@ export default {
       return json(env, { ok: true, code });
     }
 
+    // ================= מסד נתונים (D1): זיכרון, רשימות, תזכורות =================
+    if (path.startsWith("/db/")) {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      if (!hasDb(env)) {
+        return json(env, { ok: false, error: "db_unavailable", say: "מסד הנתונים עדיין לא מחובר בשרת." }, 503);
+      }
+
+      // --- זיכרון ---
+      if (path === "/db/memory" && req.method === "GET") {
+        return json(env, { ok: true, items: await memoryList(env, dev) });
+      }
+      if (path === "/db/memory" && req.method === "POST") {
+        const b = await readJson<{ action?: string; key?: string; value?: string }>(req);
+        if (!b || !b.key) return json(env, { ok: false, error: "need key" }, 400);
+        if (b.action === "delete") { await memoryDelete(env, dev, b.key); return json(env, { ok: true }); }
+        await memorySet(env, dev, b.key, b.value ?? "");
+        return json(env, { ok: true });
+      }
+
+      // --- רשימות + סעיפים ---
+      if (path === "/db/lists" && req.method === "GET") {
+        return json(env, { ok: true, lists: await listsAll(env, dev) });
+      }
+      if (path === "/db/lists" && req.method === "POST") {
+        const b = await readJson<{
+          action?: string; id?: string; listId?: string; itemId?: string;
+          title?: string; text?: string; done?: boolean;
+        }>(req);
+        if (!b || !b.action) return json(env, { ok: false, error: "need action" }, 400);
+        switch (b.action) {
+          case "create": {
+            const id = await listCreate(env, dev, (b.title || "רשימה").trim());
+            return json(env, { ok: !!id, id });
+          }
+          case "rename": {
+            if (!b.id) return json(env, { ok: false, error: "need id" }, 400);
+            await listRename(env, dev, b.id, (b.title || "").trim());
+            return json(env, { ok: true });
+          }
+          case "delete": {
+            if (!b.id) return json(env, { ok: false, error: "need id" }, 400);
+            await listDelete(env, dev, b.id);
+            return json(env, { ok: true });
+          }
+          case "add_item": {
+            if (!b.listId || !b.text) return json(env, { ok: false, error: "need listId+text" }, 400);
+            const id = await itemAdd(env, dev, b.listId, b.text.trim());
+            return json(env, { ok: !!id, id });
+          }
+          case "toggle_item": {
+            if (!b.listId || !b.itemId) return json(env, { ok: false, error: "need ids" }, 400);
+            await itemToggle(env, dev, b.listId, b.itemId, !!b.done);
+            return json(env, { ok: true });
+          }
+          case "delete_item": {
+            if (!b.listId || !b.itemId) return json(env, { ok: false, error: "need ids" }, 400);
+            await itemDelete(env, dev, b.listId, b.itemId);
+            return json(env, { ok: true });
+          }
+          case "clear_done": {
+            if (!b.listId) return json(env, { ok: false, error: "need listId" }, 400);
+            await itemsClearDone(env, dev, b.listId);
+            return json(env, { ok: true });
+          }
+          default: return json(env, { ok: false, error: "unknown action" }, 400);
+        }
+      }
+
+      // --- תזכורות ---
+      if (path === "/db/reminders" && req.method === "GET") {
+        return json(env, { ok: true, reminders: await remindersAll(env, dev) });
+      }
+      if (path === "/db/reminders" && req.method === "POST") {
+        const b = await readJson<{ action?: string; id?: string; text?: string; dueAt?: number; repeatDaily?: boolean }>(req);
+        if (!b || !b.action) return json(env, { ok: false, error: "need action" }, 400);
+        switch (b.action) {
+          case "add": {
+            if (!b.text || !b.dueAt) return json(env, { ok: false, error: "need text+dueAt" }, 400);
+            const id = await reminderAdd(env, dev, b.text.trim(), b.dueAt, !!b.repeatDaily);
+            return json(env, { ok: !!id, id });
+          }
+          case "done": {
+            if (!b.id) return json(env, { ok: false, error: "need id" }, 400);
+            await reminderDone(env, dev, b.id);
+            return json(env, { ok: true });
+          }
+          case "delete": {
+            if (!b.id) return json(env, { ok: false, error: "need id" }, 400);
+            await reminderDelete(env, dev, b.id);
+            return json(env, { ok: true });
+          }
+          default: return json(env, { ok: false, error: "unknown action" }, 400);
+        }
+      }
+
+      return json(env, { ok: false, error: "not found" }, 404);
+    }
+
     // --- כלים מובנים (בלי מפתח מהמשתמש) ---
     if (path === "/tools/weather" && req.method === "GET") {
       return json(env, { ok: true, text: await weather(url.searchParams.get("city") || "") });
@@ -114,6 +219,27 @@ export default {
   // רץ אוטומטית לפי ה-cron ב-wrangler.toml. בודק תזכורות/פעולות שהגיע זמנן.
   async scheduled(_event: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
     const now = Date.now();
+
+    // תזכורות מתוך מסד הנתונים (D1) שהגיע זמנן. זה היסוד לשלב ה-push: השרת כבר
+    // יודע מה ומתי, גם כשהטלפון כבוי. השליחה בפועל (FCM) תתווסף בשלב הבא.
+    if (hasDb(env)) {
+      try {
+        const due = await remindersDue(env, now);
+        for (const r of due) {
+          // TODO (שלב push): לשלוח התראת FCM עם r.text למכשיר r.device.
+          if (r.repeat_daily) {
+            // תזכורת יומית - נדחף ליום הבא במקום להיסגר.
+            await env.MAMI_DB!.prepare("UPDATE reminders SET due_at=? WHERE id=?")
+              .bind(r.due_at + 24 * 60 * 60 * 1000, r.id).run();
+          } else {
+            await reminderDone(env, r.device, r.id);
+          }
+        }
+      } catch {
+        // אם ה-DB לא זמין/שגיאה - לא שוברים את שאר ה-cron.
+      }
+    }
+
     const all = await listScheduled(env);
     if (all.length === 0) return;
     const due = all.filter((i) => i.dueAt <= now);

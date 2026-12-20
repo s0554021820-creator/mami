@@ -9,6 +9,10 @@ name: Deploy Server
 #   מפתחי AI (לפחות אחד): GROQ_API_KEY, NVIDIA_API_KEY, CLAUDE_API_KEY
 #   אופציונלי: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
 # כל secret שלא הוגדר - פשוט מדולג, השרת עובד בלעדיו.
+#
+# מסד נתונים (D1): ה-Action יוצר אותו לבד בפעם הראשונה ומריץ מיגרציות - בלי שום
+# צעד ידני. חשוב: ל-CLOUDFLARE_API_TOKEN צריכות להיות הרשאות D1 (Edit). אם הטוקן
+# ישן ובלי D1 - עדכנו אותו ב-Cloudflare (My Profile → API Tokens) והריצו שוב.
 
 on:
   workflow_dispatch:
@@ -39,6 +43,32 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      # יצירת מסד הנתונים (D1) אוטומטית אם עוד לא קיים, הזרקת ה-id ל-wrangler.toml,
+      # והרצת המיגרציות. הכול מהטלפון, בלי מחשב ובלי צעד ידני בלוח הבקרה.
+      - name: Provision D1 database
+        run: |
+          DB_NAME=mami-db
+          find_id() {
+            npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s);const x=(Array.isArray(a)?a:[]).find(d=>(d.name||d.database_name)==="mami-db");process.stdout.write(x?(x.uuid||x.database_id||""):"")}catch(e){process.stdout.write("")}})'
+          }
+          echo "Looking up D1 database $DB_NAME ..."
+          id=$(find_id)
+          if [ -z "$id" ]; then
+            echo "Not found - creating $DB_NAME ..."
+            out=$(npx wrangler d1 create "$DB_NAME" 2>&1 || true); echo "$out"
+            id=$(printf '%s' "$out" | grep -oiE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1)
+            [ -z "$id" ] && id=$(find_id)
+          fi
+          if [ -z "$id" ]; then
+            echo "ERROR: could not create or find the D1 database."
+            echo "Make sure CLOUDFLARE_API_TOKEN has D1 (Edit) permission, then re-run."
+            exit 1
+          fi
+          echo "D1 id: $id"
+          sed -i "s/__D1_ID__/$id/" wrangler.toml
+          echo "Applying migrations ..."
+          npx wrangler d1 migrations apply "$DB_NAME" --remote
 
       - name: Deploy Worker
         run: |

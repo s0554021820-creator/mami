@@ -6,6 +6,10 @@ export interface Env {
   // שמוסיפים KV). ראו README.
   MAMI_KV?: KVNamespace;
 
+  // מסד נתונים רלציוני (Cloudflare D1 / SQLite): זיכרון, רשימות, תזכורות.
+  // אופציונלי: בלי binding הכול עובד כמקודם (מול הזיכרון המקומי), רק בלי סנכרון ענן.
+  MAMI_DB?: D1Database;
+
   // משתנים לא-סודיים (מ-wrangler.toml)
   ALLOW_ORIGIN: string;
 

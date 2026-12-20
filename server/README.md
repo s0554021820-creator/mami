@@ -88,6 +88,18 @@ npx wrangler deploy
    בטל את ההערה (מחק `# `) מהשורות של `[[kv_namespaces]]` והחלף `REPLACE_WITH_KV_ID` ב-id.
 3. commit → GitHub יפרוס מחדש לבד.
 
+## מסד נתונים (D1) — אוטומטי לגמרי
+מאמי משתמשת ב-**Cloudflare D1** (מסד נתונים SQL אמיתי, חינם) לזיכרון, רשימות
+ותזכורות - מסונכרנים בין מכשירים וזמינים לשרת גם כשהטלפון כבוי.
+
+אין צורך בשום צעד ידני: ה-Action של הפריסה **יוצר את מסד הנתונים `mami-db` לבד**
+בפעם הראשונה, מזריק את ה-id ל-`wrangler.toml`, ומריץ את המיגרציות (`server/migrations/`).
+הדרישה היחידה: ל-`CLOUDFLARE_API_TOKEN` שלך צריכות להיות הרשאות **D1 (Edit)**. אם
+הטוקן ישן ובלי זה - צור טוקן חדש ב-Cloudflare (My Profile → API Tokens) והרץ שוב.
+
+נקודות קצה (כולן דורשות `X-App-Token` ו-`X-Device-Id`):
+`GET/POST /db/memory`, `GET/POST /db/lists`, `GET/POST /db/reminders`.
+
 ## טלגרם-עונה-לבד — אופציונלי, בהמשך
 1. ב-GitHub הוסף Secrets: `TELEGRAM_BOT_TOKEN` (מ-@BotFather) ו-`TELEGRAM_WEBHOOK_SECRET` (מחרוזת אקראית).
 2. הרץ שוב את ה-Deploy Server (Actions).
