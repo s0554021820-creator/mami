@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,3 +50,17 @@ jobs:
         with:
           name: mami-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      # פרסום ה-APK כ-Release עם קישור הורדה ישיר וקבוע, כדי שאפשר יהיה להתקין
+      # מהטלפון בלחיצה אחת (בלי להוריד zip ולחלץ). הקישור הקבוע תמיד מצביע לגרסה
+      # האחרונה: https://github.com/s0554021820-creator/mami/releases/latest/download/app-debug.apk
+      - name: Publish APK to latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/app-debug.apk"
+          ts=$(date -u +'%Y-%m-%d %H:%M UTC')
+          gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest "$RUNNER_TEMP/app-debug.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "מאמי - הגרסה האחרונה" \
+            --notes "הגרסה האחרונה של מאמי. בנוי אוטומטית: $ts (commit ${GITHUB_SHA:0:7}). להתקנה: הורידו את app-debug.apk והתקינו."

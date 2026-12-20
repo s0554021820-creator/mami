@@ -1959,7 +1959,7 @@ fun MamiScreen() {
                         // אם היה תרגום בתור הזה - מדברים בשפת היעד (אם יש קול מותקן למכשיר),
                         // ואם לא - חוזרים לעברית כברירת מחדל כדי שזה לא "ידלוף" לתורות הבאות.
                         tts?.setLanguage(translateLocale ?: localeForLang(activeLangCode()))
-                        tts?.speak(finalText.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
+                        tts?.speak(cleanForSpeech(finalText).take(400), TextToSpeech.QUEUE_FLUSH, null, "mami")
                     }
                 }
                 if (parsed.remember.isNotEmpty()) addFacts(parsed.remember)
@@ -2752,7 +2752,7 @@ fun MamiScreen() {
                     } else {
                         addMsg(false, readAloud)
                         tts?.setLanguage(localeForLang(activeLangCode()))
-                        tts?.speak(readAloud.take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_read")
+                        tts?.speak(cleanForSpeech(readAloud).take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_read")
                     }
                 }
                 val schedAdd = schedAddReq
@@ -3729,7 +3729,7 @@ fun MamiScreen() {
                                         onSpeak = { s ->
                                             try {
                                                 tts?.setLanguage(localeForLang(activeLangCode()))
-                                                tts?.speak(s.take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_btn")
+                                                tts?.speak(cleanForSpeech(s).take(2000), TextToSpeech.QUEUE_FLUSH, null, "mami_btn")
                                             } catch (e: Exception) {
                                             }
                                         },

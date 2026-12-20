@@ -573,6 +573,49 @@ data class Parsed(val say: String, val actions: List<MamiAction>, val remember: 
 fun cleanCitations(s: String): String =
     s.replace(Regex("\u3010[^\u3011]*\u3011"), "").replace(Regex("[ ]{2,}"), " ").trim()
 
+// האם קוד-נקודה הוא אימוג'י / סמל גרפי שאין להקריא בקול.
+private fun isEmojiOrSymbol(cp: Int): Boolean =
+    (cp in 0x1F000..0x1FAFF) ||   // רוב האימוג'ים
+    (cp in 0x2600..0x27BF) ||     // סמלים שונים + דינגבטים (☀ ✓ ✈ ...)
+    (cp in 0x2B00..0x2BFF) ||     // חיצים/כוכבים (⭐ ⬅ ...)
+    (cp in 0x2300..0x23FF) ||     // טכני/שעונים (⏰ ⌛ ...)
+    (cp in 0x25A0..0x25FF) ||     // צורות גיאומטריות (● ■ ...)
+    (cp in 0x2190..0x21FF) ||     // חיצים
+    cp == 0x200D ||               // מחבר רוחב-אפס (ZWJ)
+    (cp in 0xFE00..0xFE0F) ||     // בוררי-וריאציה
+    cp == 0x2022 || cp == 0x2023 || cp == 0x25CF ||
+    cp == 0x2122 || cp == 0x2139 || cp == 0x2049 || cp == 0x203C ||
+    cp == 0x00A9 || cp == 0x00AE
+
+// ניקוי טקסט להקראה בקול: מסיר אימוג'ים, סימוני Markdown וסימנים שה-TTS מקריא
+// בקול ("כוכבית", "נקודתיים"), כדי שמאמי תקריא רק את המילים עצמן. התצוגה על המסך
+// נשארת כמו שהיא - מנקים רק את מה שנשלח למנוע ההקראה.
+fun cleanForSpeech(input: String): String {
+    var s = cleanCitations(input)
+    // קישורי Markdown [טקסט](כתובת) -> הטקסט בלבד
+    s = s.replace(Regex("\\[([^\\]]+)\\]\\([^)]*\\)"), "$1")
+    // הסרת סימוני Markdown: כוכביות, גרש הפוך, סולמית, טילדה
+    s = s.replace(Regex("[*`#~]"), "")
+    s = s.replace("__", "")
+    // תחילת שורה: ציטוט (>) או תבליט (- • *)
+    s = s.replace(Regex("(?m)^\\s*>+\\s?"), "")
+    s = s.replace(Regex("(?m)^\\s*[-–—]\\s+"), "")
+    // הסרת אימוג'ים וסמלים גרפיים
+    val sb = StringBuilder()
+    var i = 0
+    while (i < s.length) {
+        val cp = s.codePointAt(i)
+        if (!isEmojiOrSymbol(cp)) sb.appendCodePoint(cp)
+        i += Character.charCount(cp)
+    }
+    s = sb.toString()
+    // נקודתיים שאינן בין ספרות -> רווח (לא להקריא "נקודתיים"), אך לשמר שעות כמו 14:30
+    s = s.replace(Regex("(?<![0-9]):(?![0-9])"), " ")
+    // ניקוי רווחים ושורות ריקות מיותרים
+    s = s.replace(Regex("[ \\t]{2,}"), " ").replace(Regex("\\n{3,}"), "\n\n").trim()
+    return s
+}
+
 fun groqOnce(key: String, model: String, messages: JSONArray, search: Boolean): Pair<Int, String> {
     val conn = URL("https://api.groq.com/openai/v1/chat/completions")
         .openConnection() as HttpURLConnection

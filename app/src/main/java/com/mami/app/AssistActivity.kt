@@ -376,7 +376,7 @@ class AssistActivity : ComponentActivity() {
 
     private fun speak(s: String) {
         if (!ttsReady || s.isBlank()) return
-        try { tts?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "mami_assist") } catch (e: Exception) {}
+        try { tts?.speak(cleanForSpeech(s), TextToSpeech.QUEUE_FLUSH, null, "mami_assist") } catch (e: Exception) {}
     }
 
     override fun onDestroy() {
