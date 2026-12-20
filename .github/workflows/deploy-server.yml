@@ -61,14 +61,19 @@ jobs:
             [ -z "$id" ] && id=$(find_id)
           fi
           if [ -z "$id" ]; then
-            echo "ERROR: could not create or find the D1 database."
-            echo "Make sure CLOUDFLARE_API_TOKEN has D1 (Edit) permission, then re-run."
-            exit 1
+            echo "::warning::D1 not provisioned - deploying WITHOUT the database."
+            echo "The CLOUDFLARE_API_TOKEN needs D1 (Edit) permission. Update it in"
+            echo "Cloudflare (My Profile -> API Tokens) and re-run; D1 will then wire up"
+            echo "automatically. The server keeps working meanwhile (cloud sync off)."
+            # מסירים את ה-binding של D1 כדי שהפריסה לא תיפול על ה-id הזמני, והשרת
+            # עולה כרגיל בלי מסד הנתונים (הקוד מוגן - נקודות ה-/db פשוט לא פעילות).
+            sed -i '/^\[\[d1_databases\]\]/,/^migrations_dir/d' wrangler.toml
+          else
+            echo "D1 id: $id"
+            sed -i "s/__D1_ID__/$id/" wrangler.toml
+            echo "Applying migrations ..."
+            npx wrangler d1 migrations apply "$DB_NAME" --remote
           fi
-          echo "D1 id: $id"
-          sed -i "s/__D1_ID__/$id/" wrangler.toml
-          echo "Applying migrations ..."
-          npx wrangler d1 migrations apply "$DB_NAME" --remote
 
       - name: Deploy Worker
         run: |
