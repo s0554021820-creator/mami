@@ -97,3 +97,16 @@ jobs:
           cat /tmp/hook.txt 2>/dev/null || true
           echo
           if [ "$code" = "200" ]; then echo "Webhook registered ✅"; else echo "Webhook setup returned $code (non-fatal - check TELEGRAM_BOT_TOKEN/APP_TOKEN)"; fi
+
+      # אבחון AI: בודק אילו מנועי AI מוגדרים ועובדים בשרת. התוצאה מופיעה בלוג כאן
+      # (בלי לחשוף מפתחות - רק אם הם קיימים/עובדים), כדי שיהיה קל לדעת אם חסר מפתח.
+      - name: AI self-test
+        env:
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+        run: |
+          if [ -z "$APP_TOKEN" ]; then echo "no APP_TOKEN - skipping self-test"; exit 0; fi
+          url="${WORKER_URL:-https://mami-server.s0554021820.workers.dev}"
+          sleep 3
+          echo "AI self-test result:"
+          curl -s "$url/ai/selftest?token=$APP_TOKEN" || true
+          echo

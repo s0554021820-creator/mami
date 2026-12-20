@@ -705,6 +705,13 @@ fun askAI(
     if (serverUrl.isNotBlank()) {
         val r = serverChat(serverUrl, serverToken, groqMessages, deviceId = serverDeviceId)
         if (r != null) return r
+        // השרת מוגדר אבל לא החזיר תשובה. אם למשתמש אין מפתח AI אישי משלו - אין טעם
+        // לבקש ממנו להדביק מפתח (מאמי אמורה לעבוד מהקופסה דרך השרת). מחזירים הודעה
+        // ידידותית במקום "חסר מפתח קלוד".
+        val hasOwnKey = claudeKey.isNotBlank() || nvidiaKey.isNotBlank() || savedKey.isNotBlank()
+        if (!hasOwnKey) {
+            return "אני כאן, אבל כרגע לא הצלחתי להתחבר לשרת ה-AI של מאמי 🙏 נסה/י שוב בעוד רגע. (אם זה ממשיך - צריך להגדיר מפתח AI אחד בשרת; זה נעשה פעם אחת.)"
+        }
     }
 
     if (engine == "claude") {
