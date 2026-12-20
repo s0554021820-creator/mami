@@ -173,7 +173,7 @@ private fun askAIBrief(context: Context, prefs: android.content.SharedPreference
     val claudeModel = prefs.getString("claude_model", CLAUDE_HAIKU_MODEL) ?: CLAUDE_HAIKU_MODEL
     val nvidiaKey = loadApiKey(prefs, "nvidia_api_key")
     val nvidiaModel = prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL
-    val engineOrder = prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq"
+    val engineOrder = prefs.getString("engine_order", "groq,claude,nvidia") ?: "groq,claude,nvidia"
     val raw = askAI(emptyList(), userText, key, facts, device, "", engine, claudeKey, claudeModel, nvidiaKey, nvidiaModel, engineOrder,
         effectiveServerUrl(prefs), effectiveServerToken(prefs), stableDeviceId(prefs))
     return parseReply(raw)
@@ -292,13 +292,13 @@ private fun runScheduledCommand(context: Context, prefs: android.content.SharedP
     val claudeModel = prefs.getString("claude_model", CLAUDE_HAIKU_MODEL) ?: CLAUDE_HAIKU_MODEL
     val nvidiaKey = loadApiKey(prefs, "nvidia_api_key")
     val nvidiaModel = prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL
-    val engineOrder = prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq"
+    val engineOrder = prefs.getString("engine_order", "groq,claude,nvidia") ?: "groq,claude,nvidia"
 
     val raw = askAI(emptyList(), command, key, facts, device, "", engine, claudeKey, claudeModel, nvidiaKey, nvidiaModel, engineOrder,
         effectiveServerUrl(prefs), effectiveServerToken(prefs), stableDeviceId(prefs))
     val parsed = parseReply(raw)
     val done = ArrayList<String>()
-    for (a in parsed.actions.take(8)) {
+    for (a in parsed.actions.take(12)) {
         try {
             val r = runAction(context, a)
             done.add(describe(a) + " ← " + r)

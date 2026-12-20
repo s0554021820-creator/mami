@@ -716,7 +716,7 @@ fun buildSystemPrompt(facts: List<String>, device: String, skills: String): Stri
     return p
 }
 
-// engine: "groq" | "claude" | "nvidia" | "auto" (שרשרת גיבוי לפי engineOrder, למשל "claude,nvidia,groq")
+// engine: "groq" | "claude" | "nvidia" | "auto" (שרשרת גיבוי לפי engineOrder, למשל "groq,claude,nvidia")
 fun askAI(
     history: List<ChatMsg>,
     question: String,
@@ -729,7 +729,7 @@ fun askAI(
     claudeModel: String = CLAUDE_HAIKU_MODEL,
     nvidiaKey: String = "",
     nvidiaModel: String = NVIDIA_DEFAULT_MODEL,
-    engineOrder: String = "claude,nvidia,groq",
+    engineOrder: String = "groq,claude,nvidia",
     serverUrl: String = "",
     serverToken: String = "",
     serverDeviceId: String = ""

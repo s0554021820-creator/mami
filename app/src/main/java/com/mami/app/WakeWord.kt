@@ -497,7 +497,7 @@ class WakeWordService : Service() {
         val claudeModel = prefs.getString("claude_model", CLAUDE_HAIKU_MODEL) ?: CLAUDE_HAIKU_MODEL
         val nvidiaKey = loadApiKey(prefs, "nvidia_api_key")
         val nvidiaModel = prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL
-        val engineOrder = prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq"
+        val engineOrder = prefs.getString("engine_order", "groq,claude,nvidia") ?: "groq,claude,nvidia"
         // מעבירים את כתובת השרת והטוקן (כמו במסלול הרגיל), כדי שמילת ההפעלה תדבר עם
         // שרת מאמי. בלי זה היא דילגה על השרת וניסתה מנוע מקומי בלי מפתח ("חסר מפתח").
         val serverUrl = effectiveServerUrl(prefs)
@@ -528,7 +528,7 @@ class WakeWordService : Service() {
                 )
                 val toRun = ArrayList<MamiAction>()
                 val toOpen = ArrayList<MamiAction>()
-                for (act in parsed.actions.take(8)) {
+                for (act in parsed.actions.take(12)) {
                     if (act.type in needScreen) toOpen.add(act) else toRun.add(act)
                 }
                 val needsApproval = toRun.isNotEmpty() && !toRun.all { wakeAutoApproved(prefs, it) }

@@ -497,7 +497,7 @@ fun MamiScreen() {
     var savedTelegramKey by remember { mutableStateOf(loadApiKey(prefs, "telegram_token")) }
     var telegramKeyInput by remember { mutableStateOf("") }
     var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
-    var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq") }
+    var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "groq,claude,nvidia") ?: "groq,claude,nvidia") }
     var factInput by remember { mutableStateOf("") }
     var factSearch by remember { mutableStateOf("") }
     var editingFact by remember { mutableStateOf<String?>(null) }
@@ -1232,7 +1232,7 @@ fun MamiScreen() {
             var videoMergeReq: List<File>? = null
             var smsReadRequest: String? = null // מי לחפש (שם/טלפון), ריק = הודעות אחרונות מכולם
             var clipboardRequested = false
-            for (act in parsed.actions.take(8)) {
+            for (act in parsed.actions.take(12)) {
                 when (act.type) {
                     "calc" -> {
                         val v = CalcEngine.tryEval(act.query)

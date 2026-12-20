@@ -350,7 +350,7 @@ class AssistActivity : ComponentActivity() {
         val claudeModel = prefs.getString("claude_model", CLAUDE_HAIKU_MODEL) ?: CLAUDE_HAIKU_MODEL
         val nvidiaKey = loadApiKey(prefs, "nvidia_api_key")
         val nvidiaModel = prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL
-        val engineOrder = prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq"
+        val engineOrder = prefs.getString("engine_order", "groq,claude,nvidia") ?: "groq,claude,nvidia"
         val serverUrl = effectiveServerUrl(prefs)
         val serverToken = effectiveServerToken(prefs)
         val question = if (screenContext.isBlank()) text
@@ -381,7 +381,7 @@ class AssistActivity : ComponentActivity() {
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         val safe = ArrayList<MamiAction>()
         val handoff = ArrayList<MamiAction>()
-        for (a in actions.take(8)) {
+        for (a in actions.take(12)) {
             when {
                 // פעולות מסך - מריצים אותן כאן, מעל האפליקציה שמאחור, בלי לפתוח את מאמי
                 a.type in overlayScreenActions -> safe.add(a)
