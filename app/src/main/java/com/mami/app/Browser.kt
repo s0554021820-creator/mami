@@ -85,7 +85,7 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (currentUrl.startsWith("https://")) "🔒" else "ⓘ", fontSize = 13.sp, color = ChromeIcon)
+                if (currentUrl.startsWith("https://")) LockIcon(ChromeIcon, Modifier.size(15.dp)) else InfoIcon(ChromeIcon, Modifier.size(15.dp))
                 Box(Modifier.size(8.dp))
                 BasicTextField(
                     value = addressInput,
@@ -102,7 +102,7 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                     })
                 )
                 if (loading) {
-                    Text("✕", fontSize = 13.sp, color = ChromeIcon, modifier = Modifier.clickable { webViewRef?.stopLoading() })
+                    CloseIcon(ChromeIcon, Modifier.size(16.dp).clickable { webViewRef?.stopLoading() })
                 }
             }
             Box(Modifier.size(8.dp))
@@ -217,22 +217,16 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "⌂",
-                fontSize = 20.sp,
-                color = ChromeIcon,
+            HomeIcon(
+                ChromeIcon,
                 modifier = Modifier.springyTap { webViewRef?.loadUrl("https://www.google.com") }
             )
-            Text(
-                "◀",
-                fontSize = 18.sp,
-                color = if (canGoBack) ChromeIcon else Color(0xFFBDC1C6),
+            ChevronLeftIcon(
+                if (canGoBack) ChromeIcon else Color(0xFFBDC1C6),
                 modifier = Modifier.clickable(enabled = canGoBack) { webViewRef?.goBack() }
             )
-            Text(
-                "▶",
-                fontSize = 18.sp,
-                color = if (canGoForward) ChromeIcon else Color(0xFFBDC1C6),
+            ChevronRightIcon(
+                if (canGoForward) ChromeIcon else Color(0xFFBDC1C6),
                 modifier = Modifier.clickable(enabled = canGoForward) { webViewRef?.goForward() }
             )
             Box(
@@ -244,10 +238,8 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
             ) {
                 Text("1", fontSize = 13.sp, color = ChromeIcon)
             }
-            Text(
-                "✕",
-                fontSize = 18.sp,
-                color = ChromeIcon,
+            CloseIcon(
+                ChromeIcon,
                 modifier = Modifier.springyTap { onClose() }
             )
         }

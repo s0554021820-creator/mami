@@ -414,6 +414,13 @@ fun ToolButton(label: String, active: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
+fun ToolButton(icon: @Composable (Color) -> Unit, active: Boolean = false, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        icon(if (active) AccentColor else TextColor)
+    }
+}
+
+@Composable
 fun FileViewer(file: File, onClose: () -> Unit) {
     val context = LocalContext.current
     var current by remember(file) { mutableStateOf(file) }
@@ -426,13 +433,11 @@ fun FileViewer(file: File, onClose: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "✕",
+            CloseIcon(
                 color = TextColor,
-                fontSize = 22.sp,
                 modifier = Modifier
-                    .clickable { if (current != file) current = file else onClose() }
                     .padding(12.dp)
+                    .clickable { if (current != file) current = file else onClose() }
             )
             Text(
                 current.name,
@@ -784,11 +789,11 @@ fun ImageEditor(file: File) {
             }
         }
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            ToolButton("↺") {
+            ToolButton({ RotateLeftIcon(it) }) {
                 val cur = bmp
                 if (cur != null) apply(Bitmap.createBitmap(cur, 0, 0, cur.width, cur.height, android.graphics.Matrix().apply { postRotate(-90f) }, true))
             }
-            ToolButton("↻") {
+            ToolButton({ RotateRightIcon(it) }) {
                 val cur = bmp
                 if (cur != null) apply(Bitmap.createBitmap(cur, 0, 0, cur.width, cur.height, android.graphics.Matrix().apply { postRotate(90f) }, true))
             }

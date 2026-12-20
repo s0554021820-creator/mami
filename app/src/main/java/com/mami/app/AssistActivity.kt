@@ -134,7 +134,7 @@ class AssistActivity : ComponentActivity() {
                             Spacer(Modifier.width(8.dp))
                             Text("מאמי", color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        Text("✕", color = SubColor, fontSize = 18.sp, modifier = Modifier
+                        CloseIcon(SubColor, modifier = Modifier
                             .clip(CircleShape)
                             .clickable { finish() }
                             .padding(8.dp))

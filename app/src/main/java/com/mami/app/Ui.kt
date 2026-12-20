@@ -300,8 +300,8 @@ fun PhoneLineIcon(color: Color) {
 
 // מנעול בקו אחד.
 @Composable
-fun LockIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
+fun LockIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
         val w = size.width
         val h = size.height
         val sw = 2.dp.toPx()
@@ -494,11 +494,105 @@ fun MailIcon(color: Color) {
 
 // X לסגירה בקו אחד.
 @Composable
-fun CloseIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
+fun CloseIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
         val w = size.width; val h = size.height; val sw = 2.dp.toPx()
         drawLine(color, Offset(w * 0.28f, h * 0.28f), Offset(w * 0.72f, h * 0.72f), sw, cap = StrokeCap.Round)
         drawLine(color, Offset(w * 0.72f, h * 0.28f), Offset(w * 0.28f, h * 0.72f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// עיפרון (עריכה) בקו אחד.
+@Composable
+fun EditIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawLine(color, Offset(w * 0.68f, h * 0.18f), Offset(w * 0.82f, h * 0.32f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.68f, h * 0.18f), Offset(w * 0.26f, h * 0.60f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.82f, h * 0.32f), Offset(w * 0.40f, h * 0.74f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.26f, h * 0.60f), Offset(w * 0.22f, h * 0.78f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.22f, h * 0.78f), Offset(w * 0.40f, h * 0.74f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// בית בקו אחד.
+@Composable
+fun HomeIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        val roof = Path().apply {
+            moveTo(w * 0.16f, h * 0.50f)
+            lineTo(w * 0.50f, h * 0.18f)
+            lineTo(w * 0.84f, h * 0.50f)
+        }
+        drawPath(roof, color = color, style = Stroke(width = sw, join = StrokeJoin.Round, cap = StrokeCap.Round))
+        drawLine(color, Offset(w * 0.26f, h * 0.46f), Offset(w * 0.26f, h * 0.82f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.74f, h * 0.46f), Offset(w * 0.74f, h * 0.82f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.26f, h * 0.82f), Offset(w * 0.74f, h * 0.82f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// חץ סיבוב שמאלה בקו אחד.
+@Composable
+fun RotateLeftIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawArc(color, 120f, 300f, false, Offset(w * 0.22f, h * 0.22f), Size(w * 0.56f, h * 0.56f), style = Stroke(width = sw, cap = StrokeCap.Round))
+        drawLine(color, Offset(w * 0.22f, h * 0.30f), Offset(w * 0.22f, h * 0.50f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.22f, h * 0.30f), Offset(w * 0.40f, h * 0.34f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// חץ סיבוב ימינה בקו אחד.
+@Composable
+fun RotateRightIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawArc(color, -60f, 300f, false, Offset(w * 0.22f, h * 0.22f), Size(w * 0.56f, h * 0.56f), style = Stroke(width = sw, cap = StrokeCap.Round))
+        drawLine(color, Offset(w * 0.78f, h * 0.30f), Offset(w * 0.78f, h * 0.50f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.78f, h * 0.30f), Offset(w * 0.60f, h * 0.34f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// חץ אלכסוני (שימוש בהצעה) בקו אחד.
+@Composable
+fun ArrowUpRightIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawLine(color, Offset(w * 0.32f, h * 0.68f), Offset(w * 0.68f, h * 0.32f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.40f, h * 0.32f), Offset(w * 0.68f, h * 0.32f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.68f, h * 0.32f), Offset(w * 0.68f, h * 0.60f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// שברון שמאלה בקו אחד.
+@Composable
+fun ChevronLeftIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+        val w = size.width; val h = size.height; val sw = 2.2.dp.toPx()
+        drawLine(color, Offset(w * 0.60f, h * 0.24f), Offset(w * 0.36f, h * 0.50f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.36f, h * 0.50f), Offset(w * 0.60f, h * 0.76f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// שברון ימינה בקו אחד.
+@Composable
+fun ChevronRightIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+        val w = size.width; val h = size.height; val sw = 2.2.dp.toPx()
+        drawLine(color, Offset(w * 0.40f, h * 0.24f), Offset(w * 0.64f, h * 0.50f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.64f, h * 0.50f), Offset(w * 0.40f, h * 0.76f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// מידע (i בתוך עיגול) בקו אחד.
+@Composable
+fun InfoIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawCircle(color, size.minDimension * 0.34f, center, style = Stroke(width = sw))
+        drawLine(color, Offset(w * 0.5f, h * 0.44f), Offset(w * 0.5f, h * 0.68f), sw, cap = StrokeCap.Round)
+        drawCircle(color, 1.1.dp.toPx(), Offset(w * 0.5f, h * 0.33f))
     }
 }
 

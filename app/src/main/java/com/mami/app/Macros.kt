@@ -515,7 +515,7 @@ fun ButtonsRow(
                 .padding(horizontal = 18.dp, vertical = padV),
             contentAlignment = Alignment.Center
         ) {
-            Text("+", color = AccentColor, fontSize = 18.sp)
+            PlusIcon(AccentColor)
         }
     }
 }

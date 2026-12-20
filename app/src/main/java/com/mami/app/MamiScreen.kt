@@ -3418,17 +3418,15 @@ fun MamiScreen() {
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Text(
-                                            "✕",
+                                        CloseIcon(
                                             color = SubColor,
-                                            fontSize = 16.sp,
                                             modifier = Modifier
+                                                .padding(start = 8.dp)
                                                 .clickable {
                                                     convs = convs.filter { it.id != c.id }
                                                     saveConvs(dataPrefs, convs)
                                                     if (c.id == currentId) newChat()
                                                 }
-                                                .padding(start = 8.dp)
                                         )
                                     }
                                 }
@@ -3707,7 +3705,7 @@ fun MamiScreen() {
                                 ) {
                                     Text(s2, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
                                     Spacer(Modifier.width(10.dp))
-                                    Text("↗", color = SubColor.copy(alpha = 0.7f), fontSize = 16.sp)
+                                    ArrowUpRightIcon(SubColor.copy(alpha = 0.7f))
                                 }
                             }
                         }
@@ -3857,16 +3855,14 @@ fun MamiScreen() {
                                 modifier = Modifier.weight(1f)
                             )
                             if (!attachBusy) {
-                                Text(
-                                    "✕",
+                                CloseIcon(
                                     color = SubColor,
-                                    fontSize = 15.sp,
                                     modifier = Modifier
+                                        .padding(6.dp)
                                         .clickable {
                                             attachedFile = null
                                             attachedName = ""
                                         }
-                                        .padding(6.dp)
                                 )
                             }
                         }
@@ -3990,11 +3986,9 @@ fun MamiScreen() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (settingsCat == null) {
-                        Text(
-                            "✕",
+                        CloseIcon(
                             color = TextColor,
-                            fontSize = 22.sp,
-                            modifier = Modifier.clickable { showSettings = false }.padding(12.dp)
+                            modifier = Modifier.padding(12.dp).clickable { showSettings = false }
                         )
                         Text("הגדרות", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     } else {
@@ -4296,11 +4290,11 @@ fun MamiScreen() {
                                     (if (r.contact.isNotBlank()) "(" + r.contact + ") " else "") + r.text,
                                     color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 3.dp)
                                 )
-                                Text(
-                                    "✕", color = SubColor, fontSize = 15.sp,
+                                CloseIcon(
+                                    color = SubColor,
                                     modifier = Modifier
-                                        .clickable { waRules = WaAgent.removeRule(prefs, i) }
                                         .padding(8.dp)
+                                        .clickable { waRules = WaAgent.removeRule(prefs, i) }
                                 )
                             }
                         }
@@ -4350,14 +4344,14 @@ fun MamiScreen() {
                             for (name in waAllow) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(name, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
-                                    Text(
-                                        "✕", color = SubColor, fontSize = 16.sp,
+                                    CloseIcon(
+                                        color = SubColor,
                                         modifier = Modifier
+                                            .padding(8.dp)
                                             .clickable {
                                                 waAllow = waAllow.filter { it != name }
                                                 WaAgent.setAllowlist(prefs, waAllow)
                                             }
-                                            .padding(8.dp)
                                     )
                                 }
                             }
@@ -4438,11 +4432,11 @@ fun MamiScreen() {
                                     (if (r.platform.isNotBlank()) "(" + r.platform + ") " else "") + r.text,
                                     color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 3.dp)
                                 )
-                                Text(
-                                    "✕", color = SubColor, fontSize = 15.sp,
+                                CloseIcon(
+                                    color = SubColor,
                                     modifier = Modifier
-                                        .clickable { socialRules = SocialAgent.removeRule(prefs, i) }
                                         .padding(8.dp)
+                                        .clickable { socialRules = SocialAgent.removeRule(prefs, i) }
                                 )
                             }
                         }
@@ -4861,19 +4855,17 @@ fun MamiScreen() {
                     for (sk in skills) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(sk.title + (if (sk.url.isNotBlank()) "  🔗" else ""), color = TextColor, fontSize = 14.sp)
+                                Text(sk.title, color = TextColor, fontSize = 14.sp)
                                 if (sk.url.isNotBlank()) Text(sk.url, color = SubColor, fontSize = 11.sp, maxLines = 1)
                             }
-                            Text(
-                                "✕",
+                            CloseIcon(
                                 color = SubColor,
-                                fontSize = 16.sp,
                                 modifier = Modifier
+                                    .padding(8.dp)
                                     .clickable {
                                         skills = skills.filter { it.id != sk.id }
                                         saveSkills(dataPrefs, skills)
                                     }
-                                    .padding(8.dp)
                             )
                         }
                     }
@@ -4989,24 +4981,20 @@ fun MamiScreen() {
                                         .clickable { editingFact = f; editFactDraft = f }
                                         .padding(vertical = 4.dp)
                                 )
-                                Text(
-                                    "✎",
+                                EditIcon(
                                     color = AccentColor,
-                                    fontSize = 15.sp,
                                     modifier = Modifier
-                                        .clickable { editingFact = f; editFactDraft = f }
                                         .padding(8.dp)
+                                        .clickable { editingFact = f; editFactDraft = f }
                                 )
-                                Text(
-                                    "✕",
+                                CloseIcon(
                                     color = SubColor,
-                                    fontSize = 16.sp,
                                     modifier = Modifier
+                                        .padding(8.dp)
                                         .clickable {
                                             facts = facts.filter { it != f }
                                             saveFacts(dataPrefs, facts)
                                         }
-                                        .padding(8.dp)
                                 )
                             }
                         }

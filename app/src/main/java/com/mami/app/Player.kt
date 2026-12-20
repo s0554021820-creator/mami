@@ -283,10 +283,8 @@ fun PlayerPanel(holder: PlayerHolder, pip: Boolean, onClose: () -> Unit) {
         ) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 PlayerSurface(player, Modifier.fillMaxSize(), seek)
-                Text(
-                    "✕",
+                CloseIcon(
                     color = Color.White,
-                    fontSize = 24.sp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .clickable { full = false }

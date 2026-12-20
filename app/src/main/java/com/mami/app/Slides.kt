@@ -131,7 +131,7 @@ fun SlideViewer(pres: Presentation, onClose: () -> Unit) {
                         }
                     }) { Text("ייצוא PowerPoint", color = AccentColor, fontSize = 13.sp) }
                     IconButton(onClick = onClose) {
-                        Text("✕", color = TextColor, fontSize = 18.sp)
+                        CloseIcon(TextColor)
                     }
                 }
             }
