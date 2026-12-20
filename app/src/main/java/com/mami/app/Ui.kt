@@ -210,6 +210,118 @@ fun SendIcon(color: Color) {
     }
 }
 
+// אטב (attach) בקו אחד, באותו סגנון של שאר האייקונים: גלולה מוטה עם קו פנימי.
+@Composable
+fun AttachIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.dp.toPx()
+        rotate(degrees = 40f, pivot = center) {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.40f, h * 0.12f),
+                size = Size(w * 0.20f, h * 0.62f),
+                cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+                style = Stroke(width = sw)
+            )
+            drawLine(
+                color = color,
+                start = Offset(w * 0.50f, h * 0.26f),
+                end = Offset(w * 0.50f, h * 0.60f),
+                strokeWidth = sw,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+// גלגל שיניים (settings) בקו אחד: עיגול עם שמונה שיניים קצרות סביבו.
+@Composable
+fun SettingsIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val c = center
+        val sw = 2.dp.toPx()
+        val r = size.minDimension * 0.24f
+        drawCircle(color = color, radius = r, center = c, style = Stroke(width = sw))
+        for (i in 0..7) {
+            val a = Math.toRadians((i * 45).toDouble())
+            val cosA = kotlin.math.cos(a).toFloat()
+            val sinA = kotlin.math.sin(a).toFloat()
+            drawLine(
+                color = color,
+                start = Offset(c.x + cosA * r * 1.2f, c.y + sinA * r * 1.2f),
+                end = Offset(c.x + cosA * r * 1.55f, c.y + sinA * r * 1.55f),
+                strokeWidth = sw,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+// בועת שיחה (chat) בקו אחד: מלבן מעוגל עם זנב קטן.
+@Composable
+fun ChatIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.dp.toPx()
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(w * 0.14f, h * 0.16f),
+            size = Size(w * 0.72f, h * 0.48f),
+            cornerRadius = CornerRadius(w * 0.16f, w * 0.16f),
+            style = Stroke(width = sw)
+        )
+        drawLine(color, Offset(w * 0.32f, h * 0.64f), Offset(w * 0.28f, h * 0.82f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.28f, h * 0.82f), Offset(w * 0.46f, h * 0.64f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// טלפון בקו אחד.
+@Composable
+fun PhoneLineIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.dp.toPx()
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(w * 0.30f, h * 0.12f),
+            size = Size(w * 0.40f, h * 0.76f),
+            cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+            style = Stroke(width = sw)
+        )
+        drawLine(color, Offset(w * 0.43f, h * 0.78f), Offset(w * 0.57f, h * 0.78f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// מנעול בקו אחד.
+@Composable
+fun LockIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.dp.toPx()
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(w * 0.26f, h * 0.44f),
+            size = Size(w * 0.48f, h * 0.42f),
+            cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+            style = Stroke(width = sw)
+        )
+        drawArc(
+            color = color,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.34f, h * 0.20f),
+            size = Size(w * 0.32f, h * 0.36f),
+            style = Stroke(width = sw)
+        )
+    }
+}
+
 @Composable
 fun UserBubble(text: String) {
     Row(

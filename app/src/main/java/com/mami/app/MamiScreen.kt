@@ -391,14 +391,14 @@ fun PermRow(ok: Boolean, title: String, body: String, critical: Boolean, onFix: 
     }
 }
 
-// שורה במסך הפתיחה: אימוג'י + כותרת + הסבר קצר.
+// שורה במסך הפתיחה: אייקון קו + כותרת + הסבר קצר.
 @Composable
-fun OnboardRow(emoji: String, title: String, body: String) {
+fun OnboardRow(icon: @Composable () -> Unit, title: String, body: String) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Text(emoji, fontSize = 24.sp, modifier = Modifier.padding(end = 12.dp))
+        Box(modifier = Modifier.padding(end = 12.dp, top = 2.dp)) { icon() }
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(body, color = SubColor, fontSize = 13.sp)
@@ -3433,18 +3433,20 @@ fun MamiScreen() {
                                     }
                                 }
                             }
-                            Text(
-                                "⚙  הגדרות וזיכרון",
-                                color = TextColor,
-                                fontSize = 16.sp,
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
                                         showSettings = true
                                         scope.launch { drawerState.close() }
                                     }
-                                    .padding(vertical = 12.dp)
-                            )
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SettingsIcon(TextColor)
+                                Spacer(Modifier.width(10.dp))
+                                Text("הגדרות וזיכרון", color = TextColor, fontSize = 16.sp)
+                            }
                         }
                     }
                 }
@@ -3846,7 +3848,7 @@ fun MamiScreen() {
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("📎", fontSize = 16.sp)
+                            AttachIcon(SubColor)
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 if (attachBusy) "טוען קובץ..." else attachedName,
@@ -3886,7 +3888,7 @@ fun MamiScreen() {
                                 .springyTap { attachLauncher.launch("*/*") },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("📎", fontSize = 18.sp, color = SubColor)
+                            AttachIcon(SubColor)
                         }
                         TextField(
                             value = input,
@@ -3954,11 +3956,11 @@ fun MamiScreen() {
                 Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 Text("העוזרת החכמה שלך לאנדרואיד", color = SubColor, fontSize = 15.sp)
                 Spacer(Modifier.height(22.dp))
-                OnboardRow("💬", "שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")
-                OnboardRow("📱", "אני גם עושה דברים בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות, תזכורות ועוד.")
-                OnboardRow("🎤", "דברי אליי", "לחיצה על המיקרופון, או מילת ההפעלה \"מאמי\". אפשר גם להקליד.")
-                OnboardRow("🔒", "הפרטיות שלך", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח - לא נשמרות על המכשיר בגלוי.")
-                OnboardRow("⚙️", "הרשאות לפי צורך", "חלק מהיכולות (כמו \"לראות\" ולפעול במסך) מבקשות הרשאת נגישות. תמיד תבחרי - שום דבר לא קורה בלי אישור.")
+                OnboardRow({ ChatIcon(AccentColor) }, "שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")
+                OnboardRow({ PhoneLineIcon(AccentColor) }, "אני גם עושה דברים בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות, תזכורות ועוד.")
+                OnboardRow({ MicIcon(AccentColor) }, "דברי אליי", "לחיצה על המיקרופון, או מילת ההפעלה \"מאמי\". אפשר גם להקליד.")
+                OnboardRow({ LockIcon(AccentColor) }, "הפרטיות שלך", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח - לא נשמרות על המכשיר בגלוי.")
+                OnboardRow({ SettingsIcon(AccentColor) }, "הרשאות לפי צורך", "חלק מהיכולות (כמו \"לראות\" ולפעול במסך) מבקשות הרשאת נגישות. תמיד תבחרי - שום דבר לא קורה בלי אישור.")
                 Spacer(Modifier.height(26.dp))
                 Box(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -3971,7 +3973,7 @@ fun MamiScreen() {
                     contentAlignment = Alignment.Center
                 ) { Text("יאללה, בוא נתחיל", color = OnAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
                 Spacer(Modifier.height(10.dp))
-                Text("אפשר לשנות הכל אחר כך בהגדרות ⚙️", color = SubColor, fontSize = 12.sp)
+                Text("אפשר לשנות הכל אחר כך בהגדרות", color = SubColor, fontSize = 12.sp)
                 Spacer(Modifier.height(24.dp))
             }
         }
