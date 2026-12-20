@@ -498,8 +498,13 @@ class WakeWordService : Service() {
         val nvidiaKey = loadApiKey(prefs, "nvidia_api_key")
         val nvidiaModel = prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL
         val engineOrder = prefs.getString("engine_order", "claude,nvidia,groq") ?: "claude,nvidia,groq"
+        // מעבירים את כתובת השרת והטוקן (כמו במסלול הרגיל), כדי שמילת ההפעלה תדבר עם
+        // שרת מאמי. בלי זה היא דילגה על השרת וניסתה מנוע מקומי בלי מפתח ("חסר מפתח").
+        val serverUrl = effectiveServerUrl(prefs)
+        val serverToken = effectiveServerToken(prefs)
+        val serverDeviceId = stableDeviceId(prefs)
         Thread {
-            val raw = askAI(emptyList(), text, key, facts, device, "", engine, claudeKey, claudeModel, nvidiaKey, nvidiaModel, engineOrder)
+            val raw = askAI(emptyList(), text, key, facts, device, "", engine, claudeKey, claudeModel, nvidiaKey, nvidiaModel, engineOrder, serverUrl, serverToken, serverDeviceId)
             val parsed = parseReply(raw)
             mainHandler.post {
                 // פעולות שצריכות מסך (מזג אוויר, חיפוש, יוטיוב, צפייה בקבצים וכו')
