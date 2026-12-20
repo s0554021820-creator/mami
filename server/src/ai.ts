@@ -135,9 +135,17 @@ async function claudeChat(
     throw new Error(`HTTP ${resp.status}: ${t.replace(/\s+/g, " ").slice(0, 200)}`);
   }
   const data: any = await resp.json();
-  const txt = data?.content?.[0]?.text;
-  if (typeof txt === "string" && txt.trim()) return txt.trim();
-  throw new Error("empty response");
+  // קוראים את כל בלוקי הטקסט (לא רק הראשון) - מודלים יכולים להחזיר כמה בלוקים,
+  // או בלוק "thinking" לפני הטקסט.
+  const blocks = Array.isArray(data?.content) ? data.content : [];
+  const txt = blocks
+    .filter((b: any) => typeof b?.text === "string")
+    .map((b: any) => b.text)
+    .join("")
+    .trim();
+  if (txt) return txt;
+  const types = blocks.map((b: any) => b?.type).join(",");
+  throw new Error(`empty response (stop=${data?.stop_reason}, blocks=[${types}])`);
 }
 
 // בדיקה עצמית: מדווח אילו מפתחות קיימים, ומנסה קריאה קטנה לכל מנוע.
