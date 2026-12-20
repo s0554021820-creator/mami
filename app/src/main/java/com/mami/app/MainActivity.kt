@@ -517,20 +517,24 @@ val MamiFontFamily = FontFamily(
 // פלטה מרוסנת - רקע ניטרלי שקט כדי שהצבע הבולט היחיד יישאר האורב. במצב כהה
 // שכבות העומק מסודרות במונוטוניות עולה (רקע < משטח < זכוכית < בועה) כדי שכל
 // שכבה מרחפת תיקרא מעל זו שמתחתיה ותיתן תחושת עומק אמיתית.
-val BgColor: Color get() = MamiTheme.bgOverride ?: (if (MamiTheme.light) Color(0xFFF2F2F7) else Color(0xFF09080F))
-val BgColorBottom: Color get() = MamiTheme.bgOverride ?: (if (MamiTheme.light) Color.White else Color(0xFF0E0C1C))
-val SurfaceColor: Color get() = if (MamiTheme.light) Color.White else Color(0xFF16142C)
+// פלטת אובסידיאן בהשראת NVIDIA: רקע כמעט שחור, משטחים ניטרליים כהים,
+// גבולות דקים וקו אקסנט ירוק יחיד. הנייטרלים נשארים אפורים כדי שהתוכן
+// יוביל את הצבע ולא הרקע.
+val BgColor: Color get() = MamiTheme.bgOverride ?: (if (MamiTheme.light) Color(0xFFF2F2F7) else Color(0xFF0A0A0C))
+val BgColorBottom: Color get() = MamiTheme.bgOverride ?: (if (MamiTheme.light) Color.White else Color(0xFF0C0D0F))
+val SurfaceColor: Color get() = if (MamiTheme.light) Color.White else Color(0xFF141517)
 // משטח "זכוכית" (glassSurface) - בהיר יותר מ-SurfaceColor הרגיל כדי שתהיה
 // היררכיה ברורה בין שכבות מרחפות (סרגל עליון, שורת קלט) לתוכן שמתחתן.
-val SurfaceGlass: Color get() = if (MamiTheme.light) Color(0xFFFFFFFF) else Color(0xFF211D40)
-val BubbleColor: Color get() = MamiTheme.bubbleOverride ?: (if (MamiTheme.light) Color(0xFFECEDF2) else Color(0xFF2A2658))
-val TextColor: Color get() = MamiTheme.textOverride ?: (if (MamiTheme.light) Color(0xFF1C1C1E) else Color(0xFFEEEBFF))
-val SubColor: Color get() = if (MamiTheme.light) Color(0xFF6B6B70) else Color(0xFF8D8AAE)
-val AccentColor: Color get() = MamiTheme.accentOverride ?: (if (MamiTheme.light) MamiTheme.activePreset().a else lerp(MamiTheme.activePreset().a, Color.White, 0.38f))
+val SurfaceGlass: Color get() = if (MamiTheme.light) Color(0xFFFFFFFF) else Color(0xFF1B1D20)
+val BubbleColor: Color get() = MamiTheme.bubbleOverride ?: (if (MamiTheme.light) Color(0xFFECEDF2) else Color(0xFF1F2125))
+val TextColor: Color get() = MamiTheme.textOverride ?: (if (MamiTheme.light) Color(0xFF1C1C1E) else Color(0xFFF5F6F7))
+val SubColor: Color get() = if (MamiTheme.light) Color(0xFF6B6B70) else Color(0xFF9CA3AF)
+val AccentColor: Color get() = MamiTheme.accentOverride ?: (if (MamiTheme.light) MamiTheme.activePreset().a else lerp(MamiTheme.activePreset().a, Color.White, 0.18f))
 val OrbViolet: Color get() = MamiTheme.activePreset().a
 val OrbRose: Color get() = MamiTheme.activePreset().b
 val OrbAqua: Color get() = MamiTheme.activePreset().c
-val OnAccent: Color get() = if (MamiTheme.light) Color.White else Color(0xFF1B0B3F)
+// טקסט כהה מעל האקסנט הירוק (ירוק בהיר מדי ללבן) - ניגודיות גבוהה וקריאה.
+val OnAccent: Color get() = Color(0xFF0A0A0C)
 
 @Composable
 fun mamiBackgroundBrush(): Brush {
@@ -540,7 +544,7 @@ fun mamiBackgroundBrush(): Brush {
     } else {
         // גרדיאנט עדין מאוד מלמעלה (כהה יותר) למטה (מעט בהיר יותר) - נותן עומק
         // שקט למצב הכהה במקום רקע שטוח לגמרי.
-        Brush.verticalGradient(listOf(Color(0xFF09080F), Color(0xFF0E0C1C)))
+        Brush.verticalGradient(listOf(Color(0xFF0A0A0C), Color(0xFF0C0D0F)))
     }
 }
 
