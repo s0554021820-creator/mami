@@ -353,14 +353,26 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                         else -> { name = "נתונים סלולריים"; ok = ShizukuManager.setData(turnOn) }
                     }
                     if (ok) return if (turnOn) "הדלקתי $name ✅ (בשקט, דרך Shizuku)" else "כיביתי $name ✅ (בשקט, דרך Shizuku)"
-                    // אם נכשל - ממשיכים לפתיחת מסך ההגדרות הרגיל למטה.
+                    // אם נכשל - ממשיכים לדרכים בלי Shizuku למטה.
+                }
+                // בלי Shizuku: מאמי לוחצת על המתג לבד דרך שירות הנגישות (מאחורי הקלעים).
+                if (turnOn || turnOff) {
+                    val kind = when {
+                        q == "wifi" -> "wifi"
+                        q == "bluetooth" -> "bluetooth"
+                        q == "airplane" -> "airplane"
+                        isData -> "data"
+                        else -> ""
+                    }
+                    if (kind.isNotEmpty()) AutoSys.tryToggle(kind, turnOn)?.let { return it }
                 }
                 launchIntent(context, Intent(settingsAction(a.query)))
-                if (q == "airplane") {
-                    "אין לאפליקציות גישה להפעיל מצב טיסה ישירות מטעמי אבטחה של אנדרואיד, אז פתחתי את ההגדרה בשבילך: לחץ על המתג שם"
-                } else {
-                    "פתחתי את ההגדרות"
-                }
+                if (!AutoSys.accOn())
+                    "פתחתי את ההגדרה. כדי שאעשה את זה לבד מאחורי הקלעים (בלי לפתוח כלום) - הפעל/י פעם אחת את שירות הנגישות של מאמי בהגדרות המכשיר, ואז אני אלחץ על המתג בעצמי."
+                else if (q == "airplane")
+                    "אנדרואיד לא מאפשר לאף אפליקציה לשנות מצב טיסה לבד, אז פתחתי לך את ההגדרה - לחץ/י על המתג"
+                else
+                    "פתחתי את ההגדרות (לא הצלחתי למצוא את המתג לבד במכשיר הזה)"
             }
             "device_setting" -> {
                 // שינוי הגדרת מכשיר "מאחורי המסך". שכבת האישור (ב-MamiScreen) כבר
@@ -413,12 +425,17 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                         return "ניסיתי לשנות " + res.first + " אבל זה לא עבד במכשיר הזה, אז פתחתי את ההגדרות כדי שתשנה/י ידנית."
                     }
                 }
-                // בלי Shizuku, או הגדרה שלא זיהיתי - פותחים את מסך ההגדרות המתאים.
+                // בלי Shizuku: ננסה לבד - הגדרות system דרך הרשאת "שינוי הגדרות",
+                // ומתגים דרך שירות הנגישות (מאמי לוחצת בעצמה).
+                AutoSys.resolveDeviceSetting(context, target, desired)?.let { return it }
+                // נפילה אחרונה: פתיחת מסך ההגדרות המתאים.
                 try { launchIntent(context, Intent(settingsAction(a.query))) } catch (e: Exception) {}
                 if (ShizukuManager.hasPermission())
                     "לא זיהיתי בדיוק איזו הגדרה - פתחתי את ההגדרות כדי שתשנה/י ידנית."
+                else if (!AutoSys.accOn())
+                    "פתחתי את ההגדרה. כדי שאעשה שינויים כאלה לבד מאחורי המסך - הפעל/י פעם אחת את שירות הנגישות של מאמי בהגדרות המכשיר."
                 else
-                    "פתחתי את מסך ההגדרות המתאים לשינוי ידני. (כדי שאוכל לשנות הגדרות בשקט מאחורי המסך, הפעל/י Shizuku בהגדרות של מאמי.)"
+                    "פתחתי את מסך ההגדרות המתאים (לא הצלחתי לשנות את זה לבד במכשיר הזה)."
             }
             "appearance" -> {
                 // שינוי המראה של האפליקציה דרך הצ'אט (צבעים/רקע/כהה-בהיר/גודל).

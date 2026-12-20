@@ -2,6 +2,7 @@ package com.mami.app
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.os.Build
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Bundle
@@ -439,6 +440,82 @@ class MamiAccessibilityService : AccessibilityService() {
     fun doBack() = performGlobalAction(GLOBAL_ACTION_BACK)
     fun doHome() = performGlobalAction(GLOBAL_ACTION_HOME)
     fun doRecents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
+
+    // פתיחת לוח ההגדרות המהירות (Quick Settings) - אנדרואיד 12+. כך מאמי יכולה
+    // "לגעת" במתגים (Wi-Fi/Bluetooth/טיסה/נתונים/מיקום/NFC/פנס) לבד, בלי Shizuku.
+    fun openQuickSettings(): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) else false
+    } catch (e: Throwable) { false }
+
+    // פתיחת תפריט הכיבוי/הפעלה-מחדש (כדי ללחוץ "הפעל מחדש"/"כיבוי" לבד).
+    fun openPowerDialog(): Boolean = try {
+        performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
+    } catch (e: Throwable) { false }
+
+    // מצב ה"מופעל" של מתג לפי isChecked או לפי התיאור, או null אם לא ידוע.
+    private fun tileState(n: AccessibilityNodeInfo): Boolean? {
+        if (n.isCheckable) return n.isChecked
+        val d = (n.contentDescription?.toString() ?: "").lowercase()
+        return when {
+            d.contains("כבוי") || d.contains("מושבת") || d.contains("off") || d.contains("disabled") || d.contains("not ") -> false
+            d.contains("מופעל") || d.contains("פועל") || d.contains("דולק") || d.contains("on,") || d.contains("enabled") -> true
+            else -> null
+        }
+    }
+
+    // מוצא מתג בלוח המהיר לפי אחת מהתוויות.
+    private fun findTile(labels: List<String>): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        var found: AccessibilityNodeInfo? = null
+        collect(root) { n ->
+            if (found == null) {
+                val t = ((n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")).lowercase()
+                if (t.isNotBlank() && labels.any { t.contains(it.lowercase()) }) found = n
+            }
+        }
+        return found
+    }
+
+    // מדליק/מכבה מתג מתוך הלוח המהיר, לבד. מחזיר: 2=שיניתי, 1=כבר במצב הרצוי,
+    // 0=לא מצאתי את המתג, -1=אין לוח/שירות. חוסם (צריך לרוץ מחוץ ל-thread הראשי).
+    fun autoToggleQuick(labels: List<String>, desiredOn: Boolean): Int {
+        if (!openQuickSettings()) return -1
+        sleepQuiet(850)
+        var tile = findTile(labels)
+        if (tile == null) { scrollForward(); sleepQuiet(500); tile = findTile(labels) }
+        if (tile == null) { doBack(); return 0 }
+        val state = tileState(tile)
+        if (state != null && state == desiredOn) { doBack(); return 1 }
+        val ok = tapNode(tile)
+        sleepQuiet(350)
+        doBack()
+        return if (ok) 2 else 0
+    }
+
+    // לוחץ לבד על טקסט מתוך רשימת מועמדים (לכל שפה). חוסם.
+    fun autoTapAny(labels: List<String>): Boolean {
+        for (l in labels) { if (findByText(l) != null) return tapText(l) }
+        return false
+    }
+
+    // הפעלה-מחדש/כיבוי לבד דרך תפריט הכיבוי (בלי Shizuku). חוסם.
+    fun powerAction(restart: Boolean): Boolean {
+        if (!openPowerDialog()) return false
+        sleepQuiet(950)
+        val labels = if (restart)
+            listOf("הפעלה מחדש", "הפעל מחדש", "אתחול", "Restart", "Reboot")
+        else
+            listOf("כיבוי", "כבה", "Power off", "Shut down", "Shutdown")
+        return autoTapAny(labels)
+    }
+
+    // עצירת אפליקציה לבד ממסך "פרטי אפליקציה" (צריך שהמסך כבר נפתח). חוסם.
+    fun tapForceStop(): Boolean {
+        sleepQuiet(950)
+        val ok = autoTapAny(listOf("כפה עצירה", "עצור בכפייה", "אלץ עצירה", "אילוץ עצירה", "Force stop", "Force Stop"))
+        if (ok) { sleepQuiet(800); autoTapAny(listOf("אישור", "OK", "כן", "Force stop")) }
+        return ok
+    }
 
     private fun findByText(text: String): AccessibilityNodeInfo? {
         val root = rootInActiveWindow ?: return null

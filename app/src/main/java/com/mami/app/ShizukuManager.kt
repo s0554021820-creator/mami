@@ -224,28 +224,71 @@ fun downloadBytesCapped(url: String, maxBytes: Long): ByteArray? {
 // פעולות Shizuku על אפליקציות ועל המכשיר (הסרה/עצירה/ניקוי/ריסטארט). כולן דורשות
 // אישור (לא אוטומטיות) ו-Shizuku מאושר. a.type קובע את הפעולה; a.app/a.query = האפליקציה.
 fun handleShizukuAppOp(context: Context, a: MamiAction): String {
-    if (!ShizukuManager.hasPermission()) {
-        return "כדי לעשות את זה צריך קודם להפעיל ולאשר את Shizuku (אמור/י \"תפעיל שיזוקו\")."
-    }
+    val hasShizuku = ShizukuManager.hasPermission()
+
     // ריסטארט/כיבוי - לא צריך אפליקציה.
     if (a.type == "reboot") {
         val q = (a.query + " " + a.text).lowercase()
         val off = q.contains("off") || q.contains("כיבוי") || q.contains("תכבה") || q.contains("shutdown") || q.contains("תכבי")
-        return if (off) {
-            if (ShizukuManager.shutdown()) "מכבה את הטלפון..." else "לא הצלחתי לכבות."
-        } else {
-            if (ShizukuManager.reboot()) "מפעיל מחדש את הטלפון..." else "לא הצלחתי להפעיל מחדש."
+        if (hasShizuku) {
+            return if (off) {
+                if (ShizukuManager.shutdown()) "מכבה את הטלפון..." else "לא הצלחתי לכבות."
+            } else {
+                if (ShizukuManager.reboot()) "מפעיל מחדש את הטלפון..." else "לא הצלחתי להפעיל מחדש."
+            }
         }
+        // בלי Shizuku: מאמי פותחת את תפריט הכיבוי ולוחצת לבד.
+        val svc = MamiAccessibilityService.instance
+            ?: return "כדי להפעיל מחדש/לכבות לבד צריך להפעיל פעם אחת את שירות הנגישות של מאמי בהגדרות המכשיר."
+        return if (svc.powerAction(restart = !off))
+            (if (off) "מכבה את הטלפון..." else "מפעיל מחדש את הטלפון...")
+        else "פתחתי את תפריט הכיבוי - לחץ/י על " + (if (off) "\"כיבוי\"" else "\"הפעלה מחדש\"") + " (לא הצלחתי ללחוץ לבד במכשיר הזה)."
     }
+
     // שאר הפעולות דורשות זיהוי חבילה.
     val raw = a.app.ifBlank { a.query }.trim()
     if (raw.isBlank()) return "איזו אפליקציה?"
     val pkg = if (raw.contains(".") && !raw.contains(" ")) raw else knownPackageFor(raw)
     if (pkg == null) return "לא זיהיתי את האפליקציה \"$raw\". נסה/י לתת את שם החבילה המדויק (למשל com.whatsapp)."
+
+    if (hasShizuku) {
+        return when (a.type) {
+            "uninstall_app" -> if (ShizukuManager.uninstall(pkg)) "הסרתי את $raw ✅" else "לא הצלחתי להסיר את $raw (ייתכן שזו אפליקציית מערכת)."
+            "force_stop" -> if (ShizukuManager.forceStop(pkg)) "עצרתי את $raw (force-stop) ✅" else "לא הצלחתי לעצור את $raw."
+            "clear_app" -> if (ShizukuManager.clearApp(pkg)) "ניקיתי את הנתונים של $raw ✅ (האפליקציה תתחיל כמו חדשה)." else "לא הצלחתי לנקות את $raw."
+            else -> "פעולה לא מוכרת."
+        }
+    }
+
+    // בלי Shizuku:
     return when (a.type) {
-        "uninstall_app" -> if (ShizukuManager.uninstall(pkg)) "הסרתי את $raw ✅" else "לא הצלחתי להסיר את $raw (ייתכן שזו אפליקציית מערכת)."
-        "force_stop" -> if (ShizukuManager.forceStop(pkg)) "עצרתי את $raw (force-stop) ✅" else "לא הצלחתי לעצור את $raw."
-        "clear_app" -> if (ShizukuManager.clearApp(pkg)) "ניקיתי את הנתונים של $raw ✅ (האפליקציה תתחיל כמו חדשה)." else "לא הצלחתי לנקות את $raw."
+        "uninstall_app" -> {
+            try {
+                val i = android.content.Intent(android.content.Intent.ACTION_DELETE, android.net.Uri.parse("package:$pkg"))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(i)
+                "פתחתי את מסך ההסרה של $raw - אשר/י והיא תוסר ✅"
+            } catch (e: Exception) { "לא הצלחתי לפתוח את מסך ההסרה של $raw." }
+        }
+        "force_stop" -> {
+            try {
+                val i = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(i)
+            } catch (e: Exception) { return "לא הצלחתי לפתוח את פרטי האפליקציה $raw." }
+            val svc = MamiAccessibilityService.instance
+            if (svc != null && svc.tapForceStop()) "עצרתי את $raw ✅ (לבד, מאחורי הקלעים)"
+            else if (svc == null) "פתחתי את פרטי $raw. כדי שאלחץ \"עצור\" לבד - הפעל/י פעם אחת את שירות הנגישות של מאמי."
+            else "פתחתי את פרטי $raw - לחץ/י על \"כפה עצירה\" (לא הצלחתי ללחוץ לבד במכשיר הזה)."
+        }
+        "clear_app" -> {
+            try {
+                val i = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(i)
+                "פתחתי את פרטי $raw - כנס/י ל\"אחסון\" ואז \"נקה נתונים\" (פעולה הרסנית, לכן השארתי לך את האישור הסופי)."
+            } catch (e: Exception) { "לא הצלחתי לפתוח את פרטי האפליקציה $raw." }
+        }
         else -> "פעולה לא מוכרת."
     }
 }

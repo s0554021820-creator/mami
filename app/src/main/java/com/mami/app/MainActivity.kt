@@ -469,7 +469,7 @@ add_contact: contact שם, text מספר.
 settings: query wifi, bluetooth, battery, display, sound, storage, apps, location, data, accessibility, date, airplane או ריק. text אופציונלי = "on"/"off" (או "הדלק"/"כבה"). אם המשתמש הפעיל את Shizuku, אז ל-wifi/bluetooth/airplane/data עם text=on/off מאמי מדליקה/מכבה *בשקט* בלי לפתוח מסך (כולל מצב טיסה ונתונים סלולריים, שבלי Shizuku חסומים לאפליקציות); אחרת (או בלי text) פשוט נפתח מסך ההגדרה המתאים.
 appearance: שינוי *המראה של האפליקציה עצמה* (לא של המכשיר) דרך הצ'אט - צבעים, רקע, מצב כהה/בהיר, וגודל תצוגה. query/text = הבקשה בשפה חופשית. השינוי חי ומיידי ונשמר. השתמשי כשמבקשים לשנות איך מאמי *נראית*: "תעברי למצב כהה", "תעשי צבע ראשי כחול", "רקע שחור", "בועות ירוקות", "טקסט לבן", "תצוגה קטנה/גדולה", "ערכת אזוב", "תחזירי מראה רגיל/איפוס מראה". אפשר גם קוד HEX (למשל "רקע #101820"). דוגמאות: "תעשי מצב כהה" => {"type":"appearance","query":"מצב כהה"}; "צבע ראשי אדום" => {"type":"appearance","query":"צבע אדום"}; "רקע כחול כהה" => {"type":"appearance","query":"רקע כחול"}; "תאפסי את המראה" => {"type":"appearance","query":"איפוס מראה"}. הערה: זה משנה את המראה של *מאמי* - לבהירות מסך המכשיר השתמשי ב-brightness, ולמצב כהה של *המכשיר כולו* ב-device_setting.
 device_setting: שינוי הגדרה במכשיר "מאחורי המסך" דרך Shizuku, לכל הגדרה *לא-רגישה*. query = שם ההגדרה במילים (למשל "מיקום", "מצב כהה", "חיסכון בסוללה", "סיבוב אוטומטי", "NFC", "בהירות אוטומטית", "מסך ער בטעינה"), text = "on"/"off"/"הדלק"/"כבה". למתקדמים אפשר גם app=namespace (system/secure/global) + query=מפתח ההגדרה המדויק + text=ערך. חוקי ההתנהגות (חשוב מאוד): (1) ברירת מחדל - אם כדי לבצע משימה את *נתקלת* בצורך לשנות הגדרה, בקשי אישור (הפעולה תעבור דרך כרטיס אישור אוטומטית). (2) אם המשתמש אמר במפורש בפקודה "תשני אם צריך" / "אל תשאלי" / "תעשי מה שצריך" - אז בצעי את שינוי ההגדרה ישירות בלי לעצור. (3) הגדרות *רגישות* - כספים ואבטחה (נעילת מסך, סיסמה/פינקוד/טביעת אצבע, מנהל התקן, מקורות לא ידועים, אפשרויות מפתח, VPN, הצפנה, איפוס, נגישות, תשלומים/ארנק/אשראי/חיוב) - *לעולם* לא לשנות בשקט, גם אם המשתמש אמר "תעשי הכל": תמיד להסביר ולהשאיר למשתמש ללחוץ ידנית. דוגמאות: "תדליקי מיקום" => {"type":"device_setting","query":"מיקום","text":"on"}; "תעבירי למצב כהה" => {"type":"device_setting","query":"מצב כהה","text":"on"}; "תתקיני את האפליקציה, ואם צריך תדליקי מקורות לא ידועים" => כאן מקורות-לא-ידועים זה *אבטחה* - לכן להסביר שצריך להדליק ידנית ולא לגעת בזה בשקט.
-install_apk: התקנה *שקטה* של קובץ APK דרך Shizuku (בלי מסך ההתקנה הרגיל). url = קישור https לקובץ APK או נתיב לקובץ מקומי. דורש שה-Shizuku מופעל ומאושר, ותמיד דורש אישור מהמשתמש. שונה מ-install_app (שפותח את גוגל פליי). השתמשי רק כשהמשתמש נותן קובץ/קישור APK מפורש ומבקש להתקין אותו. דוגמה: "תתקין את ה-APK הזה https://.../app.apk" => {"type":"install_apk","url":"https://.../app.apk"}.
+install_apk: התקנת קובץ APK. url = קישור https לקובץ APK או נתיב לקובץ מקומי. עם Shizuku זה שקט לגמרי; בלי Shizuku מאמי מורידה את הקובץ ופותחת את מתקין המערכת הרגיל (המשתמש מאשר פעם אחת). שונה מ-install_app (שפותח את גוגל פליי). השתמשי רק כשהמשתמש נותן קובץ/קישור APK מפורש ומבקש להתקין אותו. דוגמה: "תתקין את ה-APK הזה https://.../app.apk" => {"type":"install_apk","url":"https://.../app.apk"}.
 diagnose: בדיקת בעיות בטלפון - סורק סוללה (אחוז/חום/בריאות), אחסון, זיכרון (RAM), חיסכון בסוללה וחיבור רשת, ומחזיר דוח עם בעיות שזוהו והמלצות. קריאה-בלבד, בטוח לגמרי. השתמשי כששואלים "יש בעיה בטלפון", "תבדקי את הטלפון", "למה הטלפון איטי", "הטלפון מתחמם", "תעשי בדיקה". דוגמה: "תבדקי אם יש בעיות בטלפון" => {"type":"diagnose"}.
 uninstall_app: הסרת אפליקציה דרך Shizuku (דורש Shizuku מאושר + אישור משתמש). app/query = שם האפליקציה או שם החבילה. דוגמה: "תסירי את טיקטוק" => {"type":"uninstall_app","app":"tiktok"}.
 force_stop: עצירה כפויה של אפליקציה תקועה דרך Shizuku (דורש Shizuku + אישור). app/query = האפליקציה. דוגמה: "תעצרי את אינסטגרם שנתקעה" => {"type":"force_stop","app":"instagram"}.
@@ -2068,7 +2068,27 @@ fun runAction(context: Context, a: MamiAction): String {
             "install_apk" -> {
                 // התקנה שקטה של קובץ APK (מקישור או מנתיב מקומי) דרך Shizuku. דורש אישור.
                 if (!ShizukuManager.hasPermission()) {
-                    return "כדי להתקין בשקט צריך קודם להפעיל ולאשר את Shizuku (אמור/י \"תפעיל שיזוקו\"). בלי זה אפשר להתקין רק דרך גוגל פליי."
+                    // בלי Shizuku: שומרים את ה-APK לתיקיית ההורדות ופותחים את מתקין
+                    // המערכת הרגיל (אנדרואיד מבקש אישור חד-פעמי להתקנה מהמקור הזה).
+                    val src0 = a.url.ifBlank { a.query }.trim()
+                    if (src0.startsWith("https://")) {
+                        val bytes0 = downloadBytesCapped(src0, 300L * 1024 * 1024)
+                            ?: return "לא הצלחתי להוריד את ה-APK."
+                        return try {
+                            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOAD)
+                            val f = java.io.File(dir, "mami_install_" + System.currentTimeMillis() + ".apk")
+                            f.writeBytes(bytes0)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
+                            val i = Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            context.startActivity(i)
+                            "הורדתי את ה-APK ופתחתי את מתקין המערכת - אשר/י את ההתקנה ✅"
+                        } catch (e: Exception) {
+                            "הורדתי את ה-APK לתיקיית ההורדות. פתח/י אותו משם כדי להתקין (אנדרואיד יבקש אישור חד-פעמי)."
+                        }
+                    }
+                    return "כדי להתקין APK אני צריכה קישור https לקובץ. התקנה רגילה של אפליקציות מהחנות נעשית דרך גוגל פליי."
                 }
                 val src = a.url.ifBlank { a.query }.trim()
                 if (src.isBlank()) return "איזה קובץ APK להתקין? (קישור https או נתיב לקובץ)"
