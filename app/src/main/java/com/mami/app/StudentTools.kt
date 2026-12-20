@@ -52,7 +52,7 @@ fun gradeNeeded(q: String): String {
     // target = current*(1-w) + needed*w
     val needed = (target - current * (1 - w)) / w
     return when {
-        needed <= 0 -> "אתה כבר מובטח! גם ציון 0 במבחן יספיק לממוצע $target."
+        needed <= 0 -> "הממוצע כבר מובטח. גם ציון 0 במבחן יספיק לממוצע $target."
         needed > 100 -> "כדי להגיע ל-$target תצטרך ${stFmt((needed * 10).roundToInt() / 10.0)} במבחן — וזה מעל 100, כלומר לא אפשרי עם המשקל הזה. היעד גבוה מדי."
         else -> "כדי להגיע לממוצע $target, צריך לפחות ${stFmt((needed * 10).roundToInt() / 10.0)} במבחן האחרון (שמשקלו ${stFmt(weightPct)}%)."
     }

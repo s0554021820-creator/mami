@@ -409,7 +409,7 @@ fun brightnessMatrix(b: Float): FloatArray = floatArrayOf(
 @Composable
 fun ToolButton(label: String, active: Boolean = false, onClick: () -> Unit) {
     TextButton(onClick = onClick) {
-        Text(label, color = if (active) AccentColor else TextColor, fontSize = 14.sp)
+        Text(label, color = if (active) AccentColor else TextColor, style = MamiType.small)
     }
 }
 
@@ -423,28 +423,26 @@ fun FileViewer(file: File, onClose: () -> Unit) {
     }
     Column(modifier = Modifier.fillMaxSize().background(BgColor)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "✕",
-                color = TextColor,
-                fontSize = 22.sp,
-                modifier = Modifier
-                    .clickable { if (current != file) current = file else onClose() }
-                    .padding(12.dp)
-            )
+            IconTap(
+                if (current != file) MamiIcons.Back else MamiIcons.Close,
+                if (current != file) "חזרה" else "סגירה",
+                tint = TextColor
+            ) { if (current != file) current = file else onClose() }
             Text(
                 current.name,
                 color = TextColor,
-                fontSize = 16.sp,
+                style = MamiType.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
             )
-            TextButton(onClick = { shareFile(context, current) }) { Text("שתף", color = AccentColor) }
-            TextButton(onClick = { openWith(context, current) }) { Text("פתח ב...", color = AccentColor) }
+            IconTap(MamiIcons.Share, "שיתוף", tint = TextColor) { shareFile(context, current) }
+            IconTap(MamiIcons.OpenExternal, "פתיחה באפליקציה אחרת", tint = TextColor) { openWith(context, current) }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (ext in TEXT_EXT) {
                 TextEditor(current)
@@ -462,9 +460,9 @@ fun FileViewer(file: File, onClose: () -> Unit) {
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("אין לי תצוגה פנימית לסוג הקובץ הזה", color = TextColor, fontSize = 16.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { openWith(context, current) }) { Text("פתח באפליקציה אחרת") }
+                    Text("אין תצוגה פנימית לסוג הקובץ הזה", color = TextColor, style = MamiType.body)
+                    Spacer(Modifier.height(16.dp))
+                    MamiPrimaryButton(onClick = { openWith(context, current) }) { Text("פתיחה באפליקציה אחרת") }
                 }
             }
         }
@@ -518,20 +516,20 @@ fun TextEditor(file: File) {
             OutlinedTextField(
                 value = find,
                 onValueChange = { find = it },
-                label = { Text("חפש") },
+                label = { Text("חיפוש") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
                 value = repl,
                 onValueChange = { repl = it },
-                label = { Text("החלף ב") },
+                label = { Text("החלפה ב") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
         }
-        if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
-        if (big) Text("הקובץ גדול, מוצג רק חלק ממנו וללא עריכה", color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+        if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
+        if (big) Text("הקובץ גדול, מוצג רק חלק ממנו וללא עריכה", color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
         if (table) {
             CsvTable(text)
         } else {
@@ -572,7 +570,7 @@ fun CsvTable(text: String) {
                             modifier = Modifier
                                 .width(130.dp)
                                 .border(0.5.dp, SubColor.copy(alpha = 0.3f))
-                                .padding(6.dp)
+                                .padding(8.dp)
                         )
                     }
                 }
@@ -721,15 +719,15 @@ fun ImageEditor(file: File) {
                 }
             }
         }
-        if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
+        if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
         if (mode == "crop") {
             Column(modifier = Modifier.padding(horizontal = 12.dp)) {
-                Text("חיתוך: שמאל / עליון / ימין / תחתון", color = SubColor, fontSize = 12.sp)
+                Text("חיתוך: שמאל / עליון / ימין / תחתון", color = SubColor, fontSize = 13.sp)
                 Slider(value = cl, onValueChange = { cl = it }, valueRange = 0f..45f)
                 Slider(value = ct, onValueChange = { ct = it }, valueRange = 0f..45f)
                 Slider(value = cr, onValueChange = { cr = it }, valueRange = 0f..45f)
                 Slider(value = cb, onValueChange = { cb = it }, valueRange = 0f..45f)
-                Button(onClick = {
+                MamiPrimaryButton(onClick = {
                     val cur = bmp
                     if (cur != null) {
                         val x = (cur.width * cl / 100f).toInt()
@@ -740,14 +738,14 @@ fun ImageEditor(file: File) {
                         cl = 0f; ct = 0f; cr = 0f; cb = 0f
                         mode = "view"
                     }
-                }) { Text("החל חיתוך") }
+                }) { Text("החלת החיתוך") }
             }
         }
         if (mode == "tune") {
             Column(modifier = Modifier.padding(horizontal = 12.dp)) {
-                Text("בהירות", color = SubColor, fontSize = 12.sp)
+                Text("בהירות", color = SubColor, fontSize = 13.sp)
                 Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -100f..100f)
-                Button(onClick = {
+                MamiPrimaryButton(onClick = {
                     val cur = bmp
                     if (cur != null && brightness != 0f) {
                         val out = Bitmap.createBitmap(cur.width, cur.height, Bitmap.Config.ARGB_8888)
@@ -760,7 +758,7 @@ fun ImageEditor(file: File) {
                         brightness = 0f
                     }
                     mode = "view"
-                }) { Text("החל") }
+                }) { Text("החלה") }
             }
         }
         if (mode == "draw") {
@@ -772,7 +770,9 @@ fun ImageEditor(file: File) {
                 for (c in ButtonPalette) {
                     Box(
                         modifier = Modifier
-                            .size(if (c == penColor) 34.dp else 26.dp)
+                            .size(32.dp)
+                            .border(2.dp, if (c == penColor) TextColor else Color.Transparent, CircleShape)
+                            .padding(4.dp)
                             .clip(CircleShape)
                             .background(Color(c))
                             .clickable { penColor = c }
@@ -784,11 +784,11 @@ fun ImageEditor(file: File) {
             }
         }
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            ToolButton("↺") {
+            IconTap(MamiIcons.RotateLeft, "סיבוב שמאלה", tint = TextColor) {
                 val cur = bmp
                 if (cur != null) apply(Bitmap.createBitmap(cur, 0, 0, cur.width, cur.height, android.graphics.Matrix().apply { postRotate(-90f) }, true))
             }
-            ToolButton("↻") {
+            IconTap(MamiIcons.RotateRight, "סיבוב ימינה", tint = TextColor) {
                 val cur = bmp
                 if (cur != null) apply(Bitmap.createBitmap(cur, 0, 0, cur.width, cur.height, android.graphics.Matrix().apply { postRotate(90f) }, true))
             }
@@ -1071,7 +1071,7 @@ fun PdfViewer(file: File) {
                     }
                 }
             }
-            if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
+            if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
             LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 items(renderer.pageCount) { i ->
                     val page by produceState<Bitmap?>(null, i, zoom, wPx) {
@@ -1189,7 +1189,7 @@ fun OfficeViewer(file: File) {
                     }
                 }
             }
-            if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
+            if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -1216,7 +1216,7 @@ fun OfficeViewer(file: File) {
                         }
                     }
                 }
-                if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
+                if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
                 val rows = sheets[sel.coerceIn(0, sheets.size - 1)].second
                 Box(modifier = Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
                     LazyColumn(modifier = Modifier.fillMaxHeight()) {
@@ -1232,7 +1232,7 @@ fun OfficeViewer(file: File) {
                                         modifier = Modifier
                                             .width(110.dp)
                                             .border(0.5.dp, SubColor.copy(alpha = 0.3f))
-                                            .padding(6.dp)
+                                            .padding(8.dp)
                                     )
                                 }
                             }
@@ -1248,13 +1248,13 @@ fun OfficeViewer(file: File) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp)
+                            .padding(vertical = 8.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(SurfaceColor)
-                            .padding(14.dp)
+                            .padding(16.dp)
                     ) {
-                        Text("שקופית " + (i + 1), color = AccentColor, fontSize = 13.sp)
-                        Spacer(Modifier.height(6.dp))
+                        Text("שקופית " + (i + 1), color = MutedColor, style = MamiType.caption)
+                        Spacer(Modifier.height(8.dp))
                         Text(s.ifBlank { "(ללא טקסט)" }, color = TextColor, fontSize = 15.sp)
                     }
                 }
@@ -1303,7 +1303,7 @@ fun ZipViewer(file: File, onOpen: (File) -> Unit) {
                 msg = "חולצו $n פריטים לתיקייה " + dir.name
             }
         }
-        if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
+        if (msg.isNotBlank()) Text(msg, color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
             items(entries) { e ->
                 Row(
@@ -1317,10 +1317,10 @@ fun ZipViewer(file: File, onOpen: (File) -> Unit) {
                                 if (f != null) onOpen(f) else msg = "פתיחה נכשלה"
                             }
                         }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     Text(e.first, color = TextColor, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text((e.second / 1024).toString() + "KB", color = SubColor, fontSize = 12.sp)
+                    Text((e.second / 1024).toString() + "KB", color = SubColor, fontSize = 13.sp)
                 }
             }
         }

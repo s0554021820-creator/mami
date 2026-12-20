@@ -20,12 +20,12 @@ fun lottery(q: String): String {
         val suits = listOf("♠ עלה", "♥ לב", "♦ יהלום", "♣ תלתן")
         val cards = listOf("7", "8", "9", "10", "נסיך", "מלכה", "מלך", "אס")
         val draw = suits.map { "$it ${cards.random()}" }
-        return "🎴 צ'אנס:\n" + draw.joinToString("\n")
+        return "צ'אנס:\n" + draw.joinToString("\n")
     }
     val main = HashSet<Int>()
     while (main.size < 6) main.add(Random.nextInt(1, 38))
     val strong = Random.nextInt(1, 8)
-    return "🎰 הגרלת לוטו (לבידור בלבד):\nמספרים: ${main.sorted().joinToString(", ")}\nהמספר החזק: $strong"
+    return "הגרלת לוטו (לבידור בלבד):\nמספרים: ${main.sorted().joinToString(", ")}\nהמספר החזק: $strong"
 }
 
 // חלוקה אקראית לקבוצות
@@ -39,7 +39,7 @@ fun teamSplit(q: String): String {
     val shuffled = names.shuffled()
     val teams = Array(teamsCount.coerceIn(2, 10)) { ArrayList<String>() }
     shuffled.forEachIndexed { i, name -> teams[i % teams.size].add(name) }
-    val sb = StringBuilder("🎽 חלוקה לקבוצות:\n")
+    val sb = StringBuilder("חלוקה לקבוצות:\n")
     teams.forEachIndexed { i, t -> sb.append("קבוצה ${i + 1}: ${t.joinToString(", ")}\n") }
     return sb.toString().trim()
 }

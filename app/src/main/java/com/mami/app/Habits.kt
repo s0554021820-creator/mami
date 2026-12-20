@@ -88,7 +88,7 @@ fun handleHabit(context: Context, a: MamiAction): String {
             if (findHabit(list, name) != null) return "ההרגל \"$name\" כבר קיים במעקב."
             list.add(HabitItem(name, System.currentTimeMillis(), mutableListOf()))
             saveHabits(context, list)
-            "הוספתי למעקב ההרגלים: \"$name\" 💪 אמור/אמרי לי \"סימנתי $name\" בכל יום שתעשה/תעשי אותו."
+            "הוספתי למעקב ההרגלים: \"$name\". בכל יום שזה נעשה, אפשר להגיד לי \"סימנתי $name\"."
         }
         cmd == "done" || cmd == "check" || cmd == "mark" -> {
             val h = findHabit(list, name) ?: run {
@@ -96,11 +96,11 @@ fun handleHabit(context: Context, a: MamiAction): String {
                 val nh = HabitItem(name.ifBlank { return "איזה הרגל לסמן?" }, System.currentTimeMillis(), mutableListOf())
                 list.add(nh); nh
             }
-            if (h.done.contains(todayStr())) return "כבר סימנת היום את \"${h.name}\" ✅ (רצף: ${habitStreak(h)} ימים)"
+            if (h.done.contains(todayStr())) return "כבר סימנת היום את \"${h.name}\" (רצף: ${habitStreak(h)} ימים)"
             h.done.add(todayStr())
             saveHabits(context, list)
             val s = habitStreak(h)
-            "יפה! סימנתי \"${h.name}\" להיום ✅ רצף נוכחי: $s ימים" + (if (s >= 7) " 🔥 שבוע שלם!" else "")
+            "סימנתי את \"${h.name}\" להיום. רצף נוכחי: $s ימים" + (if (s >= 7) ", שבוע שלם" else "")
         }
         cmd == "undo" || cmd == "uncheck" -> {
             val h = findHabit(list, name) ?: return "לא מצאתי הרגל בשם \"$name\"."
@@ -117,10 +117,10 @@ fun handleHabit(context: Context, a: MamiAction): String {
         else -> { // list / status
             if (list.isEmpty()) return "אין עדיין הרגלים במעקב. אפשר להגיד: \"תוסיפי הרגל לשתות מים\"."
             val today = todayStr()
-            "📋 ההרגלים שלך:\n" + list.joinToString("\n") { h ->
-                val mark = if (h.done.contains(today)) "✅" else "⬜"
+            "ההרגלים שלך:\n" + list.joinToString("\n") { h ->
+                val mark = if (h.done.contains(today)) "סומן היום" else "עוד לא היום"
                 val s = habitStreak(h)
-                "$mark ${h.name}" + (if (s > 0) " — רצף $s ימים" else "")
+                "• ${h.name} (${mark})" + (if (s > 0) " — רצף $s ימים" else "")
             }
         }
     }

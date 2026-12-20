@@ -47,7 +47,7 @@ fun shabbatTimes(city: String): String {
         ?: return "לא הצלחתי להביא את זמני השבת כרגע. נסה שוב עוד רגע."
     return try {
         val items = JSONObject(json).getJSONArray("items")
-        val sb = StringBuilder("🕯️ זמני שבת ($name):\n")
+        val sb = StringBuilder("זמני שבת ($name):\n")
         var parasha = ""
         var candles = ""
         var havdalah = ""
@@ -63,7 +63,7 @@ fun shabbatTimes(city: String): String {
                 "holiday" -> holidays.add(title)
             }
         }
-        if (parasha.isNotBlank()) sb.append("📖 $parasha\n")
+        if (parasha.isNotBlank()) sb.append("$parasha\n")
         if (candles.isNotBlank()) sb.append("$candles\n")
         if (havdalah.isNotBlank()) sb.append("$havdalah\n")
         if (holidays.isNotEmpty()) sb.append("חגים השבוע: ${holidays.joinToString(", ")}\n")
@@ -88,7 +88,7 @@ fun zmanimToday(city: String): String {
             val m = Regex("T(\\d{2}:\\d{2})").find(v)
             return m?.groupValues?.get(1) ?: v
         }
-        val sb = StringBuilder("🕐 זמני היום ($name):\n")
+        val sb = StringBuilder("זמני היום ($name):\n")
         val rows = listOf(
             "עלות השחר" to t("alotHaShachar"),
             "זריחה" to t("sunrise"),
@@ -116,7 +116,7 @@ fun jewishHolidays(query: String): String {
         ?: return "לא הצלחתי להביא את רשימת החגים כרגע."
     return try {
         val items = JSONObject(json).getJSONArray("items")
-        val sb = StringBuilder("📅 חגים ומועדים קרובים:\n")
+        val sb = StringBuilder("חגים ומועדים קרובים:\n")
         var count = 0
         for (i in 0 until items.length()) {
             if (count >= 10) break

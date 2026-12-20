@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="mami_icon_bg">#1A1033</color>
+    <!-- רקע סמל האפליקציה והווידג'ט: גרפיט ניטרלי (אותה רמפה כמו באפליקציה) -->
+    <color name="mami_icon_bg">#19191B</color>
+    <color name="mami_widget_bg">#19191B</color>
+    <color name="mami_widget_hairline">#1FEDEDED</color>
+    <color name="mami_widget_text">#EDEDED</color>
+    <color name="mami_widget_sub">#A1A1A6</color>
+    <color name="mami_accent">#E8865E</color>
+    <color name="mami_on_accent">#141415</color>
 </resources>

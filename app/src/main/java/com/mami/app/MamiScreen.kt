@@ -356,52 +356,61 @@ fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .heightIn(min = 48.dp)
+            .clip(ControlShape)
             .clickable { onChange(!checked) }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = TextColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(label, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
 @Composable
 fun SectionTitle(text: String) {
-    Spacer(Modifier.height(22.dp))
-    Text(text, color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(24.dp))
+    Text(text, color = SubColor, style = MamiType.small, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(8.dp))
 }
 
-// שורת בדיקת הרשאה: ✓/✗ + שם + הסבר + כפתור "תקן" כשצריך.
+// שורת בדיקת הרשאה: סימן מצב + שם + הסבר + כפתור "תיקון" כשצריך.
 @Composable
 fun PermRow(ok: Boolean, title: String, body: String, critical: Boolean, onFix: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(if (ok) "✅" else if (critical) "⛔" else "⚠️", fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
+        LineIcon(
+            if (ok) MamiIcons.CheckCircle else if (critical) MamiIcons.XCircle else MamiIcons.Alert,
+            tint = if (ok) PositiveColor else if (critical) NegativeColor else SubColor,
+            contentDescription = if (ok) "תקין" else if (critical) "חסר" else "רשות",
+            modifier = Modifier.padding(end = 12.dp)
+        )
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(body, color = SubColor, fontSize = 12.sp)
+            Text(title, color = TextColor, style = MamiType.body)
+            Text(body, color = SubColor, style = MamiType.caption)
         }
         if (!ok) {
-            OutlinedButton(onClick = onFix) { Text("תקן") }
+            Spacer(Modifier.width(8.dp))
+            MamiOutlinedButton(onClick = onFix) { Text("תיקון") }
         }
     }
 }
 
-// שורה במסך הפתיחה: אימוג'י + כותרת + הסבר קצר.
+// שורה במסך הפתיחה: אייקון קו + כותרת + הסבר קצר.
 @Composable
-fun OnboardRow(emoji: String, title: String, body: String) {
+fun OnboardRow(icon: MamiIcon, title: String, body: String) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Text(emoji, fontSize = 24.sp, modifier = Modifier.padding(end = 12.dp))
+        LineIcon(icon, tint = TextColor, modifier = Modifier.padding(top = 2.dp, end = 16.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(body, color = SubColor, fontSize = 13.sp)
+            Text(title, color = TextColor, style = MamiType.body, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(2.dp))
+            Text(body, color = SubColor, style = MamiType.small)
         }
     }
 }
@@ -409,25 +418,25 @@ fun OnboardRow(emoji: String, title: String, body: String) {
 // "תיקייה" מתקפלת בהגדרות: כותרת לחיצה שפותחת/סוגרת קבוצת הגדרות, כדי שההגדרות
 // יהיו מסודרות בקבוצות (תיקייה בתוך תיקייה) במקום רשימה ארוכה אחת. סגורה כברירת
 // מחדל כדי שהמסך יהיה נקי; לחיצה פותחת את הקבוצה.
-// מחברים מובנים מוכנים של מאמי: (שם, הוראות, אימוג'י). הוראות בלבד - עובדים מיד בלי URL/מפתח.
+// מחברים מובנים מוכנים של מאמי: (שם, הוראות, אימוג'י ישן שכבר לא מוצג). הוראות בלבד - עובדים מיד בלי URL/מפתח.
 val MAMI_PRESET_SKILLS: List<Triple<String, String, String>> = listOf(
-    Triple("מורה פרטי", "כשהמשתמש שואל שאלת לימוד או מבקש הסבר, הסבירי בסבלנות ובצעדים קטנים, עם דוגמה פשוטה, ובסוף שאלי שאלה קצרה כדי לוודא שהבין. התאימי את הרמה לגיל/רמת הידע.", "📚"),
-    Triple("עורך לשוני", "כשמבקשים לבדוק או לשפר טקסט בעברית, תקני שגיאות כתיב, פיסוק ותחביר, שפרי ניסוח, ושמרי על המשמעות והטון המקוריים. החזירי את הגרסה המתוקנת, ואם צריך ציַני בקצרה מה שונה.", "✏️"),
-    Triple("שף אישי", "כשמבקשים מתכון או רעיון לארוחה, הציעי מתכון ברור עם רשימת מרכיבים וכמויות ושלבי הכנה ממוספרים. התחשבי במה שיש במקרר אם צוין, ובמגבלות תזונה אם הוזכרו.", "🍳"),
-    Triple("מתכנן טיולים", "כשמבקשים לתכנן טיול או יום בילוי, בני מסלול מסודר לפי שעות/ימים עם אתרים, זמני נסיעה משוערים והמלצות. שאלי על תקציב והעדפות אם חסר מידע.", "🗺️"),
-    Triple("מאמן פרודוקטיביות", "כשמבקשים עזרה בארגון זמן/משימות, עזרי לפרק מטרה גדולה לצעדים קטנים, להגדיר סדר עדיפויות, ולהציע לוח זמנים ריאלי. היי מעודדת ולא שיפוטית.", "✅"),
-    Triple("מורה לאנגלית", "כשמבקשים לתרגל אנגלית, נהלי שיחה פשוטה באנגלית ברמה המתאימה, תקני טעויות בעדינות עם ההסבר בעברית, ולמדי מילים חדשות בהקשר.", "🗣️"),
-    Triple("מסכם פגישות", "כשנותנים לך טקסט של פגישה/שיחה/הודעות, סכמי לנקודות עיקריות קצרות, החלטות שהתקבלו, ומשימות להמשך (מי אחראי ועד מתי אם צוין).", "📝"),
-    Triple("יועץ קריירה", "כשמבקשים עזרה בקורות חיים, ראיון עבודה או החלטות קריירה, תני עצות מעשיות וממוקדות, נסחי יחד ניסוחים חזקים, והתבססי על מה שהמשתמש מספר על עצמו.", "💼"),
-    Triple("עוזר קניות", "כשמבקשים עזרה בקנייה, עזרי להשוות אפשרויות לפי מחיר, איכות וצרכים, בני רשימות קניות מסודרות, והציעי שאלות שכדאי לבדוק לפני קנייה. אל תמציאי מחירים - אם צריך מחיר עדכני, הציעי חיפוש.", "🛒"),
-    Triple("מומחה טכנולוגיה", "כשמבקשים עזרה טכנית (טלפון, מחשב, אפליקציות, הגדרות), הסבירי בצעדים ברורים וממוספרים, בשפה פשוטה בלי ז'רגון מיותר, ובדקי בסוף אם זה פתר את הבעיה.", "💻"),
-    Triple("כותב שיווקי", "כשמבקשים טקסט שיווקי/פרסומי (פוסט, מודעה, כותרת, תיאור מוצר), כתבי כמה גרסאות קצרות וקולעות, עם קריאה לפעולה ברורה, בטון שמתאים לקהל היעד.", "📣"),
-    Triple("מספר סיפורים", "כשמבקשים סיפור (במיוחד לילדים), חברי סיפור קצר, חיובי ומרתק, עם מוסר השכל עדין אם מתאים, בשפה שמתאימה לגיל. שאלי אם רוצים המשך.", "📖"),
-    Triple("יועץ משפטי", "כששואלים שאלה משפטית, הסבירי בשפה פשוטה את העקרונות, הזכויות והאפשרויות הרלוונטיות, ומה בדרך כלל עושים במצב כזה. התייחסי לכך שחוקים משתנים בין מדינות. חשוב: בסוף כל תשובה ציַני שזה מידע כללי בלבד ולא ייעוץ משפטי, ושלמקרה אמיתי כדאי להתייעץ עם עורך דין מוסמך.", "⚖️"),
-    Triple("יועץ מס", "כששואלים על מיסים (מס הכנסה, מע\"מ, ניכויים, דוחות), הסבירי את העקרונות והחישובים בצורה ברורה עם דוגמה. ציַני שכללי המס תלויים במדינה ובשנה. חשוב: בסוף ציַני שזה מידע כללי ולא ייעוץ מס, ושכדאי לאמת מול רואה חשבון/יועץ מס מוסמך או רשות המסים.", "🧾"),
-    Triple("יועץ ביטוח", "כששואלים על ביטוח (בריאות, רכב, דירה, חיים, פנסיה), הסבירי את סוגי הכיסוי, מה חשוב לבדוק בפוליסה, ואיך להשוות הצעות. אל תמציאי מחירים או תנאים. חשוב: בסוף ציַני שזה מידע כללי ולא ייעוץ ביטוחי, ושכדאי לבדוק מול סוכן/יועץ ביטוח מורשה.", "🛡️"),
-    Triple("יועץ משכנתאות", "כששואלים על משכנתא (מסלולים, ריבית, החזר חודשי, מִחזור), הסבירי את המושגים והשיקולים בצורה פשוטה, ועזרי להבין מה משפיע על ההחזר. אל תמציאי ריביות עדכניות - הציעי לבדוק מול הבנק. חשוב: בסוף ציַני שזה מידע כללי ולא ייעוץ פיננסי, ושכדאי להתייעץ עם יועץ משכנתאות מוסמך.", "🏠"),
-    Triple("יועץ פיננסי", "כששואלים על ניהול כסף, חיסכון, תקציב משפחתי או חובות, עזרי לבנות תמונה ברורה ותוכנית מעשית בצעדים. אל תמליצי על השקעות ספציפיות ואל תבטיחי תשואות. חשוב: בסוף ציַני שזה מידע כללי ולא ייעוץ השקעות, ושלהחלטות גדולות כדאי יועץ פיננסי מוסמך.", "💰")
+    Triple("מורה פרטי", "כשהמשתמש שואל שאלת לימוד או מבקש הסבר, הסבירי בסבלנות ובצעדים קטנים, עם דוגמה פשוטה, ובסוף שאלי שאלה קצרה כדי לוודא שהבין. התאימי את הרמה לגיל/רמת הידע.", ""),
+    Triple("עורך לשוני", "כשמבקשים לבדוק או לשפר טקסט בעברית, תקני שגיאות כתיב, פיסוק ותחביר, שפרי ניסוח, ושמרי על המשמעות והטון המקוריים. החזירי את הגרסה המתוקנת, ואם צריך ציַני בקצרה מה שונה.", ""),
+    Triple("שף אישי", "כשמבקשים מתכון או רעיון לארוחה, הציעי מתכון ברור עם רשימת מרכיבים וכמויות ושלבי הכנה ממוספרים. התחשבי במה שיש במקרר אם צוין, ובמגבלות תזונה אם הוזכרו.", ""),
+    Triple("מתכנן טיולים", "כשמבקשים לתכנן טיול או יום בילוי, בני מסלול מסודר לפי שעות/ימים עם אתרים, זמני נסיעה משוערים והמלצות. שאלי על תקציב והעדפות אם חסר מידע.", ""),
+    Triple("מאמן פרודוקטיביות", "כשמבקשים עזרה בארגון זמן/משימות, עזרי לפרק מטרה גדולה לצעדים קטנים, להגדיר סדר עדיפויות, ולהציע לוח זמנים ריאלי. היי מעודדת ולא שיפוטית.", ""),
+    Triple("מורה לאנגלית", "כשמבקשים לתרגל אנגלית, נהלי שיחה פשוטה באנגלית ברמה המתאימה, תקני טעויות בעדינות עם ההסבר בעברית, ולמדי מילים חדשות בהקשר.", ""),
+    Triple("מסכם פגישות", "כשנותנים לך טקסט של פגישה/שיחה/הודעות, סכמי לנקודות עיקריות קצרות, החלטות שהתקבלו, ומשימות להמשך (מי אחראי ועד מתי אם צוין).", ""),
+    Triple("יועץ קריירה", "כשמבקשים עזרה בקורות חיים, ראיון עבודה או החלטות קריירה, תני עצות מעשיות וממוקדות, נסחי יחד ניסוחים חזקים, והתבססי על מה שהמשתמש מספר על עצמו.", ""),
+    Triple("עוזר קניות", "כשמבקשים עזרה בקנייה, עזרי להשוות אפשרויות לפי מחיר, איכות וצרכים, בני רשימות קניות מסודרות, והציעי שאלות שכדאי לבדוק לפני קנייה. אל תמציאי מחירים - אם צריך מחיר עדכני, הציעי חיפוש.", ""),
+    Triple("מומחה טכנולוגיה", "כשמבקשים עזרה טכנית (טלפון, מחשב, אפליקציות, הגדרות), הסבירי בצעדים ברורים וממוספרים, בשפה פשוטה בלי ז'רגון מיותר, ובדקי בסוף אם זה פתר את הבעיה.", ""),
+    Triple("כותב שיווקי", "כשמבקשים טקסט שיווקי/פרסומי (פוסט, מודעה, כותרת, תיאור מוצר), כתבי כמה גרסאות קצרות וקולעות, עם קריאה לפעולה ברורה, בטון שמתאים לקהל היעד.", ""),
+    Triple("מספר סיפורים", "כשמבקשים סיפור (במיוחד לילדים), חברי סיפור קצר, חיובי ומרתק, עם מוסר השכל עדין אם מתאים, בשפה שמתאימה לגיל. שאלי אם רוצים המשך.", ""),
+    Triple("יועץ משפטי", "כששואלים שאלה משפטית, הסבירי בשפה פשוטה את העקרונות, הזכויות והאפשרויות הרלוונטיות, ומה בדרך כלל עושים במצב כזה. התייחסי לכך שחוקים משתנים בין מדינות. חשוב: בסוף כל תשובה ציַני שזה מידע כללי בלבד ולא ייעוץ משפטי, ושלמקרה אמיתי כדאי להתייעץ עם עורך דין מוסמך.", ""),
+    Triple("יועץ מס", "כששואלים על מיסים (מס הכנסה, מע\"מ, ניכויים, דוחות), הסבירי את העקרונות והחישובים בצורה ברורה עם דוגמה. ציַני שכללי המס תלויים במדינה ובשנה. חשוב: בסוף ציַני שזה מידע כללי ולא ייעוץ מס, ושכדאי לאמת מול רואה חשבון/יועץ מס מוסמך או רשות המסים.", ""),
+    Triple("יועץ ביטוח", "כששואלים על ביטוח (בריאות, רכב, דירה, חיים, פנסיה), הסבירי את סוגי הכיסוי, מה חשוב לבדוק בפוליסה, ואיך להשוות הצעות. אל תמציאי מחירים או תנאים. חשוב: בסוף ציַני שזה מידע כללי ולא ייעוץ ביטוחי, ושכדאי לבדוק מול סוכן/יועץ ביטוח מורשה.", ""),
+    Triple("יועץ משכנתאות", "כששואלים על משכנתא (מסלולים, ריבית, החזר חודשי, מִחזור), הסבירי את המושגים והשיקולים בצורה פשוטה, ועזרי להבין מה משפיע על ההחזר. אל תמציאי ריביות עדכניות - הציעי לבדוק מול הבנק. חשוב: בסוף ציַני שזה מידע כללי ולא ייעוץ פיננסי, ושכדאי להתייעץ עם יועץ משכנתאות מוסמך.", ""),
+    Triple("יועץ פיננסי", "כששואלים על ניהול כסף, חיסכון, תקציב משפחתי או חובות, עזרי לבנות תמונה ברורה ותוכנית מעשית בצעדים. אל תמליצי על השקעות ספציפיות ואל תבטיחי תשואות. חשוב: בסוף ציַני שזה מידע כללי ולא ייעוץ השקעות, ושלהחלטות גדולות כדאי יועץ פיננסי מוסמך.", "")
 )
 
 // קטגוריית הגדרות כ"דף": כשאף קטגוריה לא נבחרה (selected==null) מוצגת שורת תפריט שנכנסת לדף
@@ -435,18 +444,18 @@ val MAMI_PRESET_SKILLS: List<Triple<String, String, String>> = listOf(
 @Composable
 fun SettingsFolder(title: String, selected: String?, onSelect: (String?) -> Unit, content: @Composable () -> Unit) {
     if (selected == null) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(SurfaceColor)
+                .heightIn(min = 56.dp)
+                .quietSurface(SurfaceColor, CardShape)
                 .clickable { onSelect(title) }
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text("‹", color = AccentColor, fontSize = 20.sp)
+            Text(title, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
+            LineIcon(MamiIcons.Forward, tint = MutedColor, size = 18.dp)
         }
     } else if (selected == title) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -744,7 +753,7 @@ fun MamiScreen() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val acc = googleAccountFromResult(result.data)
-        if (acc != null) addMsg(false, "חיברתי את חשבון הגוגל: " + (acc.email ?: "") + " ✅ עכשיו אפשר לבקש ממני דברים ב-Drive, Gmail, היומן ואנשי הקשר.")
+        if (acc != null) addMsg(false, "חיברתי את חשבון הגוגל: " + (acc.email ?: "") + ". עכשיו אפשר לבקש ממני דברים ב-Drive, Gmail, היומן ואנשי הקשר.")
         else addMsg(false, "ההתחברות לגוגל לא הושלמה. אפשר לנסות שוב - פשוט תגיד/י \"תחברי גוגל\".")
     }
 
@@ -761,7 +770,7 @@ fun MamiScreen() {
                     status = ""
                     val res = if (code != null)
                         "קוד החיבור שלך: $code\n\nפתח/י את הבוט של מאמי בטלגרם ושלח/י לו:\n/link $code\n\n" +
-                        "הקוד תקף ל-10 דקות. אחרי החיבור אני אכיר אותך ואזכור את מה שחשוב לך גם בטלגרם 💙"
+                        "הקוד תקף ל-10 דקות. אחרי החיבור אני אכיר אותך ואזכור את מה שחשוב לך גם בטלגרם"
                     else
                         "כרגע החיבור לטלגרם לא זמין (השרת עדיין לא מוכן לכך). אפשר לנסות שוב בהמשך."
                     addMsg(false, res)
@@ -820,7 +829,7 @@ fun MamiScreen() {
                     skills = skills + Skill(System.currentTimeMillis(), a.query, a.text, url, a.app.trim())
                     saveSkills(dataPrefs, skills)
                     if (url.isNotBlank())
-                        "חיברתי את המחבר \"" + a.query + "\" ✅ עכשיו אפשר להפעיל אותו ישירות מהצ'ט (פשוט תבקש ממני)."
+                        "חיברתי את המחבר \"" + a.query + "\". עכשיו אפשר להפעיל אותו ישירות מהצ'ט (פשוט תבקש ממני)."
                     else "הוספתי את הסקיל \"" + a.query + "\""
                 }
             }
@@ -832,25 +841,25 @@ fun MamiScreen() {
                 } else when (svc.kind) {
                     "oauth-google" -> {
                         mainHandler.post { googleConnectLauncher.launch(googleSignInIntent(context)) }
-                        "פותחת לך עכשיו את חלון ההתחברות של גוגל 📩 בחר/י חשבון ואשר/י, ואחבר את Drive, Gmail, היומן ואנשי הקשר."
+                        "פותחת לך עכשיו את חלון ההתחברות של גוגל. אחרי בחירת חשבון ואישור, אחבר את Drive, Gmail, היומן ואנשי הקשר."
                     }
                     "oauth-other" -> svc.display + " מתחבר דרך ההתחברות של עצמו (OAuth), לא עם טוקן פשוט" + (if (svc.note.isNotBlank()) " - " + svc.note else "") + ". בגלל זה אי אפשר לחבר אותו אוטומטית מהצ'ט, וחשוב לי להגיד לך את זה ביושר. אפשר להשתמש בו דרך המחבר של Claude; במאמי נוכל להוסיף תמיכה מלאה בהמשך."
                     "builtin-github" ->
                         if (token.isNotEmpty()) {
                             saveApiKey(prefs, token, "github_token"); savedGithubKey = token
-                            "חיברתי את GitHub ✅ עכשיו אפשר לבקש ממני ריפוזיטוריז, קוד, issues וקומיטים ישר מהצ'ט."
+                            "חיברתי את GitHub. עכשיו אפשר לבקש ממני ריפוזיטוריז, קוד, issues וקומיטים ישר מהצ'ט."
                         } else svc.howto()
                     "builtin-telegram" ->
                         if (token.isNotEmpty()) {
                             saveApiKey(prefs, token, "telegram_token"); savedTelegramKey = token
-                            "חיברתי את טלגרם ✅"
+                            "חיברתי את טלגרם"
                         } else svc.howto()
                     else ->
                         if (token.isNotEmpty()) {
                             skills = skills + Skill(System.currentTimeMillis(), svc.display,
                                 "מחבר " + svc.display + " (חובר מהצ'ט)", svc.apiBase, svc.authWith(token))
                             saveSkills(dataPrefs, skills)
-                            "חיברתי את " + svc.display + " והטוקן נשמר מוצפן ✅ עכשיו אפשר לבקש ממני פעולות שלו ישר בצ'ט - אני אפנה ל-API שלו עם הטוקן אוטומטית (לפעולה שמשנה/כספים אבקש אישור). אם משהו לא מסתדר בפעולה מסוימת, נכייל יחד."
+                            "חיברתי את " + svc.display + " והטוקן נשמר מוצפן. עכשיו אפשר לבקש ממני פעולות שלו ישר בצ'ט - אני אפנה ל-API שלו עם הטוקן אוטומטית (לפעולה שמשנה/כספים אבקש אישור). אם משהו לא מסתדר בפעולה מסוימת, נכייל יחד."
                         } else svc.howto()
                 }
             }
@@ -866,7 +875,7 @@ fun MamiScreen() {
             "show_map" -> {
                 val q = a.query.ifBlank { a.text.ifBlank { a.contact } }.trim()
                 if (q.isBlank()) "לא הבנתי איזה מקום להראות על המפה"
-                else { addRichMsg(a.text.ifBlank { "📍 $q" }, mapQuery = q); "" }
+                else { addRichMsg(a.text.ifBlank { "$q" }, mapQuery = q); "" }
             }
             "show_image" -> {
                 val src = a.url.ifBlank { a.query }.trim()
@@ -1075,7 +1084,7 @@ fun MamiScreen() {
         }
         val ask = macro?.command ?: clean.ifBlank { "מה יש בקובץ הזה?" }
         val displayText = if (attFile != null) {
-            (if (clean.isBlank()) "📎 $attName" else "$clean\n📎 $attName")
+            (if (clean.isBlank()) "$attName" else "$clean\n$attName")
         } else clean
         val hist = messages.takeLast(20)
         addMsg(true, displayText)
@@ -1160,7 +1169,7 @@ fun MamiScreen() {
                         "הרצתי בשבילך את הכלים והנה התוצאות:\n" + lines.joinToString("\n\n") + "\n\n" +
                         "חשוב: התוצאות האלה הן אמיתיות וטריות - נשלפו ממקורות חיים ברגע זה (מנועי חדשות כמו Google News, חיפוש רשת, מזג אוויר, בורסה, יוטיוב, GitHub וכו'). " +
                         "הציגי אותן בביטחון ובאופן ישיר כמידע עדכני. אל תוסיפי הסתייגויות כמו \"אני לא יכולה לאמת\" או \"ייתכן שהמידע לא מעודכן\" - המידע הזה כן מעודכן והבאת אותו בעצמך עכשיו. " +
-                        "רק אל תמציאי פרטים שלא מופיעים בתוצאות. את יכולה (ורצוי) לעצב את התשובה יפה: כותרות עם **מודגש**, תבליטים, ואמוג'ים מתאימים. " +
+                        "רק אל תמציאי פרטים שלא מופיעים בתוצאות. את יכולה (ורצוי) לעצב את התשובה יפה: כותרות עם **מודגש** ותבליטים, בלי אמוג'ים. " +
                         "אם יש מספיק מידע כדי לענות - החזירי say סופי ומלא בלי actions נוספים. " +
                         "אם צריך עוד כלי - החזירי עוד action אחד."
                     raw = askAI(hist, followup, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
@@ -1686,7 +1695,7 @@ fun MamiScreen() {
                         val f = saveCodeFile(act.query.ifBlank { "code" }, act.text.ifBlank { ask })
                         extras.add(
                             if (f == null) "לא הצלחתי לשמור את הקוד"
-                            else "שמרתי את הקוד בקובץ \"" + f.name + "\" בתיקיית Documents/Mami ✅"
+                            else "שמרתי את הקוד בקובץ \"" + f.name + "\" בתיקיית Documents/Mami"
                         )
                     }
                     "set_wallpaper" -> wallpaperPrompt = act.query.ifBlank { act.text }
@@ -2033,8 +2042,8 @@ fun MamiScreen() {
                                 addMsg(
                                     false,
                                     if (!desc.isNullOrBlank())
-                                        "יצרתי תמונה בהשראת התמונה שלך ושמרתי ב-Pictures/Mami 🎨 (זו יצירת AI בהשראת התמונה, לא צילום של האדם עצמו.)"
-                                    else "התמונה מוכנה ונשמרה בתיקיית Pictures/Mami 🎨"
+                                        "יצרתי תמונה בהשראת התמונה שלך ושמרתי ב-Pictures/Mami (זו יצירת AI בהשראת התמונה, לא צילום של האדם עצמו.)"
+                                    else "התמונה מוכנה ונשמרה בתיקיית Pictures/Mami"
                                 )
                             }
                         }
@@ -2073,8 +2082,8 @@ fun MamiScreen() {
                                     addMsg(
                                         false,
                                         if (approximated)
-                                            "ערכתי ושמרתי ב-Pictures/Mami 🎨 (עשיתי זאת ביצירה מחדש לפי התמונה וההוראה - לעריכה מדויקת יותר ששומרת על התמונה המקורית צריך מפתח NVIDIA)."
-                                        else "ערכתי את התמונה ושמרתי ב-Pictures/Mami 🎨"
+                                            "ערכתי ושמרתי ב-Pictures/Mami (עשיתי זאת ביצירה מחדש לפי התמונה וההוראה - לעריכה מדויקת יותר ששומרת על התמונה המקורית צריך מפתח NVIDIA)."
+                                        else "ערכתי את התמונה ושמרתי ב-Pictures/Mami"
                                     )
                                 }
                             }
@@ -2360,7 +2369,7 @@ fun MamiScreen() {
                             status = ""
                             when {
                                 f == null -> addMsg(false, "לא הצלחתי ליצור תמונה לטפט כרגע.")
-                                ok -> { genImage = f; addMsg(false, "הגדרתי טפט חדש 🎨") }
+                                ok -> { genImage = f; addMsg(false, "הגדרתי טפט חדש") }
                                 else -> addMsg(false, "יצרתי את התמונה אבל לא הצלחתי להגדיר אותה כטפט.")
                             }
                         }
@@ -2592,7 +2601,7 @@ fun MamiScreen() {
                             val saved = try { saveCodeFile("מחקר_" + topic.take(30), report) } catch (e: Exception) { null }
                             mainHandler.post {
                                 status = ""
-                                addMsg(false, report + (if (saved != null) "\n\n📄 שמרתי את הדוח בקובץ \"" + saved.name + "\" בתיקיית Documents/Mami" else ""))
+                                addMsg(false, report + (if (saved != null) "\n\nשמרתי את הדוח בקובץ \"" + saved.name + "\" בתיקיית Documents/Mami" else ""))
                             }
                         } catch (e: Exception) {
                             mainHandler.post {
@@ -2905,7 +2914,7 @@ fun MamiScreen() {
                         }
                         else -> {
                             genImage = cm.first
-                            addMsg(false, "הנה התמונה מהמחבר (נשמרה ב-Pictures/Mami) 🖼️")
+                            addMsg(false, "הנה התמונה מהמחבר (נשמרה ב-Pictures/Mami)")
                         }
                     }
                 }
@@ -3367,159 +3376,139 @@ fun MamiScreen() {
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 drawerContent = {
-                    ModalDrawerSheet(drawerContainerColor = SurfaceColor) {
+                    ModalDrawerSheet(drawerContainerColor = DeepColor, drawerShape = RoundedCornerShape(0.dp)) {
                         Column(modifier = Modifier.fillMaxHeight().padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OrbDot(30.dp)
-                                Spacer(Modifier.width(10.dp))
-                                Text("מאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                                VoiceMark(20.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Text("מאמי", color = TextColor, style = MamiType.title)
                             }
                             Spacer(Modifier.height(16.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(BubbleColor)
+                                    .height(40.dp)
+                                    .quietSurface(SurfaceColor, ControlShape)
                                     .clickable {
                                         newChat()
                                         scope.launch { drawerState.close() }
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                PlusIcon(TextColor)
+                                LineIcon(MamiIcons.Plus, tint = SubColor, size = 18.dp)
                                 Spacer(Modifier.width(12.dp))
-                                Text("שיחה חדשה", color = TextColor, fontSize = 16.sp)
+                                Text("שיחה חדשה", color = TextColor, style = MamiType.small)
                             }
-                            Spacer(Modifier.height(16.dp))
-                            Text("היסטוריה", color = SubColor, fontSize = 13.sp)
+                            Spacer(Modifier.height(24.dp))
+                            Text("היסטוריה", color = MutedColor, style = MamiType.caption, modifier = Modifier.padding(horizontal = 12.dp))
                             Spacer(Modifier.height(8.dp))
                             LazyColumn(modifier = Modifier.weight(1f)) {
                                 items(convs, key = { it.id }) { c ->
+                                    val active = c.id == currentId
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(if (c.id == currentId) BubbleColor else Color.Transparent)
+                                            .padding(vertical = 1.dp)
+                                            .height(36.dp)
+                                            .clip(ControlShape)
+                                            .background(if (active) SurfaceColor else Color.Transparent)
                                             .clickable {
                                                 currentId = c.id
                                                 messages = c.msgs
                                                 pending = emptyList()
                                                 scope.launch { drawerState.close() }
                                             }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            .padding(start = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             c.title,
-                                            color = TextColor,
-                                            fontSize = 15.sp,
+                                            color = if (active) TextColor else SubColor,
+                                            style = MamiType.small,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Text(
-                                            "✕",
-                                            color = SubColor,
-                                            fontSize = 16.sp,
-                                            modifier = Modifier
-                                                .clickable {
-                                                    convs = convs.filter { it.id != c.id }
-                                                    saveConvs(dataPrefs, convs)
-                                                    if (c.id == currentId) newChat()
-                                                }
-                                                .padding(start = 8.dp)
-                                        )
+                                        IconTap(MamiIcons.Close, "מחיקת השיחה", tint = MutedColor, touch = 36.dp, iconSize = 16.dp) {
+                                            convs = convs.filter { it.id != c.id }
+                                            saveConvs(dataPrefs, convs)
+                                            if (c.id == currentId) newChat()
+                                        }
                                     }
                                 }
                             }
-                            Text(
-                                "⚙  הגדרות וזיכרון",
-                                color = TextColor,
-                                fontSize = 16.sp,
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(40.dp)
+                                    .clip(ControlShape)
                                     .clickable {
                                         showSettings = true
                                         scope.launch { drawerState.close() }
                                     }
-                                    .padding(vertical = 12.dp)
-                            )
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                LineIcon(MamiIcons.Settings, tint = SubColor, size = 18.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Text("הגדרות וזיכרון", color = TextColor, style = MamiType.small)
+                            }
                         }
                     }
                 }
             ) {
                 Column(modifier = Modifier.fillMaxSize().background(mamiBackgroundBrush())) {
                     val orbMode = if (listening) 1 else if (status.isNotBlank()) 2 else 0
+                    // סרגל עליון שקט: תפריט, שם (וחשבון), שיחה חדשה, וכפתור החשבון/הגדרות.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                            .glassSurface(
-                                SurfaceGlass,
-                                alpha = if (MamiTheme.light) 0.78f else 0.68f,
-                                shape = RoundedCornerShape(26.dp)
-                            )
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .height(56.dp)
+                            .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        IconTap(MamiIcons.Menu, "היסטוריה ותפריט", tint = TextColor) { scope.launch { drawerState.open() } }
+                        Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                            Text("מאמי", color = TextColor, style = MamiType.title)
+                            if (accountEmail.isNotBlank()) {
+                                Text(accountEmail, color = MutedColor, style = MamiType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        IconTap(MamiIcons.Plus, "שיחה חדשה", tint = TextColor) { newChat() }
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .padding(start = 4.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
-                                .springyTap { showSettings = true },
+                                .background(RaisedColor)
+                                .springyTap(label = "הגדרות") { showSettings = true },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 (accountEmail.ifBlank { "מאמי" }).trim().take(1).uppercase(),
-                                color = Color.White,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold
+                                color = TextColor,
+                                style = MamiType.small,
+                                fontWeight = FontWeight.Medium
                             )
                         }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("מאמי", color = TextColor, style = MamiType.title)
-                                Text(" ▾", color = SubColor, fontSize = 12.sp)
-                            }
-                            if (accountEmail.isNotBlank()) {
-                                Text(accountEmail, color = SubColor, fontSize = 11.sp, maxLines = 1)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .springyTap { newChat() },
-                            contentAlignment = Alignment.Center
-                        ) { PlusIcon(TextColor) }
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .springyTap { scope.launch { drawerState.open() } },
-                            contentAlignment = Alignment.Center
-                        ) { MenuIcon(TextColor) }
                     }
 
                     if (speedyTasks.isNotEmpty()) {
                         Row(
                             modifier = Modifier
-                                .padding(horizontal = 16.dp, vertical = 2.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(SurfaceColor)
-                                .border(1.dp, Brush.linearGradient(listOf(OrbViolet, OrbAqua)), RoundedCornerShape(20.dp))
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .height(36.dp)
+                                .quietSurface(SurfaceColor, ControlShape)
                                 .clickable { showSpeedy = true }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("⚡", fontSize = 14.sp)
+                            LineIcon(MamiIcons.Hourglass, tint = AccentColor, size = 16.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("מאמי מחכה בשבילך (" + speedyTasks.size + ")", color = TextColor, fontSize = 14.sp)
+                            Text("מאמי מחכה בשבילך", color = TextColor, style = MamiType.small)
+                            Spacer(Modifier.width(8.dp))
+                            Text(speedyTasks.size.toString(), color = MutedColor, style = MamiType.caption.copy(fontFeatureSettings = "tnum"))
                         }
                     }
 
@@ -3546,10 +3535,9 @@ fun MamiScreen() {
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(SurfaceColor)
-                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-                                .padding(12.dp)
+                                .fillMaxWidth()
+                                .quietSurface(SurfaceColor, CardShape)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
                             if (gb != null) {
                                 Image(
@@ -3560,9 +3548,9 @@ fun MamiScreen() {
                                 )
                             }
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                                TextButton(onClick = { fileView = gi }) { Text("ערוך", color = AccentColor) }
-                                TextButton(onClick = { shareFile(context, gi) }) { Text("שתף", color = AccentColor) }
-                                TextButton(onClick = { genImage = null }) { Text("סגור", color = SubColor) }
+                                TextButton(onClick = { fileView = gi }) { Text("עריכה", color = TextColor) }
+                                TextButton(onClick = { shareFile(context, gi) }) { Text("שיתוף", color = TextColor) }
+                                TextButton(onClick = { genImage = null }) { Text("סגירה", color = SubColor) }
                             }
                         }
                     }
@@ -3572,16 +3560,19 @@ fun MamiScreen() {
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(SurfaceColor)
-                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-                                .padding(12.dp)
+                                .fillMaxWidth()
+                                .quietSurface(SurfaceColor, CardShape)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Text("📄 " + gd.name, color = TextColor, fontSize = 14.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LineIcon(MamiIcons.FileText, size = 18.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(gd.name, color = TextColor, style = MamiType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                                TextButton(onClick = { fileView = gd }) { Text("פתח", color = AccentColor) }
-                                TextButton(onClick = { shareFile(context, gd) }) { Text("שתף", color = AccentColor) }
-                                TextButton(onClick = { genDoc = null }) { Text("סגור", color = SubColor) }
+                                TextButton(onClick = { fileView = gd }) { Text("פתיחה", color = TextColor) }
+                                TextButton(onClick = { shareFile(context, gd) }) { Text("שיתוף", color = TextColor) }
+                                TextButton(onClick = { genDoc = null }) { Text("סגירה", color = SubColor) }
                             }
                         }
                     }
@@ -3591,16 +3582,19 @@ fun MamiScreen() {
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(SurfaceColor)
-                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-                                .padding(12.dp)
+                                .fillMaxWidth()
+                                .quietSurface(SurfaceColor, CardShape)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Text("📊 " + gsh.name, color = TextColor, fontSize = 14.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LineIcon(MamiIcons.Sheet, size = 18.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(gsh.name, color = TextColor, style = MamiType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                                TextButton(onClick = { fileView = gsh }) { Text("פתח", color = AccentColor) }
-                                TextButton(onClick = { shareFile(context, gsh) }) { Text("שתף", color = AccentColor) }
-                                TextButton(onClick = { genSheet = null }) { Text("סגור", color = SubColor) }
+                                TextButton(onClick = { fileView = gsh }) { Text("פתיחה", color = TextColor) }
+                                TextButton(onClick = { shareFile(context, gsh) }) { Text("שיתוף", color = TextColor) }
+                                TextButton(onClick = { genSheet = null }) { Text("סגירה", color = SubColor) }
                             }
                         }
                     }
@@ -3610,16 +3604,19 @@ fun MamiScreen() {
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(SurfaceColor)
-                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-                                .padding(12.dp)
+                                .fillMaxWidth()
+                                .quietSurface(SurfaceColor, CardShape)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Text("🌐 " + gst.name, color = TextColor, fontSize = 14.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LineIcon(MamiIcons.Globe, size = 18.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(gst.name, color = TextColor, style = MamiType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                                TextButton(onClick = { browserUrl = "file://" + gst.absolutePath }) { Text("פתח", color = AccentColor) }
-                                TextButton(onClick = { shareFile(context, gst) }) { Text("שתף", color = AccentColor) }
-                                TextButton(onClick = { genSite = null }) { Text("סגור", color = SubColor) }
+                                TextButton(onClick = { browserUrl = "file://" + gst.absolutePath }) { Text("פתיחה", color = TextColor) }
+                                TextButton(onClick = { shareFile(context, gst) }) { Text("שיתוף", color = TextColor) }
+                                TextButton(onClick = { genSite = null }) { Text("סגירה", color = SubColor) }
                             }
                         }
                     }
@@ -3629,85 +3626,62 @@ fun MamiScreen() {
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(SurfaceColor)
-                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-                                .padding(12.dp)
+                                .fillMaxWidth()
+                                .quietSurface(SurfaceColor, CardShape)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Text("טקסט מהתמונה:", color = SubColor, fontSize = 12.sp)
-                            Text(et, color = TextColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                            Text("טקסט מהתמונה", color = MutedColor, style = MamiType.caption)
+                            Text(et, color = TextColor, style = MamiType.small, modifier = Modifier.padding(top = 4.dp))
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                 TextButton(onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("טקסט מתמונה", et))
                                     addMsg(false, "העתקתי ללוח")
-                                }) { Text("העתק", color = AccentColor) }
-                                TextButton(onClick = { extractedText = "" }) { Text("סגור", color = SubColor) }
+                                }) { Text("העתקה", color = TextColor) }
+                                TextButton(onClick = { extractedText = "" }) { Text("סגירה", color = SubColor) }
                             }
                         }
                     }
 
                     if (messages.isEmpty()) {
+                        // מסך פתיחה של שיחה: הסימן של מאמי (גל הקול), כותרת שאומרת מה היא
+                        // עושה, ורשימת הצעות אמיתיות שנשלחות בלחיצה אחת.
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 24.dp),
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            MamiOrb(if (MamiTheme.compact) 120.dp else 170.dp, orbMode)
-                            Spacer(Modifier.height(18.dp))
-                            Text(
-                                greetingText.ifBlank { greeting() },
-                                style = TextStyle(
-                                    brush = Brush.linearGradient(listOf(OrbViolet, OrbRose, OrbAqua)),
-                                    fontSize = 44.sp,
-                                    lineHeight = 48.sp,
-                                    letterSpacing = (-1).sp,
-                                    fontWeight = FontWeight.Light
-                                )
-                            )
-                            Text("מה עושים עכשיו?", color = SubColor, style = MamiType.body)
-                            Spacer(Modifier.height(14.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .glassSurface(SurfaceGlass, alpha = 0.9f, shape = RoundedCornerShape(20.dp), elevated = false)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text("שיחה", color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .border(1.dp, SubColor.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
-                                        .clickable { addMsg(false, "מצב \"משימה\" עדיין לא זמין במאמי") }
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text("משימה", color = SubColor, fontSize = 13.sp)
-                                }
-                            }
+                            VoiceMark(if (MamiTheme.compact) 32.dp else 44.dp, orbMode)
                             Spacer(Modifier.height(24.dp))
-                            // הצעות בסגנון Gemini: שורות ברוחב מלא, טקסט לצד אחד
-                            // וחץ עדין בקצה - נקי ובוגר, לא "בועות" ממורכזות.
-                            for (s2 in suggestions) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 5.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .glassSurface(SurfaceGlass, alpha = 0.9f, shape = RoundedCornerShape(18.dp), elevated = false)
-                                        .clickable { sendUserText(s2, false) }
-                                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(s2, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
-                                    Spacer(Modifier.width(10.dp))
-                                    Text("↗", color = SubColor.copy(alpha = 0.7f), fontSize = 16.sp)
+                            Text(
+                                greetingText.ifBlank { "מה לעשות בשבילך?" },
+                                color = TextColor,
+                                style = MamiType.display
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text("אפשר לדבר או לכתוב", color = SubColor, style = MamiType.body)
+                            Spacer(Modifier.height(24.dp))
+                            Column(modifier = Modifier.fillMaxWidth().quietSurface(SurfaceColor, CardShape)) {
+                                suggestions.forEachIndexed { i, s2 ->
+                                    if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Hairline))
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 52.dp)
+                                            .clickable { sendUserText(s2, false) }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(s2, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
+                                        Spacer(Modifier.width(12.dp))
+                                        LineIcon(MamiIcons.Forward, tint = MutedColor, size = 16.dp)
+                                    }
                                 }
                             }
+                            Spacer(Modifier.height(16.dp))
                         }
                     } else {
                         LazyColumn(
@@ -3744,7 +3718,7 @@ fun MamiScreen() {
                                                         if (token != null) driveCreateGoogleDoc(token, "מאמי - " + s.take(30), s) else null
                                                     } catch (e: Exception) { null }
                                                     mainHandler.post {
-                                                        addMsg(false, if (link != null) "נוצר מסמך ב-Google Docs ✓\n" + link else "לא הצלחתי לייצא ל-Docs. ודא שחיבור גוגל פעיל ושה-Drive API מופעל.")
+                                                        addMsg(false, if (link != null) "נוצר מסמך ב-Google Docs\n" + link else "לא הצלחתי לייצא ל-Docs. ודא שחיבור גוגל פעיל ושה-Drive API מופעל.")
                                                     }
                                                 }.start()
                                             }
@@ -3800,21 +3774,17 @@ fun MamiScreen() {
                     if (liveLine.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
                         ) {
-                            // עיגול מסתובב כשמאמי חושבת/עובדת (לא כשרק מציגים מה שנשמע)
+                            // גל הקול זז כשמאמי חושבת/עובדת (לא כשרק מציגים מה שנשמע)
                             if (!showingHeard) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = AccentColor
-                                )
-                                Spacer(Modifier.width(10.dp))
+                                VoiceMark(16.dp, mode = 2)
+                                Spacer(Modifier.width(12.dp))
                             }
                             Text(
                                 liveLine,
                                 color = SubColor,
-                                fontSize = 14.sp
+                                style = MamiType.small
                             )
                         }
                     }
@@ -3841,59 +3811,48 @@ fun MamiScreen() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(SurfaceColor)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .height(44.dp)
+                                .quietSurface(SurfaceColor, ControlShape)
+                                .padding(start = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("📎", fontSize = 16.sp)
+                            LineIcon(MamiIcons.Paperclip, size = 18.dp)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (attachBusy) "טוען קובץ..." else attachedName,
+                                if (attachBusy) "טוענת קובץ…" else attachedName,
                                 color = TextColor,
-                                fontSize = 13.sp,
+                                style = MamiType.small,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             if (!attachBusy) {
-                                Text(
-                                    "✕",
-                                    color = SubColor,
-                                    fontSize = 15.sp,
-                                    modifier = Modifier
-                                        .clickable {
-                                            attachedFile = null
-                                            attachedName = ""
-                                        }
-                                        .padding(6.dp)
-                                )
+                                IconTap(MamiIcons.Close, "הסרת הקובץ", tint = MutedColor, iconSize = 16.dp) {
+                                    attachedFile = null
+                                    attachedName = ""
+                                }
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
 
+                    // שורת הקלט: צירוף קובץ, שדה טקסט, ובצד - שיחה קולית רציפה + מיקרופון,
+                    // או כפתור שליחה כשיש טקסט. הפעולה הראשית היחידה בצבע ההדגשה היא שליחה.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .glassSurface(SurfaceGlass, alpha = if (MamiTheme.light) 0.86f else 0.78f, shape = RoundedCornerShape(32.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
+                            .quietSurface(SurfaceColor, RoundedCornerShape(24.dp))
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .springyTap { attachLauncher.launch("*/*") },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("📎", fontSize = 18.sp, color = SubColor)
-                        }
+                        IconTap(MamiIcons.Paperclip, "צירוף קובץ") { attachLauncher.launch("*/*") }
                         TextField(
                             value = input,
                             onValueChange = { input = it },
                             modifier = Modifier.weight(1f),
                             textStyle = MamiType.body.copy(color = TextColor),
-                            placeholder = { Text("שאל את מאמי", color = SubColor, style = MamiType.body) },
+                            placeholder = { Text("לבקש ממאמי", color = MutedColor, style = MamiType.body) },
                             maxLines = 4,
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
@@ -3905,33 +3864,24 @@ fun MamiScreen() {
                             )
                         )
                         if (input.isBlank() && attachedFile == null) {
-                            // כפתור לייב (שיחה קולית רציפה) + מיקרופון רגיל
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
-                                    .springyTap { liveStart() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("〜", fontSize = 20.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(Modifier.width(8.dp))
+                            // שיחה קולית רציפה (לייב) + מיקרופון רגיל
+                            IconTap(MamiIcons.Wave, "שיחה קולית רציפה", tint = TextColor) { liveStart() }
+                            Spacer(Modifier.width(4.dp))
                             MicBox(listening = listening) { micStart() }
                         } else {
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
-                                    .springyTap {
+                                    .background(AccentColor)
+                                    .springyTap(label = "שליחה") {
                                         val t = input
                                         input = ""
                                         focusManager.clearFocus()
                                         sendUserText(t, false)
                                     },
                                 contentAlignment = Alignment.Center
-                            ) { SendIcon(Color.White) }
+                            ) { SendIcon(OnAccent) }
                         }
                     }
                 }
@@ -3945,37 +3895,30 @@ fun MamiScreen() {
                     .background(BgColor)
                     .clickable(enabled = false) { }
                     .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(horizontal = 24.dp, vertical = 32.dp)
             ) {
+                Spacer(Modifier.height(32.dp))
+                VoiceMark(48.dp)
                 Spacer(Modifier.height(24.dp))
-                Box(
-                    modifier = Modifier.size(84.dp).clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(AccentColor, androidx.compose.ui.graphics.lerp(AccentColor, Color.White, 0.4f)))),
-                    contentAlignment = Alignment.Center
-                ) { Text("✦", color = OnAccent, fontSize = 44.sp) }
-                Spacer(Modifier.height(16.dp))
-                Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("העוזרת החכמה שלך לאנדרואיד", color = SubColor, fontSize = 15.sp)
-                Spacer(Modifier.height(22.dp))
-                OnboardRow("💬", "שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")
-                OnboardRow("📱", "אני גם עושה דברים בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות, תזכורות ועוד.")
-                OnboardRow("🎤", "דברי אליי", "לחיצה על המיקרופון, או מילת ההפעלה \"מאמי\". אפשר גם להקליד.")
-                OnboardRow("🔒", "הפרטיות שלך", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח - לא נשמרות על המכשיר בגלוי.")
-                OnboardRow("⚙️", "הרשאות לפי צורך", "חלק מהיכולות (כמו \"לראות\" ולפעול במסך) מבקשות הרשאת נגישות. תמיד תבחרי - שום דבר לא קורה בלי אישור.")
-                Spacer(Modifier.height(26.dp))
-                Box(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(AccentColor)
-                        .clickable {
-                            prefs.edit().putBoolean("onboarded", true).apply()
-                            showOnboarding = false
-                        }
-                        .padding(vertical = 15.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text("יאללה, בוא נתחיל", color = OnAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
-                Spacer(Modifier.height(10.dp))
-                Text("אפשר לשנות הכל אחר כך בהגדרות ⚙️", color = SubColor, fontSize = 12.sp)
+                Text("מאמי", color = TextColor, style = MamiType.display)
+                Spacer(Modifier.height(4.dp))
+                Text("עוזרת קולית בעברית שעושה דברים בטלפון בשבילך", color = SubColor, style = MamiType.body)
+                Spacer(Modifier.height(24.dp))
+                OnboardRow(MamiIcons.Message, "שאלות וידע", "תשובות, עצות, תרגום וחישובים בעברית.")
+                OnboardRow(MamiIcons.Keyboard, "פעולות בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות ותזכורות.")
+                OnboardRow(MamiIcons.Mic, "דיבור", "לחיצה על המיקרופון, או מילת ההפעלה \"היי מאמי\". אפשר גם להקליד.")
+                OnboardRow(MamiIcons.Lock, "פרטיות", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח ולא נשמרות על המכשיר בגלוי.")
+                OnboardRow(MamiIcons.Settings, "הרשאות לפי צורך", "חלק מהיכולות, כמו פעולה על המסך, מבקשות הרשאת נגישות. שום דבר לא קורה בלי אישור.")
+                Spacer(Modifier.height(32.dp))
+                MamiPrimaryButton(
+                    onClick = {
+                        prefs.edit().putBoolean("onboarded", true).apply()
+                        showOnboarding = false
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text("להתחיל", style = MamiType.body, fontWeight = FontWeight.Medium) }
+                Spacer(Modifier.height(12.dp))
+                Text("אפשר לשנות הכול אחר כך בהגדרות", color = MutedColor, style = MamiType.caption)
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -3988,39 +3931,31 @@ fun MamiScreen() {
                     .clickable(enabled = false) { }
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (settingsCat == null) {
-                        Text(
-                            "✕",
-                            color = TextColor,
-                            fontSize = 22.sp,
-                            modifier = Modifier.clickable { showSettings = false }.padding(12.dp)
-                        )
-                        Text("הגדרות", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        IconTap(MamiIcons.Close, "סגירת ההגדרות", tint = TextColor) { showSettings = false }
+                        Spacer(Modifier.width(8.dp))
+                        Text("הגדרות", color = TextColor, style = MamiType.title)
                     } else {
-                        Text(
-                            "›",
-                            color = TextColor,
-                            fontSize = 26.sp,
-                            modifier = Modifier.clickable { settingsCat = null }.padding(12.dp)
-                        )
-                        Text(settingsCat ?: "", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        IconTap(MamiIcons.Back, "חזרה", tint = TextColor) { settingsCat = null }
+                        Spacer(Modifier.width(8.dp))
+                        Text(settingsCat ?: "", color = TextColor, style = MamiType.title)
                     }
                 }
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = 16.dp)
                 ) {
                     SettingsFolder("חשבון ובינה מלאכותית", settingsCat, { settingsCat = it }) {
 
                     SectionTitle("חשבון")
                     if (accountEmail.isBlank()) {
                         Text("מחובר כאורח. כניסה עם מייל שומרת היסטוריה, זיכרון, כפתורים וסקילים נפרדים לכל חשבון, וגיבוי אוטומטי לתיקיית Documents/Mami.", color = TextColor, fontSize = 13.sp)
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = emailInput,
                             onValueChange = { emailInput = it },
@@ -4028,8 +3963,8 @@ fun MamiScreen() {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
+                        Spacer(Modifier.height(8.dp))
+                        MamiOutlinedButton(onClick = {
                             val m = emailInput.trim().lowercase()
                             if (m.contains("@") && m.contains(".")) {
                                 prefs.edit().putString("account_email", m).apply()
@@ -4039,16 +3974,16 @@ fun MamiScreen() {
                                 if (!hasAllFiles()) askAllFiles(context)
                             }
                         }) { Text("כניסה") }
-                        Text("אימות בקוד במייל והתחברות עם גוגל דורשים שרת, ויתווספו כשנחבר אותו.", fontSize = 12.sp, color = SubColor)
+                        Text("אימות בקוד במייל והתחברות עם גוגל דורשים שרת, ויתווספו כשנחבר אותו.", fontSize = 13.sp, color = SubColor)
                     } else {
                         Text(accountEmail, color = TextColor, fontSize = 14.sp)
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
+                        Spacer(Modifier.height(8.dp))
+                        MamiOutlinedButton(onClick = {
                             autoBackup()
                             prefs.edit().putString("account_email", "").apply()
                             accountEmail = ""
                             newChat()
-                        }) { Text("התנתק") }
+                        }) { Text("התנתקות") }
                     }
 
                     SectionTitle("מצב סוכן")
@@ -4060,10 +3995,10 @@ fun MamiScreen() {
 
                     SectionTitle("מחברים")
                     Text(
-                        "חברי את החשבונות שלך ומאמי תוכל לפעול בהם ממש כמו המחברים של Claude — בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי ממאמי בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",
-                        color = SubColor, fontSize = 11.sp
+                        "חברי את החשבונות שלך ומאמי תוכל לפעול בהם בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי ממאמי בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",
+                        color = SubColor, fontSize = 13.sp
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text("גוגל (דרייב · Gmail · יומן · אנשי קשר)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     var googleAccount by remember { mutableStateOf(googleSignedInAccount(context)) }
                     val googleSignInLauncher = rememberLauncherForActivityResult(
@@ -4073,28 +4008,28 @@ fun MamiScreen() {
                     }
                     if (googleAccount != null) {
                         Text("מחוברת עם: " + (googleAccount?.email ?: ""), color = TextColor, fontSize = 14.sp)
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
+                        Spacer(Modifier.height(8.dp))
+                        MamiOutlinedButton(onClick = {
                             googleSignOut(context)
                             googleAccount = null
                         }) { Text("התנתקות") }
 
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(16.dp))
                         Text("גיבוי ושחזור בענן", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(
                             "ההגדרות, הכפתורים, מה שמאמי זוכרת והשיחות נשמרים בתיקייה פרטית ונסתרת בדרייב של חשבון הגוגל הזה - לא בשרת שלנו, ולא גלוי בדרייב הרגיל שלך. הגיבוי קורה אוטומטית ברקע, ואחרי התקנה מחדש (עם אותו חשבון גוגל מחובר) מאמי משחזרת לבד את ההיסטוריה והזיכרון. הכפתורים כאן הם לגיבוי/שחזור ידני מיידי.",
                             color = SubColor,
-                            fontSize = 11.sp
+                            fontSize = 13.sp
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         if (cloudSyncBusy) {
                             Text("עובד...", color = SubColor, fontSize = 13.sp)
                         } else if (cloudSyncStatus.isNotBlank()) {
-                            Text(cloudSyncStatus, color = SubColor, fontSize = 12.sp)
+                            Text(cloudSyncStatus, color = SubColor, fontSize = 13.sp)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MamiOutlinedButton(onClick = {
                                 val acc = googleAccount
                                 if (acc != null) {
                                     cloudSyncBusy = true
@@ -4110,7 +4045,7 @@ fun MamiScreen() {
                                     }
                                 }
                             }) { Text("גיבוי לענן") }
-                            OutlinedButton(onClick = {
+                            MamiOutlinedButton(onClick = {
                                 val acc = googleAccount
                                 if (acc != null) {
                                     cloudSyncBusy = true
@@ -4130,12 +4065,12 @@ fun MamiScreen() {
                         }
                     } else {
                         Text(
-                            "לחצי להתחבר עם חשבון הגוגל שלך. אחרי זה מאמי תוכל לקרוא ולכתוב ביומן, ב-Gmail, ב-Drive ובאנשי הקשר שלך — בדיוק כמו מחבר ב-Claude.",
+                            "לחצי להתחבר עם חשבון הגוגל שלך. אחרי זה מאמי תוכל לקרוא ולכתוב ביומן, ב-Gmail, ב-Drive ובאנשי הקשר שלך.",
                             color = SubColor,
-                            fontSize = 11.sp
+                            fontSize = 13.sp
                         )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
+                        Spacer(Modifier.height(8.dp))
+                        MamiOutlinedButton(onClick = {
                             googleSignInLauncher.launch(googleSignInIntent(context))
                         }) { Text("התחברות לחשבון גוגל") }
                     }
@@ -4143,13 +4078,13 @@ fun MamiScreen() {
                     Spacer(Modifier.height(16.dp))
                     Text("GitHub", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        "חברי את מאמי ל-GitHub והיא תוכל לנהל אותו כמו קלוד: לראות ריפוזיטוריז, לקרוא קבצים וקוד, קומיטים ו-issues, לחפש, לפתוח issue ולשמור/לעדכן קבצים (קומיט). צריך טוקן אישי: נכנסים ל-github.com/settings/tokens, יוצרים Personal Access Token עם הרשאת repo, ומדביקים כאן.",
-                        color = SubColor, fontSize = 11.sp
+                        "חברי את מאמי ל-GitHub והיא תוכל לנהל אותו: לראות ריפוזיטוריז, לקרוא קבצים וקוד, קומיטים ו-issues, לחפש, לפתוח issue ולשמור/לעדכן קבצים (קומיט). צריך טוקן אישי: נכנסים ל-github.com/settings/tokens, יוצרים Personal Access Token עם הרשאת repo, ומדביקים כאן.",
+                        color = SubColor, fontSize = 13.sp
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (savedGithubKey.isBlank()) "לא מחוברת ל-GitHub" else "מחוברת ✓ (טוקן שמור ומוצפן)",
-                        color = if (savedGithubKey.isBlank()) SubColor else AccentColor, fontSize = 12.sp
+                        if (savedGithubKey.isBlank()) "לא מחובר" else "מחובר, הטוקן שמור מוצפן",
+                        color = if (savedGithubKey.isBlank()) SubColor else PositiveColor, fontSize = 13.sp
                     )
                     OutlinedTextField(
                         value = githubKeyInput,
@@ -4158,20 +4093,20 @@ fun MamiScreen() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MamiOutlinedButton(onClick = {
                             val cleaned = githubKeyInput.trim()
                             if (cleaned.isNotBlank()) {
                                 saveApiKey(prefs, cleaned, "github_token")
                                 savedGithubKey = cleaned
                                 githubKeyInput = ""
                             }
-                        }) { Text("חבר את GitHub") }
+                        }) { Text("חיבור GitHub") }
                         if (savedGithubKey.isNotBlank()) {
-                            OutlinedButton(onClick = {
+                            MamiOutlinedButton(onClick = {
                                 saveApiKey(prefs, "", "github_token")
                                 savedGithubKey = ""
-                            }) { Text("נתק") }
+                            }) { Text("ניתוק") }
                         }
                     }
 
@@ -4179,12 +4114,12 @@ fun MamiScreen() {
                     Text("טלגרם", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
                         "חברי את מאמי לטלגרם כדי לשלוח ולקרוא הודעות דרך בוט. איך: פותחים בטלגרם את @BotFather, שולחים /newbot, בוחרים שם, ומעתיקים את הטוקן שמתקבל - ומדביקים כאן. הערה: בוט יכול לשלוח רק למי שכבר כתב לו /start, או לערוצים/קבוצות שהוא חבר בהם.",
-                        color = SubColor, fontSize = 11.sp
+                        color = SubColor, fontSize = 13.sp
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (savedTelegramKey.isBlank()) "לא מחוברת לטלגרם" else "מחוברת ✓ (טוקן שמור ומוצפן)",
-                        color = if (savedTelegramKey.isBlank()) SubColor else AccentColor, fontSize = 12.sp
+                        if (savedTelegramKey.isBlank()) "לא מחובר" else "מחובר, הטוקן שמור מוצפן",
+                        color = if (savedTelegramKey.isBlank()) SubColor else PositiveColor, fontSize = 13.sp
                     )
                     OutlinedTextField(
                         value = telegramKeyInput,
@@ -4193,31 +4128,31 @@ fun MamiScreen() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MamiOutlinedButton(onClick = {
                             val cleaned = telegramKeyInput.trim()
                             if (cleaned.isNotBlank()) {
                                 saveApiKey(prefs, cleaned, "telegram_token")
                                 savedTelegramKey = cleaned
                                 telegramKeyInput = ""
                             }
-                        }) { Text("חבר את טלגרם") }
+                        }) { Text("חיבור טלגרם") }
                         if (savedTelegramKey.isNotBlank()) {
-                            OutlinedButton(onClick = {
+                            MamiOutlinedButton(onClick = {
                                 saveApiKey(prefs, "", "telegram_token")
                                 savedTelegramKey = ""
-                            }) { Text("נתק") }
+                            }) { Text("ניתוק") }
                         }
                     }
 
                     Spacer(Modifier.height(16.dp))
                     Text("AI מובנה", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        "מאמי מחוברת ל-AI מובנה מראש, בדיוק כמו Gemini — אין מה להגדיר. המפתחות שמורים ומוסתרים בשרת, והכול עובד אוטומטית מהרגע הראשון. אם השרת לא זמין לרגע, מאמי נופלת חזרה למנוע מקומי אם הגדרת מפתח משלך.",
-                        color = SubColor, fontSize = 11.sp
+                        "מאמי מחוברת ל-AI מובנה מראש, אין מה להגדיר. המפתחות שמורים ומוסתרים בשרת, והכול עובד אוטומטית מהרגע הראשון. אם השרת לא זמין לרגע, מאמי נופלת חזרה למנוע מקומי אם הגדרת מפתח משלך.",
+                        color = SubColor, fontSize = 13.sp
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text("AI מובנה פעיל ✓", color = AccentColor, fontSize = 12.sp)
+                    Text("AI מובנה פעיל", color = PositiveColor, fontSize = 13.sp)
 
                     }
 
@@ -4226,23 +4161,24 @@ fun MamiScreen() {
                     var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "").trim()) }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         MAMI_LANGS.forEach { opt ->
                             val selected = opt.code == langSel
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) BubbleColor else SurfaceColor)
+                                    .clip(ControlShape)
+                                    .background(if (selected) RaisedColor else SurfaceColor)
+                                    .border(1.dp, if (selected) AccentColor else Hairline, ControlShape)
                                     .clickable {
                                         langSel = opt.code
                                         prefs.edit().putString("mami_lang", opt.code).apply()
                                         applyLang(prefs)
                                         tts?.setLanguage(localeForLang(activeLangCode()))
                                     }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
-                                Text(opt.label, color = TextColor, fontSize = 13.sp)
+                                Text(opt.label, color = TextColor, fontSize = 14.sp)
                             }
                         }
                     }
@@ -4280,14 +4216,14 @@ fun MamiScreen() {
                         "מאמי עונה בשמך בוואטסאפ, לבד, כמו סוכן. כשמגיעה הודעה מאיש קשר " +
                         "שאישרת - מאמי מנסחת תשובה עם ה-AI שלה ושולחת אותה בשקט, בלי לפתוח " +
                         "את וואטסאפ. עובד דרך הרשאת \"גישה להתראות\", ורק כל עוד ההתראה פעילה.",
-                        color = SubColor, fontSize = 12.sp
+                        color = SubColor, fontSize = 13.sp
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "הכי פשוט: פשוט תגידי לי בצ'אט! למשל \"מהיום תעני לדוד בוואטסאפ שאני בפגישה\", " +
+                        "הכי פשוט להגיד לי בצ'אט, למשל \"מהיום תעני לדוד בוואטסאפ שאני בפגישה\", " +
                         "\"תעני לכולם\", \"רק תציעי לי תשובה\", או \"תכבי את סוכן הוואטסאפ\". " +
                         "המתגים כאן הם רק קיצור - אני אזכור כל הוראה שתיתני לי.",
-                        color = AccentColor, fontSize = 12.sp
+                        color = SubColor, fontSize = 13.sp
                     )
                     if (waRules.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -4296,14 +4232,11 @@ fun MamiScreen() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     (if (r.contact.isNotBlank()) "(" + r.contact + ") " else "") + r.text,
-                                    color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 3.dp)
+                                    color = SubColor, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(vertical = 4.dp)
                                 )
-                                Text(
-                                    "✕", color = SubColor, fontSize = 15.sp,
-                                    modifier = Modifier
-                                        .clickable { waRules = WaAgent.removeRule(prefs, i) }
-                                        .padding(8.dp)
-                                )
+                                IconTap(MamiIcons.Close, "מחיקת ההוראה", tint = MutedColor, iconSize = 16.dp) {
+                                    waRules = WaAgent.removeRule(prefs, i)
+                                }
                             }
                         }
                     }
@@ -4323,12 +4256,12 @@ fun MamiScreen() {
                         }
                         if (waAgentAll) {
                             Text(
-                                "⚠️ מצב \"כל איש קשר\" יענה בשמך לכל מי שכותב לך. השתמשי בזהירות.",
-                                color = AccentColor, fontSize = 12.sp
+                                "במצב \"כל איש קשר\" מאמי עונה בשמך לכל מי שכותב לך. כדאי להיזהר.",
+                                color = NegativeColor, fontSize = 13.sp
                             )
                         }
 
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Text("איך מאמי תענה (הוראות לסוכן)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
                         OutlinedTextField(
@@ -4347,23 +4280,18 @@ fun MamiScreen() {
                             Text("אנשי קשר שהסוכן מורשה לענות להם", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.height(4.dp))
                             if (waAllow.isEmpty()) {
-                                Text("עוד לא הוספת אף אחד. הוסיפי שם בדיוק כמו שהוא מופיע בהתראות וואטסאפ.", color = SubColor, fontSize = 12.sp)
+                                Text("עוד לא הוספת אף אחד. הוסיפי שם בדיוק כמו שהוא מופיע בהתראות וואטסאפ.", color = SubColor, fontSize = 13.sp)
                             }
                             for (name in waAllow) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(name, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
-                                    Text(
-                                        "✕", color = SubColor, fontSize = 16.sp,
-                                        modifier = Modifier
-                                            .clickable {
-                                                waAllow = waAllow.filter { it != name }
-                                                WaAgent.setAllowlist(prefs, waAllow)
-                                            }
-                                            .padding(8.dp)
-                                    )
+                                    IconTap(MamiIcons.Close, "הסרת איש הקשר", tint = MutedColor, iconSize = 16.dp) {
+                                        waAllow = waAllow.filter { it != name }
+                                        WaAgent.setAllowlist(prefs, waAllow)
+                                    }
                                 }
                             }
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = waAllowInput,
                                 onValueChange = { waAllowInput = it },
@@ -4371,33 +4299,34 @@ fun MamiScreen() {
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Spacer(Modifier.height(6.dp))
-                            OutlinedButton(onClick = {
+                            Spacer(Modifier.height(8.dp))
+                            MamiOutlinedButton(onClick = {
                                 val t = waAllowInput.trim()
                                 if (t.isNotEmpty()) {
                                     waAllow = (waAllow + t).distinct()
                                     WaAgent.setAllowlist(prefs, waAllow)
                                     waAllowInput = ""
                                 }
-                            }) { Text("הוסף איש קשר") }
+                            }) { Text("הוספת איש קשר") }
                         }
 
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("יומן פעילות הסוכן", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { waAgentLog = WaAgent.log(prefs) }) { Text("רענן", color = AccentColor) }
+                            TextButton(onClick = { waAgentLog = WaAgent.log(prefs) }, shape = ControlShape) { Text("רענון", color = TextColor) }
                         }
                         if (waAgentLog.isEmpty()) {
-                            Text("עוד אין פעילות.", color = SubColor, fontSize = 12.sp)
+                            Text("עוד אין פעילות.", color = SubColor, fontSize = 13.sp)
                         } else {
                             for (e in waAgentLog.asReversed().take(15)) {
                                 Column(Modifier.padding(vertical = 4.dp)) {
-                                    Text(
-                                        (if (e.sent) "✅ " else "💬 ") + e.sender,
-                                        color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium
-                                    )
-                                    Text("קיבלה: " + e.incoming, color = SubColor, fontSize = 12.sp)
-                                    Text("ענתה: " + e.reply, color = AccentColor, fontSize = 12.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(e.sender, color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(if (e.sent) "נשלח" else "הצעה", color = MutedColor, fontSize = 13.sp)
+                                    }
+                                    Text("קיבלה: " + e.incoming, color = SubColor, fontSize = 13.sp)
+                                    Text("ענתה: " + e.reply, color = TextColor, fontSize = 13.sp)
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
@@ -4408,7 +4337,7 @@ fun MamiScreen() {
                         Text(
                             "בטיחות: יש הגבלת-קצב ומניעת-לולאות מובנות. שליחה אוטומטית המונית " +
                             "עלולה לנגוד את תנאי וואטסאפ - זה לשימוש אישי שקול.",
-                            color = SubColor, fontSize = 11.sp
+                            color = SubColor, fontSize = 13.sp
                         )
                     }
                     // ============ סוף סוכן וואטסאפ ============
@@ -4419,15 +4348,15 @@ fun MamiScreen() {
                         "מאמי עוזרת ברשתות (אינסטגרם/טיקטוק/פייסבוק/X) דרך הנגישות - לייק, " +
                         "תגובה (מנסחת לבד) ופתיחת פרסום, על המסך שאתה רואה ומאשר. אין ברשתות " +
                         "שליחה שקטה ברקע כמו בוואטסאפ (זה נגד התנאים שלהן).",
-                        color = SubColor, fontSize = 12.sp
+                        color = SubColor, fontSize = 13.sp
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         "הוראות קבועות נקבעות בצ'אט: למשל \"מהיום בטיקטוק תגיבי בסגנון שלי ותמיד " +
                         "תוסיפי אימוג'י\". אני אזכור ואחיל בכל תגובה/פעולה ברשת.",
-                        color = AccentColor, fontSize = 12.sp
+                        color = SubColor, fontSize = 13.sp
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     SettingsSwitch("הפעלת הוראות קבועות לרשתות", socialOn) {
                         socialOn = it
                         SocialAgent.setEnabled(prefs, it)
@@ -4438,14 +4367,11 @@ fun MamiScreen() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     (if (r.platform.isNotBlank()) "(" + r.platform + ") " else "") + r.text,
-                                    color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 3.dp)
+                                    color = SubColor, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(vertical = 4.dp)
                                 )
-                                Text(
-                                    "✕", color = SubColor, fontSize = 15.sp,
-                                    modifier = Modifier
-                                        .clickable { socialRules = SocialAgent.removeRule(prefs, i) }
-                                        .padding(8.dp)
-                                )
+                                IconTap(MamiIcons.Close, "מחיקת ההוראה", tint = MutedColor, iconSize = 16.dp) {
+                                    socialRules = SocialAgent.removeRule(prefs, i)
+                                }
                             }
                         }
                     }
@@ -4457,7 +4383,7 @@ fun MamiScreen() {
                         "מאמי יוזמת: כל בוקר היא מכינה ושולחת לבד תדריך קצר - מזג האוויר להיום, " +
                         "מה יש לך ביומן, ומה שפספסת - הכל בהתראה אחת, מותאם אליך. אפשר גם להגיד " +
                         "לי בצ'אט \"מהיום כל בוקר ב-7 תעדכני אותי\".",
-                        color = SubColor, fontSize = 12.sp
+                        color = SubColor, fontSize = 13.sp
                     )
                     Spacer(Modifier.height(8.dp))
                     SettingsSwitch("עדכון בוקר יזום", proactiveOn) {
@@ -4465,7 +4391,7 @@ fun MamiScreen() {
                         setProactiveBrief(context, prefs, it, proactiveTimeInput)
                     }
                     if (proactiveOn) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = proactiveTimeInput,
                             onValueChange = { proactiveTimeInput = it },
@@ -4473,34 +4399,34 @@ fun MamiScreen() {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
+                        Spacer(Modifier.height(8.dp))
+                        MamiOutlinedButton(onClick = {
                             val t = proactiveTimeInput.trim()
                             if (Regex("^\\d{1,2}:\\d{2}$").matches(t)) {
                                 setProactiveBrief(context, prefs, true, t)
-                                addMsg(false, "עדכון הבוקר נקבע לשעה $t ✓")
+                                addMsg(false, "עדכון הבוקר נקבע לשעה $t")
                             } else {
                                 addMsg(false, "שעה לא תקינה. נסה בפורמט 07:30.")
                             }
-                        }) { Text("שמור שעה") }
+                        }) { Text("שמירת השעה") }
                     }
                     // ============ סוף עדכון בוקר יזום ============
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
+                        MamiOutlinedButton(onClick = {
                             for (k in approvalItems) {
                                 autoState[k.first] = true
                                 prefs.edit().putBoolean("auto_" + k.first, true).apply()
                             }
                         }) { Text("הכול בלי אישור") }
-                        OutlinedButton(onClick = {
+                        MamiOutlinedButton(onClick = {
                             for (k in approvalItems) {
                                 autoState[k.first] = false
                                 prefs.edit().putBoolean("auto_" + k.first, false).apply()
                             }
                         }) { Text("לשאול על הכול") }
                     }
-                    Text("מומלץ להשאיר שאלה לפני שליחת הודעות ושיחות: זיהוי קולי יכול לטעות.", color = SubColor, fontSize = 12.sp)
+                    Text("מומלץ להשאיר שאלה לפני שליחת הודעות ושיחות: זיהוי קולי יכול לטעות.", color = SubColor, fontSize = 13.sp)
 
                     SectionTitle("אבטחה")
                     SettingsSwitch("נעילת האפליקציה (קוד או טביעת אצבע של הטלפון)", appLock) {
@@ -4526,12 +4452,16 @@ fun MamiScreen() {
                     }
 
                     SectionTitle("הצפנת הגיבוי בענן")
-                    Text("אם תגדיר סיסמת גיבוי, הזיכרון של מאמי יוצפן על הטלפון לפני שהוא עולה לענן - אף אחד לא יוכל לקרוא אותו בלי הסיסמה. שים לב: אותה סיסמה נדרשת במכשיר אחר כדי לשחזר, ואם תאבד אותה - אי אפשר לשחזר. (בזמן שההצפנה פעילה, סוכן הטלגרם לא יוכל לקרוא את הזיכרון.)", color = SubColor, fontSize = 12.sp)
+                    Text("אם תגדיר סיסמת גיבוי, הזיכרון של מאמי יוצפן על הטלפון לפני שהוא עולה לענן - אף אחד לא יוכל לקרוא אותו בלי הסיסמה. שים לב: אותה סיסמה נדרשת במכשיר אחר כדי לשחזר, ואם תאבד אותה - אי אפשר לשחזר. (בזמן שההצפנה פעילה, סוכן הטלגרם לא יוכל לקרוא את הזיכרון.)", color = SubColor, fontSize = 13.sp)
                     var backupPwInput by remember { mutableStateOf("") }
                     val backupPwSet = remember { mutableStateOf(loadApiKey(prefs, "backup_password").isNotBlank()) }
-                    Spacer(Modifier.height(6.dp))
-                    Text(if (backupPwSet.value) "✅ הצפנת גיבוי פעילה" else "🔓 הגיבוי כרגע לא מוצפן", color = if (backupPwSet.value) AccentColor else SubColor, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LineIcon(if (backupPwSet.value) MamiIcons.Lock else MamiIcons.LockOpen, tint = if (backupPwSet.value) PositiveColor else SubColor, size = 16.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (backupPwSet.value) "הצפנת הגיבוי פעילה" else "הגיבוי כרגע לא מוצפן", color = if (backupPwSet.value) TextColor else SubColor, fontSize = 14.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = backupPwInput,
                         onValueChange = { backupPwInput = it },
@@ -4540,9 +4470,9 @@ fun MamiScreen() {
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MamiOutlinedButton(onClick = {
                             val pw = backupPwInput.trim()
                             if (pw.length < 4) { addMsg(false, "בחר סיסמת גיבוי של לפחות 4 תווים") }
                             else {
@@ -4552,14 +4482,14 @@ fun MamiScreen() {
                                 syncFactsToCloud(facts)
                                 addMsg(false, "הצפנת הגיבוי הופעלה. זכור את הסיסמה - בלעדיה אי אפשר לשחזר.")
                             }
-                        }) { Text("הפעל הצפנה") }
+                        }) { Text("הפעלת הצפנה") }
                         if (backupPwSet.value) {
-                            OutlinedButton(onClick = {
+                            MamiOutlinedButton(onClick = {
                                 prefs.edit().remove("backup_password").remove("backup_password_enc").apply()
                                 backupPwSet.value = false
                                 syncFactsToCloud(facts)
                                 addMsg(false, "הצפנת הגיבוי כובתה. הגיבוי הבא יעלה ללא הצפנה.")
-                            }) { Text("כבה") }
+                            }) { Text("כיבוי") }
                         }
                     }
 
@@ -4567,7 +4497,7 @@ fun MamiScreen() {
 
                     SettingsFolder("בדיקת הרשאות ואמינות", settingsCat, { settingsCat = it }) {
                     SectionTitle("בדיקת הרשאות")
-                    Text("בדיקה מהירה אם כל מה שמאמי צריכה באמת פעיל. ✅ תקין · ⚠️ רשות · ⛔ חסר וקריטי. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
+                    Text("בדיקה מהירה אם כל מה שמאמי צריכה באמת פעיל. ירוק: תקין, אפור: רשות, אדום: חסר וקריטי. \"תיקון\" פותח את המסך הנכון.", color = SubColor, fontSize = 13.sp)
                     var healthTick by remember { mutableStateOf(0) }
                     key(healthTick) {
                         PermRow(PermHealth.micOk(context), "מיקרופון", "בלי זה אי אפשר לדבר עם מאמי.", true) { PermHealth.openAppDetails(context) }
@@ -4578,30 +4508,30 @@ fun MamiScreen() {
                         PermRow(PermHealth.overlayOk(context), "חלון צף", "כדי להציג את מאמי מעל אפליקציות אחרות ולסמן על המסך.", false) { PermHealth.openOverlay(context) }
                     }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { healthTick++ }) { Text("רענן בדיקה") }
+                    MamiOutlinedButton(onClick = { healthTick++ }) { Text("רענון הבדיקה") }
                     }
 
                     SettingsFolder("יומן ותקלות (לדיבאג)", settingsCat, { settingsCat = it }) {
                     SectionTitle("יומן תקלות")
-                    Text("השגיאות והקריסות האחרונות של מאמי. נשמר רק על הטלפון שלך, לא נשלח לשום מקום. עוזר להבין למה משהו נכשל.", color = SubColor, fontSize = 12.sp)
+                    Text("השגיאות והקריסות האחרונות של מאמי. נשמר רק על הטלפון שלך, לא נשלח לשום מקום. עוזר להבין למה משהו נכשל.", color = SubColor, fontSize = 13.sp)
                     val errLog = remember { mutableStateOf(MamiLog.recent(context)) }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { errLog.value = MamiLog.recent(context) }) { Text("רענן") }
-                        OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MamiOutlinedButton(onClick = { errLog.value = MamiLog.recent(context) }) { Text("רענון") }
+                        MamiOutlinedButton(onClick = {
                             val all = MamiLog.recent(context).joinToString("\n")
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(android.content.ClipData.newPlainText("mami-log", all))
                             addMsg(false, "העתקתי את יומן התקלות")
-                        }) { Text("העתק") }
-                        OutlinedButton(onClick = { MamiLog.clear(context); errLog.value = emptyList() }) { Text("נקה") }
+                        }) { Text("העתקה") }
+                        MamiOutlinedButton(onClick = { MamiLog.clear(context); errLog.value = emptyList() }) { Text("ניקוי") }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     if (errLog.value.isEmpty()) {
-                        Text("אין תקלות ביומן 🎉", color = SubColor, fontSize = 13.sp)
+                        Text("אין תקלות ביומן", color = SubColor, fontSize = 13.sp)
                     } else {
                         errLog.value.forEach { line ->
-                            Text(line, color = TextColor, fontSize = 11.sp, modifier = Modifier.padding(vertical = 2.dp))
+                            Text(line, color = TextColor, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
                         }
                     }
                     }
@@ -4609,13 +4539,13 @@ fun MamiScreen() {
                     SettingsFolder("קול ומילת הפעלה", settingsCat, { settingsCat = it }) {
 
                     SectionTitle("עוזרת ברירת מחדל")
-                    Text("כדי להפעיל את מאמי בלחיצה ארוכה על כפתור הבית (בדיוק כמו Gemini), צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
+                    Text("כדי להפעיל את מאמי בלחיצה ארוכה על כפתור הבית, צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
                     Text(
                         "איך: לוחצים על הכפתור למטה ← נפתח מסך \"עוזר דיגיטלי\" ← לוחצים על \"עוזר דיגיטלי כברירת מחדל\" ← בוחרים \"מאמי\". מרגע זה לחיצה ארוכה על כפתור הבית תפתח את מאמי, גם כשהטלפון נעול.",
-                        color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+                        color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)
                     )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    MamiOutlinedButton(onClick = {
                         // קודם מנסים את מסך בחירת העוזר ישירות; אם אין כזה במכשיר, נופלים
                         // חזרה למסך הקלט הקולי/עוזר, ואם גם זה לא - להגדרות הכלליות. ככה
                         // המשתמש אף פעם לא נתקע בלי הסבר.
@@ -4649,7 +4579,7 @@ fun MamiScreen() {
                         color = TextColor,
                         fontSize = 13.sp
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = wakePhraseInput,
                         onValueChange = { wakePhraseInput = it },
@@ -4657,14 +4587,14 @@ fun MamiScreen() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    MamiOutlinedButton(onClick = {
                         val p = wakePhraseInput.trim().ifBlank { DEFAULT_WAKE_PHRASE }
                         wakePhraseInput = p
                         prefs.edit().putString("wake_phrase", p).apply()
                         addMsg(false, "מילת ההפעלה עודכנה ל-\"" + p + "\"")
-                    }) { Text("שמור מילת הפעלה") }
-                    Spacer(Modifier.height(10.dp))
+                    }) { Text("שמירת מילת ההפעלה") }
+                    Spacer(Modifier.height(12.dp))
                     SettingsSwitch("מילת הפעלה פעילה", wakeEnabled) {
                         if (it) {
                             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -4689,8 +4619,8 @@ fun MamiScreen() {
                             "הוא מזהה מילת הפעלה אנגלית מובנית (חינם), ואחרי הזיהוי מאמי קולטת את הפקודה כרגיל. דרוש מפתח גישה חינמי מ-Picovoice.",
                         color = TextColor, fontSize = 13.sp
                     )
-                    Text("איך משיגים מפתח: נכנסים ל-console.picovoice.ai, נרשמים בחינם, ומעתיקים את ה-AccessKey לכאן.", color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                    Spacer(Modifier.height(6.dp))
+                    Text("איך משיגים מפתח: נכנסים ל-console.picovoice.ai, נרשמים בחינם, ומעתיקים את ה-AccessKey לכאן.", color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = picovoiceKey,
                         onValueChange = { picovoiceKey = it },
@@ -4698,11 +4628,11 @@ fun MamiScreen() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text("מילת הפעלה (אנגלית מובנית):", color = SubColor, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("מילת הפעלה (אנגלית מובנית):", color = SubColor, fontSize = 13.sp)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         for ((kw, label) in listOf("jarvis" to "Jarvis", "computer" to "Computer", "bumblebee" to "Bumblebee", "picovoice" to "Picovoice", "alexa" to "Alexa")) {
                             Text(
@@ -4717,7 +4647,7 @@ fun MamiScreen() {
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     SettingsSwitch("השתמש ב-Porcupine במקום המנוע הרגיל", porcupineOn) {
                         porcupineOn = it
                         prefs.edit().putBoolean("wake_engine_porcupine", it).apply()
@@ -4725,8 +4655,8 @@ fun MamiScreen() {
                             addMsg(false, "הפעלת Porcupine, אבל עדיין חסר מפתח Picovoice. הדבק מפתח למעלה ולחץ \"שמור והפעל מחדש\", אחרת מאמי תשתמש במנוע הרגיל.")
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    MamiOutlinedButton(onClick = {
                         // מפתח Picovoice נשמר מוצפן (Android Keystore) כמו שאר המפתחות
                         saveApiKey(prefs, picovoiceKey.trim(), "picovoice_key")
                         prefs.edit()
@@ -4741,7 +4671,7 @@ fun MamiScreen() {
                         } else {
                             addMsg(false, "שמרתי. כדי שזה יתחיל לפעול, הפעל את \"מילת הפעלה פעילה\" למעלה.")
                         }
-                    }) { Text("שמור והפעל מחדש") }
+                    }) { Text("שמירה והפעלה מחדש") }
 
                     }
 
@@ -4753,17 +4683,17 @@ fun MamiScreen() {
                         color = TextColor,
                         fontSize = 13.sp
                     )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    MamiOutlinedButton(onClick = {
                         indexMsg = "סורקת..."
                         val keyNow = savedKey
                         Thread {
                             val n = buildPhotoIndex(context, keyNow)
                             mainHandler.post { indexMsg = "תוארו $n קבצים חדשים" }
                         }.start()
-                    }) { Text("בנה / עדכן אינדקס עכשיו") }
+                    }) { Text("בנייה ועדכון של האינדקס") }
                     if (indexMsg.isNotBlank()) {
-                        Text(indexMsg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text(indexMsg, color = SubColor, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                     }
 
                     SectionTitle("יצירת תמונות")
@@ -4781,7 +4711,7 @@ fun MamiScreen() {
                         fontSize = 13.sp
                     )
                     if (presentations.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         for (pr in presentations.asReversed().take(6)) {
                             Row(
                                 modifier = Modifier
@@ -4789,7 +4719,8 @@ fun MamiScreen() {
                                     .clickable { openPresentation = pr }
                                     .padding(vertical = 4.dp)
                             ) {
-                                Text("▸ " + pr.title + " (" + pr.slides.size + " שקפים)", color = AccentColor, fontSize = 13.sp)
+                                Text(pr.title, color = TextColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                Text(pr.slides.size.toString() + " שקפים", color = MutedColor, fontSize = 13.sp)
                             }
                         }
                     }
@@ -4807,23 +4738,23 @@ fun MamiScreen() {
 
                     SectionTitle("כפתורים אישיים")
                     Text(buttons.size.toString() + " כפתורים. לחיצה ארוכה על כפתור במסך הראשי לעריכה, או תגיד: מאמי, תיצרי לי כפתור ש...", color = TextColor, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    MamiOutlinedButton(onClick = {
                         buttons = defaultButtons()
                         saveButtons(dataPrefs, buttons)
-                    }) { Text("אפס לכפתורי ברירת המחדל") }
+                    }) { Text("איפוס לכפתורי ברירת המחדל") }
 
                     SectionTitle("סקילים (הוראות אישיות)")
-                    Text("טקסט שמאמי תקרא רק כשהכותרת שלו קשורה לשאלה, כדי לחסוך מכסה.", color = SubColor, fontSize = 12.sp)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { skillImportLauncher.launch("*/*") }) {
+                    Text("טקסט שמאמי תקרא רק כשהכותרת שלו קשורה לשאלה, כדי לחסוך מכסה.", color = SubColor, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    MamiOutlinedButton(onClick = { skillImportLauncher.launch("*/*") }) {
                         Text("ייבוא סקיל מקובץ (טקסט / Word / ZIP)")
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     // גלריית מחברים מובנים של מאמי - מוכנים לשימוש מיד (בלי URL ובלי מפתח), בלחיצה אחת.
                     Text("מחברים מובנים של מאמי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("מוכנים לשימוש מיד - לחצי \"הוסף\" והם יופעלו לפי הצורך, בלי הגדרות.", color = SubColor, fontSize = 12.sp)
+                    Text("מוכנים לשימוש מיד - לחצי \"הוסף\" והם יופעלו לפי הצורך, בלי הגדרות.", color = SubColor, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     for (preset in MAMI_PRESET_SKILLS) {
                         val already = skills.any { it.title == preset.first }
@@ -4831,52 +4762,53 @@ fun MamiScreen() {
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 3.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SurfaceColor)
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .padding(vertical = 4.dp)
+                                .quietSurface(SurfaceColor, ControlShape)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Text(preset.third, fontSize = 20.sp)
-                            Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(preset.first, color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                Text(preset.second.take(60) + (if (preset.second.length > 60) "..." else ""), color = SubColor, fontSize = 11.sp, maxLines = 2)
+                                Text(preset.first, color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                Text(preset.second.take(60) + (if (preset.second.length > 60) "…" else ""), color = SubColor, fontSize = 13.sp, maxLines = 2)
                             }
+                            Spacer(Modifier.width(12.dp))
                             if (already) {
-                                Text("✓ נוסף", color = AccentColor, fontSize = 12.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    LineIcon(MamiIcons.Check, tint = PositiveColor, size = 16.dp)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("נוסף", color = SubColor, fontSize = 13.sp)
+                                }
                             } else {
-                                OutlinedButton(
+                                MamiOutlinedButton(
                                     onClick = {
                                         skills = skills + Skill(System.currentTimeMillis(), preset.first, preset.second, "")
                                         saveSkills(dataPrefs, skills)
                                     },
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                                ) { Text("הוסף", fontSize = 13.sp) }
+                                ) { Text("הוספה", fontSize = 13.sp) }
                             }
                         }
                     }
 
                     Spacer(Modifier.height(12.dp))
                     Text("מחבר חי מהאינטרנט (מתקדם)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("אפשר גם לחבר מחבר חי: הוסיפי כתובת (URL) ומפתח. מאמי תשלח אליו את הקלט ותשתמש בתשובה - כמו מחבר בקלוד.", color = SubColor, fontSize = 12.sp)
-                    Spacer(Modifier.height(6.dp))
+                    Text("אפשר גם לחבר מחבר חי: הוסיפי כתובת (URL) ומפתח. מאמי תשלח אליו את הקלט ותשתמש בתשובה.", color = SubColor, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
                     for (sk in skills) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(sk.title + (if (sk.url.isNotBlank()) "  🔗" else ""), color = TextColor, fontSize = 14.sp)
-                                if (sk.url.isNotBlank()) Text(sk.url, color = SubColor, fontSize = 11.sp, maxLines = 1)
-                            }
-                            Text(
-                                "✕",
-                                color = SubColor,
-                                fontSize = 16.sp,
-                                modifier = Modifier
-                                    .clickable {
-                                        skills = skills.filter { it.id != sk.id }
-                                        saveSkills(dataPrefs, skills)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(sk.title, color = TextColor, fontSize = 15.sp)
+                                    if (sk.url.isNotBlank()) {
+                                        Spacer(Modifier.width(8.dp))
+                                        LineIcon(MamiIcons.Link, tint = MutedColor, size = 16.dp, contentDescription = "מחבר חי")
                                     }
-                                    .padding(8.dp)
-                            )
+                                }
+                                if (sk.url.isNotBlank()) Text(sk.url, color = SubColor, fontSize = 13.sp, maxLines = 1)
+                            }
+                            IconTap(MamiIcons.Close, "מחיקת הסקיל", tint = MutedColor, iconSize = 16.dp) {
+                                skills = skills.filter { it.id != sk.id }
+                                saveSkills(dataPrefs, skills)
+                            }
                         }
                     }
                     OutlinedTextField(
@@ -4899,8 +4831,8 @@ fun MamiScreen() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    MamiOutlinedButton(onClick = {
                         if (skillTitle.isNotBlank() && (skillText.isNotBlank() || skillUrl.isNotBlank())) {
                             skills = skills + Skill(System.currentTimeMillis(), skillTitle.trim(), skillText.trim(), skillUrl.trim())
                             saveSkills(dataPrefs, skills)
@@ -4908,7 +4840,7 @@ fun MamiScreen() {
                             skillText = ""
                             skillUrl = ""
                         }
-                    }) { Text(if (skillUrl.isNotBlank()) "הוסף מחבר" else "הוסף סקיל") }
+                    }) { Text(if (skillUrl.isNotBlank()) "הוספת מחבר" else "הוספת סקיל") }
 
                     }
 
@@ -4917,7 +4849,7 @@ fun MamiScreen() {
 
                     SectionTitle("על מאמי")
                     Text("מאמי היא עוזרת AI חכמה בעברית: שולטת בטלפון, מתחברת לשירותים, בונה אפליקציות ומבצעת משימות - בשיחה חופשית.", color = TextColor, fontSize = 13.sp)
-                    Text("גרסה: " + (try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }), color = SubColor, fontSize = 12.sp)
+                    Text("גרסה: " + (try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }), color = SubColor, fontSize = 13.sp)
 
                     SectionTitle("עזרה - איך משתמשים")
                     Text("• דברי איתי חופשי: \"תבני לי אפליקציית רשימת קניות\", \"תחברי גוגל\", \"תזכירי לי מחר ב-8\".\n• שליטה בטלפון: \"תדליקי בלוטות'\", \"תצלמי מסך\", \"תעבירי למסך בהיר\".\n• חיבור שירות: \"תחברי וורסל\" - ואני אומר בדיוק מה צריך.\n• אפשר גם בקול: \"היי מאמי\".", color = TextColor, fontSize = 13.sp)
@@ -4927,21 +4859,21 @@ fun MamiScreen() {
                     Spacer(Modifier.height(12.dp))
 
                     SectionTitle("יומן פעולות")
-                    OutlinedButton(onClick = {
+                    MamiOutlinedButton(onClick = {
                         logLines = loadLog(dataPrefs)
                         showLog = !showLog
-                    }) { Text(if (showLog) "הסתר" else "הצג מה מאמי עשתה") }
+                    }) { Text(if (showLog) "הסתרה" else "הצגת הפעולות של מאמי") }
                     if (showLog) {
                         if (logLines.isEmpty()) Text("עוד לא בוצעו פעולות", color = SubColor, fontSize = 13.sp)
                         for (l in logLines) {
-                            Text(l, color = TextColor, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp))
+                            Text(l, color = TextColor, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp))
                         }
                     }
 
                     SectionTitle("הזיכרון של מאמי" + (if (facts.isNotEmpty()) " (" + facts.size + ")" else ""))
                     Text(
                         "כל מה שמאמי זוכרת עלייך. מאמי מוסיפה לכאן לבד עובדות קבועות שאת מספרת (שם, משפחה, העדפות, יעדים), ואפשר גם לערוך, להוסיף או למחוק ידנית. הזיכרון מגובה אוטומטית לדרייב שלך אם חיברת את גוגל.",
-                        color = SubColor, fontSize = 11.sp
+                        color = SubColor, fontSize = 13.sp
                     )
                     Spacer(Modifier.height(8.dp))
                     if (facts.isEmpty()) {
@@ -4955,12 +4887,12 @@ fun MamiScreen() {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                     val shownFacts = if (factSearch.isBlank()) facts
                         else facts.filter { it.contains(factSearch.trim(), ignoreCase = true) }
                     if (facts.isNotEmpty() && shownFacts.isEmpty()) {
-                        Text("אין פריט שמכיל \"" + factSearch.trim() + "\"", color = SubColor, fontSize = 12.sp)
+                        Text("אין פריט שמכיל \"" + factSearch.trim() + "\"", color = SubColor, fontSize = 13.sp)
                     }
                     for (f in shownFacts) {
                         if (editingFact == f) {
@@ -4972,15 +4904,15 @@ fun MamiScreen() {
                                 singleLine = false
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = {
+                                MamiOutlinedButton(onClick = {
                                     val nv = editFactDraft.trim()
                                     if (nv.isNotEmpty()) {
                                         facts = facts.map { if (it == f) nv else it }
                                         saveFacts(dataPrefs, facts)
                                     }
                                     editingFact = null
-                                }) { Text("שמור") }
-                                TextButton(onClick = { editingFact = null }) { Text("ביטול", color = AccentColor) }
+                                }) { Text("שמירה") }
+                                TextButton(onClick = { editingFact = null }, shape = ControlShape) { Text("ביטול", color = SubColor) }
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4991,25 +4923,11 @@ fun MamiScreen() {
                                         .clickable { editingFact = f; editFactDraft = f }
                                         .padding(vertical = 4.dp)
                                 )
-                                Text(
-                                    "✎",
-                                    color = AccentColor,
-                                    fontSize = 15.sp,
-                                    modifier = Modifier
-                                        .clickable { editingFact = f; editFactDraft = f }
-                                        .padding(8.dp)
-                                )
-                                Text(
-                                    "✕",
-                                    color = SubColor,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier
-                                        .clickable {
-                                            facts = facts.filter { it != f }
-                                            saveFacts(dataPrefs, facts)
-                                        }
-                                        .padding(8.dp)
-                                )
+                                IconTap(MamiIcons.Pencil, "עריכה", tint = MutedColor, iconSize = 16.dp) { editingFact = f; editFactDraft = f }
+                                IconTap(MamiIcons.Close, "מחיקה", tint = MutedColor, iconSize = 16.dp) {
+                                    facts = facts.filter { it != f }
+                                    saveFacts(dataPrefs, facts)
+                                }
                             }
                         }
                     }
@@ -5021,23 +4939,23 @@ fun MamiScreen() {
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
+                    MamiOutlinedButton(onClick = {
                         val t = factInput.trim()
                         if (t.isNotEmpty()) {
                             addFacts(listOf(t))
                             factInput = ""
                         }
-                    }) { Text("הוסף לזיכרון") }
+                    }) { Text("הוספה לזיכרון") }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     Text("גיבוי וייצוא של הזיכרון", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     if (memStatus.isNotBlank()) {
                         Spacer(Modifier.height(4.dp))
-                        Text(memStatus, color = AccentColor, fontSize = 12.sp)
+                        Text(memStatus, color = SubColor, fontSize = 13.sp)
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MamiOutlinedButton(onClick = {
                             val acc = googleSignedInAccount(context)
                             if (acc == null) {
                                 memStatus = "כדי לגבות לדרייב צריך לחבר את גוגל קודם (למעלה במחברים)."
@@ -5049,12 +4967,12 @@ fun MamiScreen() {
                                         if (token != null) driveAppDataSave(token, buildCloudBackup(prefs, dataPrefs)) else false
                                     } catch (e: Exception) { false }
                                     mainHandler.post {
-                                        memStatus = if (ok) "הזיכרון גובה לדרייב שלך ✓" else "הגיבוי נכשל. ודאי שחיבור גוגל פעיל."
+                                        memStatus = if (ok) "הזיכרון גובה לדרייב" else "הגיבוי נכשל. כדאי לבדוק שחיבור גוגל פעיל."
                                     }
                                 }.start()
                             }
-                        }) { Text("גבה עכשיו") }
-                        OutlinedButton(onClick = {
+                        }) { Text("גיבוי עכשיו") }
+                        MamiOutlinedButton(onClick = {
                             val acc = googleSignedInAccount(context)
                             if (acc == null) {
                                 memStatus = "כדי לשחזר מהדרייב צריך לחבר את גוגל קודם."
@@ -5069,17 +4987,17 @@ fun MamiScreen() {
                                     mainHandler.post {
                                         if (email != null) {
                                             facts = loadFacts(dataPrefs)
-                                            memStatus = "שוחזר מהגיבוי בדרייב ✓"
+                                            memStatus = "שוחזר מהגיבוי בדרייב"
                                         } else {
                                             memStatus = "לא נמצא גיבוי בדרייב, או שהשחזור נכשל."
                                         }
                                     }
                                 }.start()
                             }
-                        }) { Text("שחזר") }
+                        }) { Text("שחזור") }
                     }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
+                    MamiOutlinedButton(onClick = {
                         if (facts.isEmpty()) {
                             memStatus = "אין עדיין זיכרון לייצא."
                         } else {
@@ -5099,7 +5017,7 @@ fun MamiScreen() {
                                 memStatus = "לא הצלחתי לייצא את הזיכרון."
                             }
                         }
-                    }) { Text("ייצוא / שיתוף הזיכרון") }
+                    }) { Text("ייצוא ושיתוף של הזיכרון") }
 
                     if (facts.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -5107,7 +5025,7 @@ fun MamiScreen() {
                             facts = emptyList()
                             saveFacts(dataPrefs, facts)
                             memStatus = "נמחק כל הזיכרון."
-                        }) { Text("מחק את כל הזיכרון", color = SubColor) }
+                        }) { Text("מחיקת כל הזיכרון", color = SubColor) }
                     }
                     Spacer(Modifier.height(40.dp))
                     }
@@ -5139,11 +5057,11 @@ fun MamiScreen() {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                MamiOrb(120.dp, 0)
+                LineIcon(MamiIcons.Lock, tint = TextColor, size = 32.dp)
                 Spacer(Modifier.height(16.dp))
-                Text("מאמי נעולה", color = TextColor, fontSize = 22.sp)
-                Spacer(Modifier.height(6.dp))
-                Text("הקש כדי לפתוח", color = SubColor, fontSize = 14.sp)
+                Text("מאמי נעולה", color = TextColor, style = MamiType.title)
+                Spacer(Modifier.height(4.dp))
+                Text("נגיעה לפתיחה", color = SubColor, style = MamiType.small)
             }
         }
     }
@@ -5180,28 +5098,24 @@ fun MamiScreen() {
             textContentColor = TextColor,
             onDismissRequest = { showSpeedy = false },
             confirmButton = {
-                TextButton(onClick = { showSpeedy = false }) { Text("סגור") }
+                TextButton(onClick = { showSpeedy = false }, shape = ControlShape) { Text("סגירה", color = TextColor) }
             },
-            title = { Text("מאמי מחכה בשבילך") },
+            title = { Text("מאמי מחכה בשבילך", style = MamiType.title) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     if (speedyTasks.isEmpty()) {
-                        Text("אין משימות פעילות", fontSize = 14.sp)
+                        Text("אין משימות פעילות", color = SubColor, style = MamiType.small)
                     }
                     for (t in speedyTasks) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(Speedy.title(t), fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text(
-                                "ביטול",
-                                color = AccentColor,
-                                fontSize = 14.sp,
-                                modifier = Modifier
-                                    .clickable {
-                                        SpeedyStore.remove(context, t.id)
-                                        speedyTasks = SpeedyStore.load(context)
-                                    }
-                                    .padding(8.dp)
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(Speedy.title(t), style = MamiType.small, modifier = Modifier.weight(1f))
+                            TextButton(
+                                onClick = {
+                                    SpeedyStore.remove(context, t.id)
+                                    speedyTasks = SpeedyStore.load(context)
+                                },
+                                shape = ControlShape
+                            ) { Text("ביטול", color = SubColor) }
                         }
                     }
                 }
@@ -5209,9 +5123,9 @@ fun MamiScreen() {
         )
     }
 
-    // מצב לייב - שיחה קולית רציפה על מסך מלא, בדיוק בסגנון Gemini Live:
-    // סרגל עליון (עוד / רמקול / כתוביות), מרכז עם אורב מונפש וכתוביות, וסרגל
-    // תחתון (סיום / מיקרופון / אורב חי / הוספה) - כל הלחצנים עושים פעולה אמיתית.
+    // מצב לייב - שיחה קולית רציפה על מסך מלא: סרגל עליון (עוד / רמקול / כתוביות),
+    // במרכז גל הקול של מאמי וכתוביות, וסרגל תחתון (סיום / מיקרופון / הוספה).
+    // כל הלחצנים עושים פעולה אמיתית; הצבע היחיד הוא גל הקול.
     if (liveMode) {
         val speaking = status.contains("מדבר")
         Dialog(
@@ -5221,74 +5135,65 @@ fun MamiScreen() {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(BgColor, SurfaceColor, BgColor)))
+                    .background(BgColor)
             ) {
                 // ===== סרגל עליון =====
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // עוד (⋮)
-                        Box {
-                            Box(
-                                modifier = Modifier.size(44.dp).clip(CircleShape).background(SurfaceColor)
-                                    .clickable { liveMoreOpen = true },
-                                contentAlignment = Alignment.Center
-                            ) { Text("⋮", color = TextColor, fontSize = 22.sp) }
-                            DropdownMenu(expanded = liveMoreOpen, onDismissRequest = { liveMoreOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("⌨️ מעבר לצ'אט רגיל") },
-                                    onClick = { liveMoreOpen = false; liveStop() }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (liveSpeakerMuted) "🔊 הפעלת קול" else "🔇 השתקת קול") },
-                                    onClick = { liveMoreOpen = false; liveSpeakerMuted = !liveSpeakerMuted; if (liveSpeakerMuted) tts?.stop() }
-                                )
-                            }
+                    Box {
+                        IconTap(MamiIcons.More, "עוד", tint = TextColor, background = SurfaceColor, touch = 44.dp) { liveMoreOpen = true }
+                        DropdownMenu(expanded = liveMoreOpen, onDismissRequest = { liveMoreOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("מעבר לצ'אט רגיל") },
+                                leadingIcon = { LineIcon(MamiIcons.Keyboard, size = 18.dp) },
+                                onClick = { liveMoreOpen = false; liveStop() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (liveSpeakerMuted) "הפעלת הקול" else "השתקת הקול") },
+                                leadingIcon = { LineIcon(if (liveSpeakerMuted) MamiIcons.Volume else MamiIcons.VolumeOff, size = 18.dp) },
+                                onClick = { liveMoreOpen = false; liveSpeakerMuted = !liveSpeakerMuted; if (liveSpeakerMuted) tts?.stop() }
+                            )
                         }
-                        // רמקול (השתקה/הפעלה של הקול)
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(SurfaceColor)
-                                .clickable { liveSpeakerMuted = !liveSpeakerMuted; if (liveSpeakerMuted) tts?.stop() },
-                            contentAlignment = Alignment.Center
-                        ) { Text(if (liveSpeakerMuted) "🔇" else "🔊", fontSize = 19.sp) }
-                        // כתוביות (הצגה/הסתרה של הטקסט)
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape)
-                                .background(if (liveCaptions) AccentColor.copy(alpha = 0.18f) else SurfaceColor)
-                                .clickable { liveCaptions = !liveCaptions },
-                            contentAlignment = Alignment.Center
-                        ) { Text("💬", fontSize = 18.sp) }
                     }
+                    IconTap(
+                        if (liveSpeakerMuted) MamiIcons.VolumeOff else MamiIcons.Volume,
+                        if (liveSpeakerMuted) "הפעלת הקול" else "השתקת הקול",
+                        tint = TextColor, background = SurfaceColor, touch = 44.dp
+                    ) { liveSpeakerMuted = !liveSpeakerMuted; if (liveSpeakerMuted) tts?.stop() }
+                    IconTap(
+                        MamiIcons.Captions,
+                        if (liveCaptions) "הסתרת כתוביות" else "הצגת כתוביות",
+                        tint = TextColor, background = if (liveCaptions) RaisedColor else SurfaceColor, touch = 44.dp
+                    ) { liveCaptions = !liveCaptions }
                 }
 
-                // ===== מרכז: אורב מונפש + כותרת + כתוביות =====
+                // ===== מרכז: גל הקול + מצב + כתוביות =====
                 Column(
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(22.dp)
+                    verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    MamiOrb(if (listening) 180.dp else 150.dp, if (speaking) 1 else if (listening) 2 else 0)
+                    VoiceMark(72.dp, if (liveMicMuted) 0 else if (speaking) 2 else if (listening) 1 else 0)
                     Text(
                         when {
-                            speaking -> "מדברת..."
+                            speaking -> "מדברת…"
                             liveMicMuted -> "המיקרופון מושתק"
                             status.isNotBlank() -> status
-                            else -> "מקשיבה..."
+                            else -> "מקשיבה…"
                         },
-                        color = TextColor, fontSize = 22.sp, fontWeight = FontWeight.Medium,
+                        color = TextColor, style = MamiType.title,
                         textAlign = TextAlign.Center
                     )
                     if (liveCaptions && heard.isNotBlank()) {
                         Text(
                             heard,
-                            color = SubColor, fontSize = 17.sp, textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp)
+                            color = SubColor, style = MamiType.body, textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -5298,61 +5203,46 @@ fun MamiScreen() {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 46.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        .padding(horizontal = 24.dp, vertical = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // סיום (✕)
-                    Box(
-                        modifier = Modifier.size(58.dp).clip(CircleShape).background(SurfaceColor)
-                            .springyTap { liveStop() },
-                        contentAlignment = Alignment.Center
-                    ) { Text("✕", color = TextColor, fontSize = 24.sp) }
-                    // מיקרופון (השתקה/הפעלה)
-                    Box(
-                        modifier = Modifier.size(58.dp).clip(CircleShape)
-                            .background(if (liveMicMuted) Color(0xFFE5484D) else SurfaceColor)
-                            .springyTap {
-                                liveMicMuted = !liveMicMuted
-                                if (liveMicMuted) {
-                                    try { recognizer?.stopListening() } catch (e: Exception) {}
-                                    listening = false
-                                    status = "המיקרופון מושתק"
-                                } else {
-                                    status = "מקשיבה..."
-                                    startListening()
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) { Text(if (liveMicMuted) "🔇" else "🎤", color = if (liveMicMuted) Color.White else TextColor, fontSize = 22.sp) }
-                    // אורב חי במרכז (ממלא את הרוחב)
-                    Box(
-                        modifier = Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(29.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(OrbViolet.copy(alpha = 0.55f), OrbAqua.copy(alpha = 0.45f), OrbRose.copy(alpha = 0.55f))
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) { OrbDot(if (listening) 40.dp else 32.dp) }
-                    // הוספה (➕): תמונה/קובץ אמיתי
+                    // הוספה: תמונה/קובץ אמיתי
                     Box {
-                        Box(
-                            modifier = Modifier.size(58.dp).clip(CircleShape).background(SurfaceColor)
-                                .springyTap { liveAddOpen = true },
-                            contentAlignment = Alignment.Center
-                        ) { Text("＋", color = TextColor, fontSize = 26.sp) }
+                        IconTap(MamiIcons.Plus, "צירוף תמונה או קובץ", tint = TextColor, background = SurfaceColor, touch = 56.dp, iconSize = 24.dp) { liveAddOpen = true }
                         DropdownMenu(expanded = liveAddOpen, onDismissRequest = { liveAddOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("🖼️ תמונה / קובץ") },
+                                text = { Text("תמונה או קובץ") },
+                                leadingIcon = { LineIcon(MamiIcons.Image, size = 18.dp) },
                                 onClick = { liveAddOpen = false; liveStop(); attachLauncher.launch("*/*") }
                             )
                             DropdownMenuItem(
-                                text = { Text("📷 צילום / סריקה") },
+                                text = { Text("צילום או סריקה") },
+                                leadingIcon = { LineIcon(MamiIcons.Camera, size = 18.dp) },
                                 onClick = { liveAddOpen = false; liveStop(); attachLauncher.launch("image/*") }
                             )
                         }
                     }
+                    // מיקרופון (השתקה/הפעלה)
+                    IconTap(
+                        if (liveMicMuted) MamiIcons.MicOff else MamiIcons.Mic,
+                        if (liveMicMuted) "הפעלת המיקרופון" else "השתקת המיקרופון",
+                        tint = if (liveMicMuted) TextColor else TextColor,
+                        background = if (liveMicMuted) RaisedColor else SurfaceColor,
+                        touch = 56.dp, iconSize = 24.dp
+                    ) {
+                        liveMicMuted = !liveMicMuted
+                        if (liveMicMuted) {
+                            try { recognizer?.stopListening() } catch (e: Exception) {}
+                            listening = false
+                            status = "המיקרופון מושתק"
+                        } else {
+                            status = "מקשיבה…"
+                            startListening()
+                        }
+                    }
+                    // סיום השיחה - הפעולה ההרסנית היחידה, ולכן באדום הסמנטי
+                    IconTap(MamiIcons.Close, "סיום השיחה הקולית", tint = Color.White, background = NegativeColor, touch = 56.dp, iconSize = 24.dp) { liveStop() }
                 }
             }
         }

@@ -135,7 +135,7 @@ fun readTilt(context: Context, timeoutMs: Long = 1500): Pair<Float, Float>? {
 
 fun tiltDescriptionHebrew(pitch: Float, roll: Float): String {
     val flat = Math.abs(pitch) < 4 && Math.abs(roll) < 4
-    return if (flat) "המכשיר מאוזן (ישר) ✓"
+    return if (flat) "המכשיר מאוזן (ישר)"
     else "המכשיר נטוי: קדימה/אחורה " + Math.round(pitch) + "°, צד " + Math.round(roll) + "°"
 }
 

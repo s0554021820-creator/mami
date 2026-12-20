@@ -22,8 +22,8 @@ fun luhnCheck(query: String): String {
         if (alt) { d *= 2; if (d > 9) d -= 9 }
         sum += d; alt = !alt
     }
-    return if (sum % 10 == 0) "המספר " + digits + " עובר את בדיקת Luhn ✓ (תקין)"
-    else "המספר " + digits + " לא עובר את בדיקת Luhn ✗"
+    return if (sum % 10 == 0) "המספר " + digits + " עובר את בדיקת Luhn (תקין)"
+    else "המספר " + digits + " לא עובר את בדיקת Luhn"
 }
 
 fun phoneFormat(query: String): String {
@@ -58,4 +58,4 @@ private val magic8Answers = listOf(
     "אולי", "קשה לדעת כרגע", "נסה שוב מאוחר יותר", "אל תסמוך על זה",
     "התשובה שלילית", "עדיף שלא", "בטוח שלא"
 )
-fun magic8(): String = "🎱 " + magic8Answers.random()
+fun magic8(): String = "" + magic8Answers.random()

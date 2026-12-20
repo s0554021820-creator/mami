@@ -91,7 +91,7 @@ fun stockQuote(symbol: String): String? {
                 val ch = (c - o) / o * 100
                 " (" + (if (ch >= 0) "+" else "") + invFmt((ch * 100).roundToInt() / 100.0) + "% מהפתיחה)"
             } catch (e: Exception) { "" }
-            return "📈 $sym: $close$changeStr\nפתיחה: $open | גבוה: $high | נמוך: $low\nנכון ל-$date (מקור: Stooq). לא ייעוץ השקעות."
+            return "$sym: $close$changeStr\nפתיחה: $open | גבוה: $high | נמוך: $low\nנכון ל-$date (מקור: Stooq). לא ייעוץ השקעות."
         } catch (e: Exception) {
             // ננסה את המועמד הבא
         }

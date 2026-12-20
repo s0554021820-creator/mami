@@ -1,5 +1,7 @@
 package com.mami.app
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -93,7 +95,8 @@ class AssistActivity : ComponentActivity() {
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         MamiTheme.light = !night
 
-        setContent {
+        loadThemePrefs(getSharedPreferences("mami_prefs", android.content.Context.MODE_PRIVATE))
+        setContent { MamiMaterialTheme {
             val heard by uiHeard
             val answer by uiAnswer
             val state by uiState
@@ -114,54 +117,40 @@ class AssistActivity : ComponentActivity() {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(10.dp)
-                        .clip(RoundedCornerShape(30.dp))
-                        .background(SurfaceColor)
+                        .padding(8.dp)
+                        .quietSurface(SurfaceColor, RoundedCornerShape(24.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { /* בולע לחיצות */ }
-                        .padding(20.dp)
+                        .padding(16.dp)
                 ) {
-                    // כותרת: נקודת מאמי + שם, ו-✕
+                    // כותרת: סימן מאמי + שם, וסגירה
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(AccentColor, lerpColor(AccentColor, Color.White, 0.45f))
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) { Text("✦", color = OnAccent, fontSize = 14.sp) }
+                            VoiceMark(18.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("מאמי", color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("מאמי", color = TextColor, style = MamiType.title)
                         }
-                        Text("✕", color = SubColor, fontSize = 18.sp, modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { finish() }
-                            .padding(8.dp))
+                        IconTap(MamiIcons.Close, "סגירה", tint = SubColor) { finish() }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     // אזור השיחה
                     if (heard.isNotBlank()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp))
                                 .background(BubbleColor)
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                        ) { Text(heard, color = SubColor, fontSize = 14.sp) }
-                        Spacer(Modifier.height(10.dp))
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) { Text(heard, color = TextColor, style = MamiType.small) }
+                        Spacer(Modifier.height(12.dp))
                     }
 
                     when {
@@ -170,7 +159,7 @@ class AssistActivity : ComponentActivity() {
                         else -> Text(
                             answer.ifBlank { state },
                             color = TextColor,
-                            fontSize = 18.sp,
+                            style = MamiType.body,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightInSafe()
@@ -180,26 +169,26 @@ class AssistActivity : ComponentActivity() {
 
                     Spacer(Modifier.height(16.dp))
 
-                    // שורת קלט (הקלדה) בסגנון Gemini: שדה + מיקרופון + שליחה
+                    // שורת קלט: מיקרופון + שדה + שליחה
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(BubbleColor)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(RaisedColor)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconPill("🎤") { startListening() }
-                        Box(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                        IconTap(MamiIcons.Mic, "דיבור", tint = TextColor) { startListening() }
+                        Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                             if (input.isBlank()) {
-                                Text("כתבי או דברי אל מאמי…", color = SubColor, fontSize = 15.sp)
+                                Text("לבקש ממאמי", color = MutedColor, style = MamiType.body)
                             }
                             BasicTextField(
                                 value = input,
                                 onValueChange = { input = it },
                                 singleLine = true,
-                                textStyle = TextStyle(color = TextColor, fontSize = 15.sp),
-                                cursorBrush = Brush.linearGradient(listOf(AccentColor, AccentColor)),
+                                textStyle = MamiType.body.copy(color = TextColor),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(AccentColor),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                 keyboardActions = KeyboardActions(onSend = {
                                     val t = input.trim(); input = ""
@@ -213,21 +202,22 @@ class AssistActivity : ComponentActivity() {
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(if (canSend) AccentColor else lerpColor(AccentColor, SurfaceColor, 0.55f))
-                                .clickable {
+                                .background(if (canSend) AccentColor else Color.Transparent)
+                                .clickable(enabled = canSend) {
                                     val t = input.trim(); input = ""
                                     if (t.isNotBlank()) { uiHeard.value = t; answer(t) }
-                                },
+                                }
+                                .semantics { contentDescription = "שליחה" },
                             contentAlignment = Alignment.Center
-                        ) { Text("➤", color = OnAccent, fontSize = 16.sp) }
+                        ) { LineIcon(MamiIcons.ArrowUp, tint = if (canSend) OnAccent else MutedColor) }
                     }
 
                     Spacer(Modifier.height(12.dp))
 
                     // צ'יפים: ראיית מסך + פתיחת מאמי
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Chip(if (screenSeen) "👁 רואה את המסך" else "👁 ראי מסך", screenSeen) { seeScreen() }
-                        Chip("פתח את מאמי", false) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip(if (screenSeen) "המסך נקרא" else "קריאת המסך", screenSeen, MamiIcons.Eye) { seeScreen() }
+                        Chip("פתיחת מאמי", false, null) {
                             startActivity(Intent(this@AssistActivity, MainActivity::class.java)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                             finish()
@@ -235,7 +225,7 @@ class AssistActivity : ComponentActivity() {
                     }
                 }
             }
-        }
+        } }
         startListening()
     }
 
@@ -260,13 +250,13 @@ class AssistActivity : ComponentActivity() {
             override fun onError(error: Int) {
                 uiListening.value = false
                 uiThinking.value = false
-                uiState.value = "לא שמעתי — אפשר ללחוץ 🎤 או להקליד"
+                uiState.value = "לא שמעתי. אפשר ללחוץ על המיקרופון או להקליד"
             }
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                 if (text.isBlank()) {
                     uiListening.value = false; uiThinking.value = false
-                    uiState.value = "לא הבנתי — אפשר ללחוץ 🎤 או להקליד"
+                    uiState.value = "לא הבנתי. אפשר ללחוץ על המיקרופון או להקליד"
                     return
                 }
                 uiHeard.value = text
@@ -302,7 +292,7 @@ class AssistActivity : ComponentActivity() {
             return
         }
         uiScreenSeen.value = true
-        uiHeard.value = "👁 קראתי את המסך"
+        uiHeard.value = "קראתי את המסך"
         answer("עזרי לי לגבי מה שמוצג במסך", screen)
     }
 
@@ -394,57 +384,34 @@ class AssistActivity : ComponentActivity() {
     }
 }
 
-// נקודות "חי" מונפשות ליד סטטוס מקשיבה/חושבת
+// מצב חי ליד "מקשיבה"/"חושבת": גל הקול של מאמי זז רק כאן, כי זה מצב אמיתי.
 @androidx.compose.runtime.Composable
 private fun LiveDots(label: String) {
-    val transition = rememberInfiniteTransition(label = "dots")
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = TextColor, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.width(10.dp))
-        for (i in 0..2) {
-            val a by transition.animateFloat(
-                initialValue = 0.25f, targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(600, delayMillis = i * 180), repeatMode = RepeatMode.Reverse
-                ), label = "dot$i"
-            )
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 3.dp)
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .alpha(a)
-                    .background(AccentColor)
-            )
-        }
+        VoiceMark(20.dp, mode = if (label.startsWith("מקשיב")) 1 else 2)
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = TextColor, style = MamiType.body)
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun IconPill(icon: String, onClick: () -> Unit) {
-    Box(
+private fun Chip(label: String, active: Boolean, icon: MamiIcon?, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) { Text(icon, fontSize = 18.sp) }
-}
-
-@androidx.compose.runtime.Composable
-private fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        color = if (active) OnAccent else AccentColor,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (active) AccentColor else BubbleColor)
-            .border(1.dp, if (active) AccentColor else lerpColor(AccentColor, SurfaceColor, 0.6f), RoundedCornerShape(16.dp))
+            .height(36.dp)
+            .clip(ControlShape)
+            .background(if (active) RaisedColor else Color.Transparent)
+            .border(1.dp, Hairline, ControlShape)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 9.dp)
-    )
+            .padding(horizontal = 12.dp)
+    ) {
+        if (icon != null) {
+            LineIcon(icon, tint = if (active) AccentColor else SubColor, size = 16.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(label, color = TextColor, style = MamiType.small)
+    }
 }
 
 private fun lerpColor(a: Color, b: Color, t: Float): Color =

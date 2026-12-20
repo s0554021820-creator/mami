@@ -1,7 +1,8 @@
 name: Build APK
 on:
   push:
-    branches: [ main ]
+    # main = הגרסה הרשמית; unslop/** = ענפי עיצוב, כדי לקבל APK לבדיקה לפני מיזוג
+    branches: [ main, 'unslop/**' ]
   workflow_dispatch:
 
 permissions:

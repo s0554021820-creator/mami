@@ -243,9 +243,9 @@ fun handleShizukuAppOp(context: Context, a: MamiAction): String {
     val pkg = if (raw.contains(".") && !raw.contains(" ")) raw else knownPackageFor(raw)
     if (pkg == null) return "לא זיהיתי את האפליקציה \"$raw\". נסה/י לתת את שם החבילה המדויק (למשל com.whatsapp)."
     return when (a.type) {
-        "uninstall_app" -> if (ShizukuManager.uninstall(pkg)) "הסרתי את $raw ✅" else "לא הצלחתי להסיר את $raw (ייתכן שזו אפליקציית מערכת)."
-        "force_stop" -> if (ShizukuManager.forceStop(pkg)) "עצרתי את $raw (force-stop) ✅" else "לא הצלחתי לעצור את $raw."
-        "clear_app" -> if (ShizukuManager.clearApp(pkg)) "ניקיתי את הנתונים של $raw ✅ (האפליקציה תתחיל כמו חדשה)." else "לא הצלחתי לנקות את $raw."
+        "uninstall_app" -> if (ShizukuManager.uninstall(pkg)) "הסרתי את $raw" else "לא הצלחתי להסיר את $raw (ייתכן שזו אפליקציית מערכת)."
+        "force_stop" -> if (ShizukuManager.forceStop(pkg)) "עצרתי את $raw (force-stop)" else "לא הצלחתי לעצור את $raw."
+        "clear_app" -> if (ShizukuManager.clearApp(pkg)) "ניקיתי את הנתונים של $raw (האפליקציה תתחיל כמו חדשה)." else "לא הצלחתי לנקות את $raw."
         else -> "פעולה לא מוכרת."
     }
 }
@@ -259,7 +259,7 @@ fun handleShizuku(context: Context, a: MamiAction): String {
             if (!ShizukuManager.isAvailable()) {
                 "Shizuku עדיין לא פעיל במכשיר.\n\n$SHIZUKU_SETUP_GUIDE"
             } else if (ShizukuManager.hasPermission()) {
-                "Shizuku כבר מאושר ✅ " + ShizukuManager.grantSelfPower()
+                "Shizuku כבר מאושר. " + ShizukuManager.grantSelfPower()
             } else {
                 val asked = ShizukuManager.requestPermission()
                 if (asked) "שלחתי בקשת אישור ל-Shizuku - אשר/י בחלון שקופץ, ואז אוכל לבצע פעולות-מערכת בשקט."
@@ -272,7 +272,7 @@ fun handleShizuku(context: Context, a: MamiAction): String {
         }
         else -> {
             if (!ShizukuManager.isAvailable()) "Shizuku לא פעיל כרגע.\n\n$SHIZUKU_SETUP_GUIDE"
-            else if (ShizukuManager.hasPermission()) "Shizuku פעיל ומאושר ✅ אני יכולה לבצע פעולות-מערכת מאחורי הקלעים (כיבוי/הדלקת Wi-Fi ו-Bluetooth בשקט, התקנות, הרשאות)."
+            else if (ShizukuManager.hasPermission()) "Shizuku פעיל ומאושר. אני יכולה לבצע פעולות-מערכת מאחורי הקלעים (כיבוי/הדלקת Wi-Fi ו-Bluetooth בשקט, התקנות, הרשאות)."
             else "Shizuku מותקן ופעיל, אבל עדיין לא אישרת לי להשתמש בו. אמור/י \"הפעל שיזוקו\" כדי לאשר."
         }
     }

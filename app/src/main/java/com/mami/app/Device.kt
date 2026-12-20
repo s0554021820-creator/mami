@@ -352,7 +352,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                         q == "airplane" -> { name = "מצב טיסה"; ok = ShizukuManager.setAirplane(turnOn) }
                         else -> { name = "נתונים סלולריים"; ok = ShizukuManager.setData(turnOn) }
                     }
-                    if (ok) return if (turnOn) "הדלקתי $name ✅ (בשקט, דרך Shizuku)" else "כיביתי $name ✅ (בשקט, דרך Shizuku)"
+                    if (ok) return if (turnOn) "הדלקתי $name (בשקט, דרך Shizuku)" else "כיביתי $name (בשקט, דרך Shizuku)"
                     // אם נכשל - ממשיכים לפתיחת מסך ההגדרות הרגיל למטה.
                 }
                 launchIntent(context, Intent(settingsAction(a.query)))
@@ -370,7 +370,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                 val valText = a.text.trim().lowercase()
                 if (SettingsPolicy.isSensitiveSetting(target + " " + valText)) {
                     try { launchIntent(context, Intent(settingsAction(a.query))) } catch (e: Exception) {}
-                    return "זו הגדרת אבטחה/כספים רגישה - אני לא נוגעת בה בשקט 🔒. פתחתי לך את המסך המתאים כדי שתשנה/י ידנית אם תרצה/י."
+                    return "זו הגדרת אבטחה/כספים רגישה - אני לא נוגעת בה בשקט. פתחתי לך את המסך המתאים כדי שתשנה/י ידנית אם תרצה/י."
                 }
                 val on = valText.contains("on") || valText.contains("enable") || valText.contains("true") ||
                     valText.contains("הדלק") || valText.contains("הפעל") || valText.contains("פתח") ||
@@ -407,7 +407,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     }
                     if (res != null) {
                         if (res.second) {
-                            return (if (desired) "הדלקתי" else "כיביתי") + " " + res.first + " ✅ (בשקט, דרך Shizuku)"
+                            return (if (desired) "הדלקתי" else "כיביתי") + " " + res.first + " (בשקט, דרך Shizuku)"
                         }
                         try { launchIntent(context, Intent(settingsAction(a.query))) } catch (e: Exception) {}
                         return "ניסיתי לשנות " + res.first + " אבל זה לא עבד במכשיר הזה, אז פתחתי את ההגדרות כדי שתשנה/י ידנית."
@@ -477,9 +477,9 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     return "אין לי כרגע הרשאה לשנות את מצב הצלצול."
                 }
                 when (mode) {
-                    AudioManager.RINGER_MODE_SILENT -> "העברתי למצב שקט 🔇"
-                    AudioManager.RINGER_MODE_VIBRATE -> "העברתי למצב רטט 📳"
-                    else -> "העברתי למצב צלצול רגיל 🔔"
+                    AudioManager.RINGER_MODE_SILENT -> "העברתי למצב שקט"
+                    AudioManager.RINGER_MODE_VIBRATE -> "העברתי למצב רטט"
+                    else -> "העברתי למצב צלצול רגיל"
                 }
             }
             "rotation" -> {
@@ -497,7 +497,7 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                     else -> return "לא הבנתי - אפשר: נעל סיבוב, או שחרר סיבוב"
                 }
                 Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (auto) 1 else 0)
-                if (auto) "שחררתי את נעילת הסיבוב - המסך יסתובב אוטומטית 🔄" else "נעלתי את סיבוב המסך 🔒"
+                if (auto) "שחררתי את נעילת הסיבוב - המסך יסתובב אוטומטית" else "נעלתי את סיבוב המסך"
             }
             "screen_timeout" -> {
                 if (!Settings.System.canWrite(context)) {
@@ -1737,14 +1737,14 @@ fun deviceStatus(context: Context): String {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val charging = bm.isCharging
-        if (level in 0..100) sb.append("🔋 סוללה: " + level + "%" + (if (charging) " (בטעינה)" else "") + "\n")
+        if (level in 0..100) sb.append("סוללה: " + level + "%" + (if (charging) " (בטעינה)" else "") + "\n")
     } catch (e: Exception) {
     }
     try {
         val stat = StatFs(Environment.getDataDirectory().path)
         val freeGb = stat.availableBytes / (1024.0 * 1024 * 1024)
         val totalGb = stat.totalBytes / (1024.0 * 1024 * 1024)
-        sb.append(String.format("💾 אחסון פנוי: %.1fGB מתוך %.1fGB\n", freeGb, totalGb))
+        sb.append(String.format("אחסון פנוי: %.1fGB מתוך %.1fGB\n", freeGb, totalGb))
     } catch (e: Exception) {
     }
     try {
@@ -1756,10 +1756,10 @@ fun deviceStatus(context: Context): String {
             caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "נתונים סלולריים"
             else -> "מחובר"
         }
-        sb.append("📶 רשת: " + type + "\n")
+        sb.append("רשת: " + type + "\n")
     } catch (e: Exception) {
     }
-    sb.append("📱 " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+    sb.append("מכשיר: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
         " · אנדרואיד " + android.os.Build.VERSION.RELEASE)
     return sb.toString().trim()
 }
@@ -1844,15 +1844,15 @@ fun randomResult(a: MamiAction): String {
 
     // מטבע
     if (q.contains("coin") || q.contains("מטבע") || q.contains("עץ") || q.contains("פלי")) {
-        return if (Math.random() < 0.5) "יצא: עץ 🪙" else "יצא: פלי 🪙"
+        return if (Math.random() < 0.5) "יצא: עץ" else "יצא: פלי"
     }
 
     // קוביה (אפשר כמה קוביות דרך seconds, ברירת מחדל 1)
     if (q.contains("dice") || q.contains("קוב")) {
         val n = if (a.seconds in 1..10) a.seconds else 1
         val rolls = (1..n).map { (1..6).random() }
-        return if (n == 1) "יצא: ${rolls[0]} 🎲"
-        else "יצא: " + rolls.joinToString(" + ") + " = " + rolls.sum() + " 🎲"
+        return if (n == 1) "יצא: ${rolls[0]}"
+        else "יצא: " + rolls.joinToString(" + ") + " = " + rolls.sum() + ""
     }
 
     // מספר אקראי בטווח. טווח יכול להופיע ב-query או ב-text כ-"1-100" או "1 עד 100".

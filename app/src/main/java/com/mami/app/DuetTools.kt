@@ -21,7 +21,7 @@ fun actionItems(q: String): String {
         }
     }
     if (tasks.isEmpty()) return "לא זיהיתי משימות ברורות בטקסט. אפשר שאנסח אותן בעצמי אם תבקש — תגיד לי מה המטרה."
-    return "📋 משימות שזיהיתי (${tasks.size}):\n" + tasks.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n")
+    return "משימות שזיהיתי (${tasks.size}):\n" + tasks.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n")
 }
 
 // חילוץ תאריכים ושעות שמוזכרים בטקסט (לתיאום פגישות/אירועים)
@@ -42,7 +42,7 @@ fun extractDates(q: String): String {
         "ספטמבר", "אוקטובר", "נובמבר", "דצמבר")
     for (m in months) Regex("\\d{1,2}\\s+ב?$m").findAll(q).forEach { found.add(it.value.trim()) }
     if (found.isEmpty()) return "לא מצאתי תאריכים או שעות בטקסט."
-    return "📅 תאריכים/שעות שנמצאו:\n" + found.joinToString("\n") { "• $it" } +
+    return "תאריכים/שעות שנמצאו:\n" + found.joinToString("\n") { "• $it" } +
         "\n(רוצה שאקבע אחד מהם ביומן או כתזכורת? תגיד לי.)"
 }
 
@@ -53,7 +53,7 @@ fun extractNumbers(q: String): String {
     if (nums.isEmpty()) return "לא מצאתי מספרים בטקסט."
     val clean = nums.map { it.replace(",", "").toDoubleOrNull() ?: 0.0 }
     val sum = clean.sum()
-    return "🔢 נמצאו ${nums.size} מספרים:\n" + nums.joinToString(", ") +
+    return "נמצאו ${nums.size} מספרים:\n" + nums.joinToString(", ") +
         "\nסכום כולל: ${if (sum == sum.toLong().toDouble()) sum.toLong().toString() else String.format("%.2f", sum)}"
 }
 
@@ -63,7 +63,7 @@ fun checklist(q: String): String {
         it.trim().removePrefix("•").removePrefix("-").trim()
     }.filter { it.length > 1 }
     if (items.isEmpty()) return "תן לי רשימת פריטים ואהפוך אותם לצ'קליסט."
-    return "✅ צ'קליסט:\n" + items.joinToString("\n") { "☐ $it" }
+    return "צ'קליסט:\n" + items.joinToString("\n") { "☐ $it" }
 }
 
 // הפיכת טקסט מרובה-שורות לטבלת CSV (כל שורה -> שורה, רווחים/טאבים -> עמודות)

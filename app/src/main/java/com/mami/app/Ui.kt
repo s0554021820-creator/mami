@@ -104,111 +104,18 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+// אייקוני השלד הישנים - עכשיו מתוך סט הקו האחיד (MamiIcons), 20dp וקו 1.5dp.
 @Composable
-fun MenuIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val sw = 2.dp.toPx()
-        for (i in 0..2) {
-            val y = size.height * (0.28f + 0.22f * i)
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.1f, y),
-                end = Offset(size.width * 0.9f, y),
-                strokeWidth = sw,
-                cap = StrokeCap.Round
-            )
-        }
-    }
-}
+fun MenuIcon(color: Color) = LineIcon(MamiIcons.Menu, tint = color)
 
 @Composable
-fun PlusIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val sw = 2.dp.toPx()
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.5f, size.height * 0.15f),
-            end = Offset(size.width * 0.5f, size.height * 0.85f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.15f, size.height * 0.5f),
-            end = Offset(size.width * 0.85f, size.height * 0.5f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-    }
-}
+fun PlusIcon(color: Color) = LineIcon(MamiIcons.Plus, tint = color)
 
 @Composable
-fun MicIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-        val sw = 2.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(w * 0.36f, h * 0.06f),
-            size = Size(w * 0.28f, h * 0.52f),
-            cornerRadius = CornerRadius(w * 0.14f, w * 0.14f)
-        )
-        drawArc(
-            color = color,
-            startAngle = 0f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = Offset(w * 0.22f, h * 0.28f),
-            size = Size(w * 0.56f, h * 0.44f),
-            style = Stroke(width = sw, cap = StrokeCap.Round)
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.72f),
-            end = Offset(w * 0.5f, h * 0.9f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.35f, h * 0.9f),
-            end = Offset(w * 0.65f, h * 0.9f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-    }
-}
+fun MicIcon(color: Color) = LineIcon(MamiIcons.Mic, tint = color)
 
 @Composable
-fun SendIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-        val sw = 2.4.dp.toPx()
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.85f),
-            end = Offset(w * 0.5f, h * 0.18f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.18f),
-            end = Offset(w * 0.22f, h * 0.46f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.18f),
-            end = Offset(w * 0.78f, h * 0.46f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
-    }
-}
+fun SendIcon(color: Color) = LineIcon(MamiIcons.ArrowUp, tint = color)
 
 @Composable
 fun UserBubble(text: String) {
@@ -219,17 +126,16 @@ fun UserBubble(text: String) {
         Box(
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                .clip(RoundedCornerShape(22.dp, 22.dp, 22.dp, 6.dp))
+                .clip(RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp))
                 .background(BubbleColor)
-                .padding(horizontal = 18.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Text(text, color = TextColor, fontSize = 17.sp)
+            Text(text, color = TextColor, style = MamiType.body)
         }
     }
 }
-
 // ממיר Markdown פשוט לטקסט מעוצב: **מודגש**, *נטוי*, כותרות (#), ותבליטים (-, *).
-// כך שמאמי יכולה לכתוב עם הדגשות ואמוג'ים והמשתמש יראה עיצוב אמיתי, לא כוכביות.
+// כך שמאמי יכולה לכתוב עם הדגשות והמשתמש יראה עיצוב אמיתי, לא כוכביות.
 fun mamiMarkdown(raw: String): AnnotatedString {
     // רשת ביטחון אחרונה: אם נשארו רצפי בריחה כטקסט, ממירים לשורות אמיתיות
     val text = raw.replace("\\n", "\n").replace("\\t", " ").replace("\\r", "")
@@ -249,7 +155,7 @@ fun mamiMarkdown(raw: String): AnnotatedString {
                 line = line.substring(bullet.range.last + 1)
             }
             if (headerBold) {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(line) }
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendInline(line) }
             } else {
                 appendInline(line)
             }
@@ -284,18 +190,18 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(line: 
             val marker = line.substring(i, i + 2)
             val end = line.indexOf(marker, i + 2)
             if (end > i + 1) {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.substring(i + 2, end)) }
+                withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(line.substring(i + 2, end)) }
                 i = end + 2
                 continue
             }
         }
-        // נטוי: *בודד* בלבד (לא _ כדי לא לשבור snake_case/קבצים/כתובות)
+        // *בודד*: הדגשה עדינה במשקל 500 (בעברית אין נטוי אמיתי, ולכן לא מטים אותיות). לא _ כדי לא לשבור snake_case/קבצים/כתובות
         if (line[i] == '*') {
             val end = line.indexOf('*', i + 1)
             if (end > i && end - i > 1) {
                 val inner = line.substring(i + 1, end)
                 if (inner.isNotBlank() && (!inner.contains(' ') || inner.length < 40)) {
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inner) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(inner) }
                     i = end + 1
                     continue
                 }
@@ -306,19 +212,10 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(line: 
     }
 }
 
-// כפתור אייקון קטן בסוף הודעה - בדיוק בסגנון Gemini: אייקון בלבד (בלי טקסט),
-// עגול, בגוון אחיד עדין, מתבהר כשהוא פעיל (למשל לייק שנבחר).
+// כפתור אייקון קטן בסוף הודעה: אייקון קו בלבד, בצבע מושתק, ובצבע הטקסט כשהוא פעיל.
 @Composable
-private fun IconAction(glyph: String, active: Boolean = false, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(glyph, fontSize = 16.sp, color = if (active) AccentColor else SubColor)
-    }
+private fun IconAction(icon: MamiIcon, label: String, active: Boolean = false, onClick: () -> Unit) {
+    IconTap(icon, label, tint = if (active) TextColor else MutedColor, touch = 36.dp, iconSize = 18.dp, onClick = onClick)
 }
 
 @Composable
@@ -332,15 +229,15 @@ fun AssistantText(
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Box(modifier = Modifier.padding(top = 4.dp, end = 12.dp)) { OrbDot(22.dp) }
+        Box(modifier = Modifier.padding(top = 8.dp, end = 12.dp)) { VoiceMark(16.dp, color = AccentColor) }
         Column(modifier = Modifier.weight(1f)) {
-            Text(mamiMarkdown(text), color = TextColor, fontSize = 17.sp, lineHeight = 26.sp)
+            Text(mamiMarkdown(text), color = TextColor, style = MamiType.body)
             if (text.trim().length > 1) {
                 Spacer(Modifier.height(4.dp))
-                // משוב: 0 = ללא, 1 = לייק, -1 = דיסלייק (בדיוק כמו 👍👎 של Gemini)
+                // משוב: 0 = ללא, 1 = לייק, -1 = דיסלייק
                 var vote by remember(text) { mutableStateOf(0) }
                 fun copyText() {
                     try {
@@ -367,20 +264,20 @@ fun AssistantText(
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     if (onSpeak != null) {
-                        IconAction("🔊") { onSpeak(text) }
+                        IconAction(MamiIcons.Volume, "הקראה") { onSpeak(text) }
                     }
-                    IconAction("📋") { copyText() }
-                    IconAction("👍", active = vote == 1) {
+                    IconAction(MamiIcons.Copy, "העתקה") { copyText() }
+                    IconAction(MamiIcons.ThumbUp, "תשובה טובה", active = vote == 1) {
                         vote = if (vote == 1) 0 else 1
-                        if (vote == 1) Toast.makeText(context, "תודה על המשוב 👍", Toast.LENGTH_SHORT).show()
+                        if (vote == 1) Toast.makeText(context, "תודה על המשוב", Toast.LENGTH_SHORT).show()
                     }
-                    IconAction("👎", active = vote == -1) {
+                    IconAction(MamiIcons.ThumbDown, "תשובה לא טובה", active = vote == -1) {
                         vote = if (vote == -1) 0 else -1
                         if (vote == -1) Toast.makeText(context, "תודה, אשתדל להשתפר", Toast.LENGTH_SHORT).show()
                     }
-                    // תפריט שלוש־הנקודות (⋮) - נפתח כלפי מעלה, בדיוק כמו ב-Gemini
+                    // תפריט פעולות נוספות - נפתח כלפי מעלה
                     Box {
-                        IconAction("⋮") { menuOpen = true }
+                        IconAction(MamiIcons.More, "עוד פעולות") { menuOpen = true }
                         DropdownMenu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
@@ -388,23 +285,27 @@ fun AssistantText(
                         ) {
                             if (onRegenerate != null) {
                                 DropdownMenuItem(
-                                    text = { Text("↻ צרי תשובה מחדש") },
+                                    text = { Text("תשובה חדשה") },
+                                    leadingIcon = { LineIcon(MamiIcons.Refresh, size = 18.dp) },
                                     onClick = { menuOpen = false; onRegenerate() }
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("↗ שיתוף") },
+                                text = { Text("שיתוף") },
+                                leadingIcon = { LineIcon(MamiIcons.Share, size = 18.dp) },
                                 onClick = { menuOpen = false; shareText() }
                             )
                             if (onExportDocs != null) {
                                 DropdownMenuItem(
-                                    text = { Text("📄 ייצוא אל Docs") },
+                                    text = { Text("ייצוא ל-Google Docs") },
+                                    leadingIcon = { LineIcon(MamiIcons.FileText, size = 18.dp) },
                                     onClick = { menuOpen = false; onExportDocs(text) }
                                 )
                             }
                             if (onGmailDraft != null) {
                                 DropdownMenuItem(
-                                    text = { Text("✉️ יצירת טיוטה ב-Gmail") },
+                                    text = { Text("טיוטה ב-Gmail") },
+                                    leadingIcon = { LineIcon(MamiIcons.Mail, size = 18.dp) },
                                     onClick = { menuOpen = false; onGmailDraft(text) }
                                 )
                             }
@@ -421,27 +322,15 @@ fun ConfirmCard(text: String, onYes: () -> Unit, onNo: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(SurfaceColor)
-            .border(
-                1.dp,
-                AccentColor.copy(alpha = 0.5f),
-                RoundedCornerShape(16.dp)
-            )
-            .padding(18.dp)
+            .padding(vertical = 8.dp)
+            .quietSurface(SurfaceColor, CardShape)
+            .padding(20.dp)
     ) {
-        Text(text, color = TextColor, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = onYes,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentColor,
-                    contentColor = OnAccent
-                )
-            ) { Text("אישור") }
-            TextButton(onClick = onNo) { Text("ביטול", color = AccentColor) }
+        Text(text, color = TextColor, style = MamiType.body)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            MamiPrimaryButton(onClick = onYes) { Text("אישור") }
+            TextButton(onClick = onNo, shape = ControlShape) { Text("ביטול", color = SubColor) }
         }
     }
 }
@@ -465,9 +354,8 @@ fun YouTubePlayer(videoId: String, onClose: () -> Unit, onOpenApp: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(SurfaceColor)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .quietSurface(SurfaceColor, CardShape)
     ) {
         if (playerError) {
             Box(
@@ -475,9 +363,9 @@ fun YouTubePlayer(videoId: String, onClose: () -> Unit, onOpenApp: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "הסרטון הזה לא ניתן לצפייה בתוך מאמי (חסום להטמעה). אפשר לפתוח אותו ביוטיוב.",
+                    "הסרטון הזה חסום לצפייה מחוץ ליוטיוב. אפשר לפתוח אותו ביוטיוב.",
                     color = Color.White,
-                    fontSize = 13.sp,
+                    style = MamiType.small,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(16.dp)
                 )
@@ -530,8 +418,8 @@ fun YouTubePlayer(videoId: String, onClose: () -> Unit, onOpenApp: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onOpenApp) { Text("פתח ביוטיוב", color = AccentColor) }
-            TextButton(onClick = onClose) { Text("סגור נגן", color = AccentColor) }
+            TextButton(onClick = onOpenApp, shape = ControlShape) { Text("פתיחה ביוטיוב", color = TextColor) }
+            TextButton(onClick = onClose, shape = ControlShape) { Text("סגירה", color = SubColor) }
         }
     }
 }
@@ -541,17 +429,16 @@ fun LocalPlayer(uri: Uri, title: String, onClose: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(SurfaceColor)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .quietSurface(SurfaceColor, CardShape)
     ) {
         Text(
             title,
             color = TextColor,
-            fontSize = 14.sp,
+            style = MamiType.small,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         )
         AndroidView(
             modifier = Modifier.fillMaxWidth().height(220.dp),
@@ -566,37 +453,23 @@ fun LocalPlayer(uri: Uri, title: String, onClose: () -> Unit) {
             },
             onRelease = { v -> v.stopPlayback() }
         )
-        TextButton(onClick = onClose) { Text("סגור נגן", color = AccentColor) }
+        TextButton(onClick = onClose, shape = ControlShape, modifier = Modifier.padding(horizontal = 8.dp)) { Text("סגירה", color = SubColor) }
     }
 }
 
 @Composable
 fun MicBox(listening: Boolean, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "pulse")
-    val pulse by transition.animateFloat(
-        1f,
-        1.25f,
-        infiniteRepeatable(tween(700), RepeatMode.Reverse),
-        label = "scale"
-    )
+    // מיקרופון: עיגול שקט במנוחה. בזמן הקשבה - צבע ההדגשה וגל הקול זז (מצב חי אמיתי).
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(44.dp)
             .clip(CircleShape)
-            .background(AccentColor)
-            .clickable { onClick() },
+            .background(if (listening) AccentColor else RaisedColor)
+            .springyTap(label = if (listening) "מקשיבה, לחיצה לעצירה" else "דיבור") { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        if (listening) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .scale(pulse)
-                    .clip(CircleShape)
-                    .background(AccentColor.copy(alpha = 0.30f))
-            )
-        }
-        MicIcon(Color.White)
+        if (listening) VoiceMark(20.dp, mode = 1, color = OnAccent)
+        else LineIcon(MamiIcons.Mic, tint = TextColor)
     }
 }
 
@@ -610,92 +483,13 @@ fun greeting(): String {
     }
 }
 
+// הסימן של מאמי: גל הקול (ראו VoiceMark ב-DesignSystem.kt). השמות הישנים נשארים
+// לתאימות: OrbDot = סימן קטן וסטטי, MamiOrb = סימן גדול שזז רק במצב חי.
 @Composable
-fun OrbDot(dp: Dp) {
-    Canvas(modifier = Modifier.size(dp)) {
-        val r = this.size.minDimension / 2
-        val c = center
-        drawCircle(
-            brush = Brush.radialGradient(listOf(OrbViolet, Color.Transparent), center = Offset(c.x - r * 0.3f, c.y - r * 0.2f), radius = r * 1.1f),
-            radius = r,
-            center = c
-        )
-        drawCircle(
-            brush = Brush.radialGradient(listOf(OrbRose, Color.Transparent), center = Offset(c.x + r * 0.4f, c.y + r * 0.3f), radius = r * 1.0f),
-            radius = r,
-            center = c
-        )
-    }
-}
+fun OrbDot(dp: Dp) = VoiceMark(dp * 0.8f, mode = 0)
 
 @Composable
-fun MamiOrb(dp: Dp, mode: Int) {
-    val t = rememberInfiniteTransition(label = "orb")
-    val spin = when (mode) {
-        1 -> 3600
-        2 -> 2600
-        else -> 16000
-    }
-    val rot by t.animateFloat(
-        0f,
-        360f,
-        infiniteRepeatable(tween(spin, easing = LinearEasing)),
-        label = "rot"
-    )
-    val breathe by t.animateFloat(
-        0.93f,
-        1.07f,
-        infiniteRepeatable(tween(if (mode == 1) 550 else 2800), RepeatMode.Reverse),
-        label = "breathe"
-    )
-    Canvas(modifier = Modifier.size(dp).scale(breathe)) {
-        val r = this.size.minDimension / 2
-        val c = center
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(OrbViolet.copy(alpha = 0.18f), Color.Transparent),
-                center = c,
-                radius = r
-            ),
-            radius = r,
-            center = c
-        )
-        rotate(degrees = rot, pivot = c) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(OrbViolet, Color.Transparent),
-                    center = Offset(c.x - r * 0.25f, c.y - r * 0.2f),
-                    radius = r * 0.75f
-                ),
-                radius = r * 0.6f,
-                center = c
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(OrbRose, Color.Transparent),
-                    center = Offset(c.x + r * 0.3f, c.y + r * 0.05f),
-                    radius = r * 0.7f
-                ),
-                radius = r * 0.6f,
-                center = c
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(OrbAqua, Color.Transparent),
-                    center = Offset(c.x - r * 0.05f, c.y + r * 0.35f),
-                    radius = r * 0.6f
-                ),
-                radius = r * 0.6f,
-                center = c
-            )
-        }
-        drawCircle(
-            color = Color.White.copy(alpha = 0.40f),
-            radius = r * 0.05f,
-            center = Offset(c.x - r * 0.2f, c.y - r * 0.28f)
-        )
-    }
-}
+fun MamiOrb(dp: Dp, mode: Int) = VoiceMark(dp * 0.42f, mode = mode)
 
 // ============================================================
 // כרטיס מפה בתוך הצ'אט: מפה מוטמעת (Google Maps embed) של מקום/חיפוש, בלי מפתח
@@ -709,9 +503,8 @@ fun MapCard(query: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(BubbleColor)
+            .padding(top = 8.dp)
+            .quietSurface(SurfaceColor, CardShape)
     ) {
         AndroidView(
             modifier = Modifier.fillMaxWidth().height(200.dp),
@@ -740,11 +533,16 @@ fun MapCard(query: String) {
                         }
                     }
                 }
-                .padding(12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("📍 " + q, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("פתח במפות ↗", color = AccentColor, fontSize = 13.sp)
+            LineIcon(MamiIcons.MapPin, size = 18.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(q, color = TextColor, style = MamiType.small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Text("פתיחה במפות", color = SubColor, style = MamiType.small)
+            Spacer(Modifier.width(4.dp))
+            LineIcon(MamiIcons.OpenExternal, size = 16.dp)
         }
     }
 }
@@ -785,8 +583,8 @@ fun NetworkImageCard(url: String, onOpen: (String) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 260.dp)
-                .padding(top = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .padding(top = 8.dp)
+                .clip(CardShape)
                 .clickable { onOpen(u) }
         )
     } else if (!failed) {
@@ -794,29 +592,30 @@ fun NetworkImageCard(url: String, onOpen: (String) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(140.dp)
-                .padding(top = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(BubbleColor),
+                .padding(top = 8.dp)
+                .clip(CardShape)
+                .background(RaisedColor),
             contentAlignment = Alignment.Center
         ) {
-            Text("טוענת תמונה...", color = SubColor, fontSize = 12.sp)
+            Text("טוענת תמונה…", color = MutedColor, style = MamiType.caption)
         }
     }
 }
 
 // ============================================================
 // כרטיס מזג אוויר בתוך הצ'אט: מפרק את משפט התחזית שמאמי מייצרת ומציג אותו
-// כרטיס נקי עם אמוג'י, טמפרטורה נוכחית, טווח יומי וסיכוי לגשם.
+// כרטיס נקי: אייקון מצב, טמפרטורה נוכחית, טווח יומי וסיכוי לגשם. זה אחד
+// ה"רגעים" של המסך, ולכן האייקון בצבע ההדגשה.
 // ============================================================
-private fun weatherEmoji(desc: String): String = when {
-    desc.contains("סופת") || desc.contains("רעמים") -> "⛈️"
-    desc.contains("שלג") -> "❄️"
-    desc.contains("גשם") || desc.contains("ממטר") || desc.contains("טפטוף") -> "🌧️"
-    desc.contains("ערפל") -> "🌫️"
-    desc.contains("מעונן חלקית") || desc.contains("מעט עננים") -> "⛅"
-    desc.contains("מעונן") || desc.contains("עננ") -> "☁️"
-    desc.contains("בהיר") || desc.contains("שמש") || desc.contains("נקי") -> "☀️"
-    else -> "🌡️"
+private fun weatherIcon(desc: String): MamiIcon = when {
+    desc.contains("סופת") || desc.contains("רעמים") -> MamiIcons.CloudLightning
+    desc.contains("שלג") -> MamiIcons.Snow
+    desc.contains("גשם") || desc.contains("ממטר") || desc.contains("טפטוף") -> MamiIcons.CloudRain
+    desc.contains("ערפל") -> MamiIcons.CloudFog
+    desc.contains("מעונן חלקית") || desc.contains("מעט עננים") -> MamiIcons.CloudSun
+    desc.contains("מעונן") || desc.contains("עננ") -> MamiIcons.Cloud
+    desc.contains("בהיר") || desc.contains("שמש") || desc.contains("נקי") -> MamiIcons.Sun
+    else -> MamiIcons.Thermometer
 }
 
 @Composable
@@ -829,29 +628,42 @@ fun WeatherCard(raw: String) {
     val maxT = Regex("ל-(-?\\d+)\\s*מעלות").find(s)?.groupValues?.getOrNull(1)
     val rain = Regex("לגשם\\s*(\\d+)%").find(s)?.groupValues?.getOrNull(1)
     val cur = Regex("כרגע\\s*(-?\\d+)").find(s)?.groupValues?.getOrNull(1)
+    val figures = TextStyle(fontFeatureSettings = "tnum")
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(BubbleColor)
-            .padding(16.dp)
+            .padding(top = 8.dp)
+            .quietSurface(SurfaceColor, CardShape)
+            .padding(20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(weatherEmoji(desc), fontSize = 40.sp)
-            Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
-                if (head.isNotBlank()) Text(head, color = TextColor, fontSize = 15.sp)
-                if (desc.isNotBlank()) Text(desc, color = SubColor, fontSize = 13.sp)
+            LineIcon(weatherIcon(desc), tint = AccentColor, size = 32.dp)
+            Column(modifier = Modifier.padding(start = 16.dp).weight(1f)) {
+                if (head.isNotBlank()) Text(head, color = TextColor, style = MamiType.body)
+                if (desc.isNotBlank()) Text(desc, color = SubColor, style = MamiType.small)
             }
-            if (cur != null) Text("$cur°", color = TextColor, fontSize = 34.sp)
+            if (cur != null) Text("$cur°", color = TextColor, style = MamiType.display.merge(figures))
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (maxT != null) Text("↑ $maxT°", color = TextColor, fontSize = 14.sp)
-            if (minT != null) Text("↓ $minT°", color = SubColor, fontSize = 14.sp)
-            if (rain != null) Text("💧 $rain%", color = AccentColor, fontSize = 14.sp)
+            if (maxT != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                LineIcon(MamiIcons.ArrowUp, size = 16.dp, contentDescription = "מקסימום")
+                Spacer(Modifier.width(4.dp))
+                Text("$maxT°", color = TextColor, style = MamiType.small.merge(figures))
+            }
+            if (minT != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                LineIcon(MamiIcons.ArrowDown, size = 16.dp, contentDescription = "מינימום")
+                Spacer(Modifier.width(4.dp))
+                Text("$minT°", color = SubColor, style = MamiType.small.merge(figures))
+            }
+            if (rain != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                LineIcon(MamiIcons.Droplets, size = 16.dp, contentDescription = "סיכוי לגשם")
+                Spacer(Modifier.width(4.dp))
+                Text("$rain%", color = SubColor, style = MamiType.small.merge(figures))
+            }
         }
     }
 }
@@ -875,12 +687,12 @@ fun ChipsRow(chips: List<String>, onTap: (String) -> Unit) {
             Box(
                 modifier = Modifier
                     .padding(end = 8.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(1.dp, AccentColor, RoundedCornerShape(20.dp))
+                    .clip(ControlShape)
+                    .background(RaisedColor)
                     .clickable { onTap(label) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Text(label, color = AccentColor, fontSize = 13.sp)
+                Text(label, color = TextColor, style = MamiType.small)
             }
         }
     }

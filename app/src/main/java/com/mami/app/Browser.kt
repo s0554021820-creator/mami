@@ -39,14 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 
-// דפדפן פנימי בעיצוב אחיד עם שאר מאמי: סרגלי ה"כרום" (למעלה ולמטה) הם עכשיו
-// שכבות "זכוכית" מרחפות מעל התוכן, באותה שפה עיצובית של שאר האפליקציה -
-// במקום פסים לבנים שטוחים שלא השתנו כשעיצבנו את שאר המסכים.
-private val ChromeBg = Color(0xFFF2F2F7)
-private val ChromeOmnibox = Color(0xFFEDEEF2)
-private val ChromeBlue = Color(0xFF1A73E8)
-private val ChromeIcon = Color(0xFF6B6B70)
-private val ChromeText = Color(0xFF1C1C1E)
+// דפדפן פנימי בעיצוב אחיד עם שאר מאמי: אותה רמפה ניטרלית (כולל מצב כהה),
+// סרגלים שקטים עם קו שיער, ואייקוני קו מהסט של מאמי.
+private val ChromeBg: Color get() = BgColor
+private val ChromeOmnibox: Color get() = RaisedColor
+private val ChromeIcon: Color get() = SubColor
+private val ChromeText: Color get() = TextColor
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -72,20 +70,25 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-                .glassSurface(Color.White, alpha = 0.82f, shape = RoundedCornerShape(26.dp))
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .height(56.dp)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconTap(MamiIcons.Close, "סגירת הדפדפן", tint = ChromeText) { onClose() }
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .height(40.dp)
+                    .clip(ControlShape)
                     .background(ChromeOmnibox)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (currentUrl.startsWith("https://")) "🔒" else "ⓘ", fontSize = 13.sp, color = ChromeIcon)
+                LineIcon(
+                    if (currentUrl.startsWith("https://")) MamiIcons.Lock else MamiIcons.Info,
+                    tint = ChromeIcon, size = 16.dp,
+                    contentDescription = if (currentUrl.startsWith("https://")) "חיבור מאובטח" else "חיבור לא מאובטח"
+                )
                 Box(Modifier.size(8.dp))
                 BasicTextField(
                     value = addressInput,
@@ -102,31 +105,13 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                     })
                 )
                 if (loading) {
-                    Text("✕", fontSize = 13.sp, color = ChromeIcon, modifier = Modifier.clickable { webViewRef?.stopLoading() })
+                    IconTap(MamiIcons.Close, "עצירת הטעינה", tint = ChromeIcon, touch = 32.dp, iconSize = 16.dp) { webViewRef?.stopLoading() }
                 }
             }
-            Box(Modifier.size(8.dp))
-            // כפתור "טאב" - מציג ריבוע עם המספר 1, כמו מחליף הטאבים של Chrome
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .springyTap { }
-                    .padding(4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("1", fontSize = 13.sp, color = ChromeIcon)
-            }
-            Box(Modifier.size(4.dp))
             Box {
-                Text(
-                    "⋮",
-                    fontSize = 20.sp,
-                    color = ChromeIcon,
-                    modifier = Modifier.springyTap { menuOpen = true }.padding(6.dp)
-                )
+                IconTap(MamiIcons.More, "תפריט", tint = ChromeText) { menuOpen = true }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("רענן") }, onClick = {
+                    DropdownMenuItem(text = { Text("רענון") }, onClick = {
                         menuOpen = false
                         webViewRef?.reload()
                     })
@@ -141,7 +126,7 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                         } catch (e: Exception) {
                         }
                     })
-                    DropdownMenuItem(text = { Text("פתח באפליקציה חיצונית") }, onClick = {
+                    DropdownMenuItem(text = { Text("פתיחה באפליקציה חיצונית") }, onClick = {
                         menuOpen = false
                         try {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl)))
@@ -152,7 +137,7 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                         menuOpen = false
                         aboutOpen = true
                     })
-                    DropdownMenuItem(text = { Text("סגור") }, onClick = {
+                    DropdownMenuItem(text = { Text("סגירה") }, onClick = {
                         menuOpen = false
                         onClose()
                     })
@@ -163,11 +148,11 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
             LinearProgressIndicator(
                 progress = { progress.coerceIn(0.05f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(2.dp),
-                color = ChromeBlue,
-                trackColor = ChromeBg
+                color = AccentColor,
+                trackColor = Hairline
             )
         } else {
-            Box(Modifier.fillMaxWidth().height(2.dp))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(Hairline))
         }
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             AndroidView(
@@ -207,49 +192,20 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                 }
             )
         }
-        // סרגל תחתון: בית / חזרה / קדימה / טאב / תפריט - אותה שכבת זכוכית מרחפת
+        // סרגל תחתון: אחורה / בית / קדימה. כיוון החצים מתהפך לבד בעברית.
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .glassSurface(Color.White, alpha = 0.82f, shape = RoundedCornerShape(26.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .height(52.dp)
+                .background(ChromeBg)
+                .padding(horizontal = 24.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "⌂",
-                fontSize = 20.sp,
-                color = ChromeIcon,
-                modifier = Modifier.springyTap { webViewRef?.loadUrl("https://www.google.com") }
-            )
-            Text(
-                "◀",
-                fontSize = 18.sp,
-                color = if (canGoBack) ChromeIcon else Color(0xFFBDC1C6),
-                modifier = Modifier.clickable(enabled = canGoBack) { webViewRef?.goBack() }
-            )
-            Text(
-                "▶",
-                fontSize = 18.sp,
-                color = if (canGoForward) ChromeIcon else Color(0xFFBDC1C6),
-                modifier = Modifier.clickable(enabled = canGoForward) { webViewRef?.goForward() }
-            )
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Transparent),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("1", fontSize = 13.sp, color = ChromeIcon)
-            }
-            Text(
-                "✕",
-                fontSize = 18.sp,
-                color = ChromeIcon,
-                modifier = Modifier.springyTap { onClose() }
-            )
+            IconTap(MamiIcons.Back, "אחורה", tint = ChromeText, enabled = canGoBack) { webViewRef?.goBack() }
+            IconTap(MamiIcons.Home, "דף הבית", tint = ChromeText) { webViewRef?.loadUrl("https://www.google.com") }
+            IconTap(MamiIcons.Forward, "קדימה", tint = ChromeText, enabled = canGoForward) { webViewRef?.goForward() }
         }
     }
 
@@ -260,21 +216,13 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
         ) {
             Column(
                 modifier = Modifier
-                    .glassSurface(Color.White, alpha = 0.95f, shape = RoundedCornerShape(20.dp))
+                    .quietSurface(SurfaceColor, PanelShape)
                     .padding(24.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(OrbViolet, OrbRose))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("מ", fontSize = 22.sp, color = Color.White)
-                }
-                Box(Modifier.size(10.dp))
-                Text("מאמי - דפדפן פנימי", style = MamiType.title.copy(fontSize = 15.sp), color = ChromeText)
-                Text("מופעל בתוך אפליקציית מאמי", fontSize = 12.sp, color = ChromeIcon, overflow = TextOverflow.Ellipsis)
+                VoiceMark(32.dp)
+                Box(Modifier.size(16.dp))
+                Text("הדפדפן של מאמי", style = MamiType.title, color = ChromeText)
+                Text("קישורים שמאמי פותחת נשארים כאן, בתוך האפליקציה", style = MamiType.small, color = ChromeIcon, overflow = TextOverflow.Ellipsis)
             }
         }
     }

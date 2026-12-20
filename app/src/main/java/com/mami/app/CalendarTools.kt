@@ -53,7 +53,7 @@ fun openCalendarEvent(
         launchIntent(context, intent)
         "פתחתי ביומן אירוע חדש: \"" + title.ifBlank { "אירוע" } + "\"" +
             (if (location.isNotBlank()) " ב" + location else "") +
-            timeNote + ". אשר שמירה ביומן ✅"
+            timeNote + ". אשר שמירה ביומן"
     } catch (e: Exception) {
         "לא הצלחתי לפתוח את היומן ליצירת אירוע."
     }

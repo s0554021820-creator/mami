@@ -146,7 +146,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val body = try {
                     buildBriefingText(context, match.city)
                 } catch (e: Exception) {
-                    "בוקר טוב!"
+                    "בוקר טוב"
                 }
                 showReminderNotification(context, id, body, "תדרוך הבוקר ממאמי")
                 pending.finish()
@@ -206,8 +206,8 @@ private fun buildBriefingText(context: Context, city: String): String {
         }
     } catch (e: Exception) {
     }
-    return if (parts.isEmpty()) "בוקר טוב! אין לי עדיין מידע להציג בתדרוך הבוקר."
-    else "בוקר טוב! " + parts.joinToString(". ")
+    return if (parts.isEmpty()) "בוקר טוב. אין לי עדיין מידע להציג בתדריך הבוקר."
+    else "בוקר טוב. " + parts.joinToString(". ")
 }
 
 class BootReceiver : BroadcastReceiver() {

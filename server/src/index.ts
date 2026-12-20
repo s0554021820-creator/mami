@@ -71,7 +71,7 @@ export default {
       const devOk = dev ? await allowRate(env, "dev:" + dev, 800) : true;
       const ipOk = await allowRate(env, "ip:" + ip, 2000);
       if (!devOk || !ipOk) {
-        return json(env, { ok: false, error: "rate_limited", say: "הגעת למכסת הבקשות להיום. נסה שוב מחר 🙏" }, 429);
+        return json(env, { ok: false, error: "rate_limited", say: "הגעת למכסת הבקשות להיום. אפשר לנסות שוב מחר." }, 429);
       }
       const res = await chat(env, body);
       return json(env, res, res.ok ? 200 : 502);

@@ -38,8 +38,8 @@ fun trimText(q: String): String {
 fun emailValid(q: String): String {
     val candidate = q.trim().split(Regex("\\s+")).firstOrNull { it.contains("@") } ?: q.trim()
     val valid = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$").matches(candidate)
-    return if (valid) "הכתובת \"$candidate\" תקינה ✅"
-    else "הכתובת \"$candidate\" לא נראית תקינה ❌ (בדוק @ וסיומת דומיין כמו .com)."
+    return if (valid) "הכתובת \"$candidate\" תקינה"
+    else "הכתובת \"$candidate\" לא נראית תקינה (בדוק @ וסיומת דומיין כמו .com)."
 }
 
 // זיהוי סוג כרטיס אשראי לפי המספר
@@ -65,7 +65,7 @@ fun cardType(q: String): String {
         }
         sum % 10 == 0
     }
-    return "סוג הכרטיס: $type\nבדיקת תקינות (Luhn): ${if (luhnOk) "תקין ✅" else "לא תקין ❌"}"
+    return "סוג הכרטיס: $type\nבדיקת תקינות (Luhn): ${if (luhnOk) "תקין" else "לא תקין"}"
 }
 
 // היפוך סדר המילים במשפט

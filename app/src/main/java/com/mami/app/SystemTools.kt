@@ -29,9 +29,9 @@ fun batteryStatus(context: Context): String {
         val full = statusCode == BatteryManager.BATTERY_STATUS_FULL
         val head = if (pct >= 0) "הסוללה על $pct%" else "מצב הסוללה"
         head + when {
-            full -> " — טעונה במלואה 🔋"
-            charging -> " — בטעינה ⚡"
-            pct in 0..15 -> " — כדאי לטעון 🪫"
+            full -> " — טעונה במלואה"
+            charging -> " — בטעינה"
+            pct in 0..15 -> " — כדאי לטעון"
             else -> ""
         }
     } catch (e: Exception) {
@@ -68,10 +68,10 @@ fun networkInfo(context: Context): String {
                     .getSystemService(Context.WIFI_SERVICE) as WifiManager
                 val ssid = try { wifi.connectionInfo.ssid?.trim('"') } catch (e: Exception) { null }
                 if (!ssid.isNullOrBlank() && ssid != "<unknown ssid>")
-                    "מחוברת ל-Wi-Fi: $ssid 📶"
-                else "מחוברת ל-Wi-Fi 📶"
+                    "מחוברת ל-Wi-Fi: $ssid"
+                else "מחוברת ל-Wi-Fi"
             }
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "מחוברת לרשת סלולרית 📱"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "מחוברת לרשת סלולרית"
             caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "מחוברת בכבל רשת"
             else -> "מחוברת לאינטרנט"
         }
@@ -93,14 +93,14 @@ fun diagnoseDevice(context: Context): String {
         val pct = if (level >= 0 && scale > 0) level * 100 / scale else -1
         val tempC = (b?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1) / 10.0
         val health = b?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1
-        if (pct in 0..15) issues.add("🔋 הסוללה נמוכה ($pct%) — כדאי לטעון.")
+        if (pct in 0..15) issues.add("הסוללה נמוכה ($pct%) — כדאי לטעון.")
         else if (pct >= 0) ok.add("סוללה: $pct%")
-        if (tempC >= 42) issues.add(String.format("🌡️ הסוללה חמה (%.0f°C) — הנח/י לטלפון להתקרר, סגור/י אפליקציות כבדות והורד/י מהטעינה.", tempC))
+        if (tempC >= 42) issues.add(String.format("הסוללה חמה (%.0f°C) — הנח/י לטלפון להתקרר, סגור/י אפליקציות כבדות והורד/י מהטעינה.", tempC))
         else if (tempC > 0) ok.add(String.format("חום סוללה: %.0f°C (תקין)", tempC))
         when (health) {
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> issues.add("🌡️ הסוללה במצב התחממות יתר.")
-            BatteryManager.BATTERY_HEALTH_DEAD -> issues.add("🪫 בריאות הסוללה: דורשת החלפה.")
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> issues.add("⚡ מתח סוללה חריג.")
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> issues.add("הסוללה במצב התחממות יתר.")
+            BatteryManager.BATTERY_HEALTH_DEAD -> issues.add("בריאות הסוללה: דורשת החלפה.")
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> issues.add("מתח סוללה חריג.")
             BatteryManager.BATTERY_HEALTH_GOOD -> ok.add("בריאות סוללה: טובה")
         }
     } catch (e: Exception) {}
@@ -111,7 +111,7 @@ fun diagnoseDevice(context: Context): String {
         val free = stat.availableBytes
         val freePct = if (total > 0) (free * 100 / total).toInt() else 100
         val freeGb = free.toDouble() / (1024 * 1024 * 1024)
-        if (freePct <= 10) issues.add(String.format("💾 האחסון כמעט מלא (רק %.1fGB פנויים, %d%%) — מחק/י קבצים/אפליקציות או נקה מטמון.", freeGb, freePct))
+        if (freePct <= 10) issues.add(String.format("האחסון כמעט מלא (רק %.1fGB פנויים, %d%%) — מחק/י קבצים/אפליקציות או נקה מטמון.", freeGb, freePct))
         else ok.add(String.format("אחסון פנוי: %.1fGB (%d%%)", freeGb, freePct))
     } catch (e: Exception) {}
     // --- זיכרון (RAM) ---
@@ -120,27 +120,27 @@ fun diagnoseDevice(context: Context): String {
         val mi = android.app.ActivityManager.MemoryInfo()
         am.getMemoryInfo(mi)
         val availPct = if (mi.totalMem > 0) (mi.availMem * 100 / mi.totalMem).toInt() else 100
-        if (mi.lowMemory || availPct <= 12) issues.add("🧠 הזיכרון עמוס (פנוי $availPct%) — סגור/י אפליקציות ברקע.")
+        if (mi.lowMemory || availPct <= 12) issues.add("הזיכרון עמוס (פנוי $availPct%) — סגור/י אפליקציות ברקע.")
         else ok.add("זיכרון פנוי: $availPct%")
     } catch (e: Exception) {}
     // --- חיסכון בסוללה / רשת ---
     try {
         val pm = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-        if (pm.isPowerSaveMode) issues.add("🔌 מצב חיסכון בסוללה פעיל — חלק מהדברים (סנכרון, התראות) עלולים להתעכב.")
+        if (pm.isPowerSaveMode) issues.add("מצב חיסכון בסוללה פעיל — חלק מהדברים (סנכרון, התראות) עלולים להתעכב.")
     } catch (e: Exception) {}
     try {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        if (cm.activeNetwork == null) issues.add("📴 אין חיבור לאינטרנט — בדוק/י Wi-Fi או נתונים סלולריים.")
+        if (cm.activeNetwork == null) issues.add("אין חיבור לאינטרנט — בדוק/י Wi-Fi או נתונים סלולריים.")
     } catch (e: Exception) {}
 
     val sb = StringBuilder()
     if (issues.isEmpty()) {
-        sb.append("✅ בדקתי את הטלפון ולא מצאתי בעיות. הכל נראה תקין!")
+        sb.append("בדקתי את הטלפון ולא מצאתי בעיות. הכול נראה תקין.")
     } else {
         sb.append("מצאתי ").append(issues.size).append(if (issues.size == 1) " דבר שכדאי לשים לב אליו:\n\n" else " דברים שכדאי לשים לב אליהם:\n\n")
         sb.append(issues.joinToString("\n"))
     }
-    if (ok.isNotEmpty()) sb.append("\n\n✓ תקין: ").append(ok.joinToString(" · "))
+    if (ok.isNotEmpty()) sb.append("\n\nתקין: ").append(ok.joinToString(" · "))
     return sb.toString()
 }
 

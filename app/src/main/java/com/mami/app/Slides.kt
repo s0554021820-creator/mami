@@ -119,7 +119,7 @@ fun SlideViewer(pres: Presentation, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(pres.title, color = SubColor, fontSize = 13.sp)
+                Text(pres.title, color = SubColor, style = MamiType.small, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         val f = exportPresentationToPptx(context, pres)
@@ -129,10 +129,8 @@ fun SlideViewer(pres: Presentation, onClose: () -> Unit) {
                         } else {
                             Toast.makeText(context, "לא הצלחתי לייצא את הקובץ", Toast.LENGTH_SHORT).show()
                         }
-                    }) { Text("ייצוא PowerPoint", color = AccentColor, fontSize = 13.sp) }
-                    IconButton(onClick = onClose) {
-                        Text("✕", color = TextColor, fontSize = 18.sp)
-                    }
+                    }, shape = ControlShape) { Text("ייצוא ל-PowerPoint", color = TextColor, style = MamiType.small) }
+                    IconTap(MamiIcons.Close, "סגירת המצגת", tint = TextColor) { onClose() }
                 }
             }
             Column(
@@ -144,29 +142,22 @@ fun SlideViewer(pres: Presentation, onClose: () -> Unit) {
             ) {
                 Text(
                     slide.title,
-                    style = TextStyle(
-                        brush = Brush.linearGradient(listOf(OrbViolet, OrbRose, OrbAqua)),
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    color = TextColor,
+                    style = MamiType.display
                 )
                 Spacer(Modifier.height(16.dp))
                 if (slide.body.isNotBlank()) {
-                    Text(slide.body, color = TextColor, fontSize = 18.sp)
+                    Text(slide.body, color = SubColor, style = MamiType.body.copy(fontSize = 18.sp, lineHeight = 28.sp))
                 }
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { if (idx > 0) idx-- }) {
-                    Text("‹ הקודם", color = TextColor, fontSize = 15.sp)
-                }
-                Text((idx + 1).toString() + " / " + pres.slides.size, color = SubColor, fontSize = 13.sp)
-                IconButton(onClick = { if (idx < pres.slides.size - 1) idx++ }) {
-                    Text("הבא ›", color = TextColor, fontSize = 15.sp)
-                }
+                IconTap(MamiIcons.Back, "השקף הקודם", tint = TextColor, enabled = idx > 0) { if (idx > 0) idx-- }
+                Text((idx + 1).toString() + " / " + pres.slides.size, color = MutedColor, style = MamiType.small.copy(fontFeatureSettings = "tnum"))
+                IconTap(MamiIcons.Forward, "השקף הבא", tint = TextColor, enabled = idx < pres.slides.size - 1) { if (idx < pres.slides.size - 1) idx++ }
             }
         }
     }

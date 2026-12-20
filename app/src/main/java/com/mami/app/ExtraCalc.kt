@@ -67,7 +67,7 @@ fun readingTime(q: String): String {
 
 // הטלת מטבע
 fun coinFlip(): String =
-    if (Math.random() < 0.5) "יצא: עץ 🪙" else "יצא: פלי 🪙"
+    if (Math.random() < 0.5) "יצא: עץ" else "יצא: פלי"
 
 // המרת מידת נעליים בין EU / US / UK (בקירוב, לפי אורך)
 fun shoeSize(q: String): String {

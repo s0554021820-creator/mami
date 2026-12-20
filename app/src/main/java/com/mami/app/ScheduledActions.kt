@@ -226,7 +226,7 @@ private fun notifyIntraday(context: Context, msg: String) {
     )
     val n = Notification.Builder(context, CH_ALERT)
         .setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle("💡 מאמי שמה לב")
+        .setContentTitle("מאמי שמה לב")
         .setContentText(msg.take(80))
         .setStyle(Notification.BigTextStyle().bigText(msg.trim()))
         .setContentIntent(pi)
@@ -315,7 +315,7 @@ private fun notifySched(context: Context, id: Long, command: String, summary: St
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     val proactive = id == PROACTIVE_ID
-    val title = if (proactive) "☀️ בוקר טוב! התדריך שלך ממאמי" else "מאמי ביצעה פעולה מתוזמנת"
+    val title = if (proactive) "תדריך הבוקר ממאמי" else "מאמי ביצעה פעולה מתוזמנת"
     val shortText = if (proactive) summary.take(80) else command
     val body = if (proactive) summary.trim() else (command + "\n" + summary).trim()
     val n = Notification.Builder(context, CH_ALERT)

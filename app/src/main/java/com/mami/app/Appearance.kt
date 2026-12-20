@@ -68,7 +68,7 @@ fun applyAppearance(context: Context, command: String): String {
         ed.remove("ov_accent").remove("ov_bg").remove("ov_bubble").remove("ov_text")
             .putBoolean("theme_light", true).putBoolean("compact", false).putInt("theme", 0)
         ed.apply()
-        return "החזרתי את המראה לברירת המחדל ✅"
+        return "החזרתי את המראה לברירת המחדל"
     }
 
     val changes = ArrayList<String>()
@@ -88,7 +88,7 @@ fun applyAppearance(context: Context, command: String): String {
     }
 
     // ערכות נושא לפי שם
-    val presetNames = listOf("דיו", "ברונזה", "אבן", "אזוב")
+    val presetNames = listOf("גחלת", "ברונזה", "אבן", "אזוב")
     presetNames.forEachIndexed { i, n ->
         if (c.contains(n)) {
             MamiTheme.preset = i; MamiTheme.accentOverride = null
@@ -117,7 +117,7 @@ fun applyAppearance(context: Context, command: String): String {
 
     ed.apply()
     return if (changes.isEmpty())
-        "לא הבנתי איזה שינוי מראה לעשות 🤔. דוגמאות: \"מצב כהה\", \"צבע כחול\", \"רקע שחור\", \"בועות ירוקות\", \"טקסט לבן\", \"תצוגה קטנה\", או \"איפוס מראה\"."
+        "לא הבנתי איזה שינוי מראה לעשות. דוגמאות: \"מצב כהה\", \"צבע כחול\", \"רקע שחור\", \"בועות ירוקות\", \"טקסט לבן\", \"תצוגה קטנה\", או \"איפוס מראה\"."
     else
-        "עדכנתי את המראה: " + changes.joinToString(", ") + " ✅"
+        "עדכנתי את המראה: " + changes.joinToString(", ")
 }

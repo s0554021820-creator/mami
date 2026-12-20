@@ -32,7 +32,7 @@ fun shareLocation(context: Context): String {
             putExtra(Intent.EXTRA_TEXT, "המיקום שלי: " + link)
         }
         launchIntent(context, Intent.createChooser(send, "שתף מיקום"))
-        "פתחתי שיתוף של המיקום שלך 📍 (" + link + ")"
+        "פתחתי שיתוף של המיקום שלך (" + link + ")"
     } catch (e: Exception) {
         "המיקום שלך: " + link
     }
@@ -79,7 +79,7 @@ fun ringPhone(context: Context, seconds: Int = 15): String {
             }
         }.start()
 
-        "מצלצלת בקול רם ומרטיטה את המכשיר למשך $secs שניות 🔔"
+        "מצלצלת בקול רם ומרטיטה את המכשיר למשך $secs שניות"
     } catch (e: Exception) {
         "לא הצלחתי להשמיע צליל איתור."
     }

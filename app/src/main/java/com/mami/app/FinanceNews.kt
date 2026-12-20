@@ -62,7 +62,7 @@ fun socialStocks(query: String, max: Int = 12): String? {
             val sub = d.optString("subreddit_name_prefixed", "")
             val ups = d.optInt("ups", 0)
             val comments = d.optInt("num_comments", 0)
-            if (title.isNotBlank()) out.add("• [$sub] $title  (👍$ups 💬$comments)")
+            if (title.isNotBlank()) out.add("• [$sub] $title  ($ups הצבעות, $comments תגובות)")
             if (out.size >= max) break
         }
         if (out.isEmpty()) "לא מצאתי דיונים מתאימים."
@@ -98,7 +98,7 @@ fun cryptoQuote(query: String): String? {
         val ils = o.optDouble("ils", 0.0)
         val change = o.optDouble("usd_24h_change", 0.0)
         val changeStr = (if (change >= 0) "+" else "") + String.format("%.2f", change) + "%"
-        "💰 $id:\n$${String.format("%,.2f", usd)} (₪${String.format("%,.2f", ils)})\nשינוי 24 שעות: $changeStr\n(מקור: CoinGecko. מידע, לא ייעוץ השקעות.)"
+        "$id:\n$${String.format("%,.2f", usd)} (₪${String.format("%,.2f", ils)})\nשינוי 24 שעות: $changeStr\n(מקור: CoinGecko. מידע, לא ייעוץ השקעות.)"
     } catch (e: Exception) {
         "לא הצלחתי לפענח את שער הקריפטו."
     }

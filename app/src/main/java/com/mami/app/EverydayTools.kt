@@ -75,7 +75,7 @@ fun discountChain(q: String): String {
     }
     val totalPct = (1 - current / price) * 100
     return "מחיר התחלתי: ${evFmt(price)} ₪\n$steps" +
-        "מחיר סופי: ${evFmt((current * 100).roundToInt() / 100.0)} ₪ (הנחה כוללת אפקטיבית ${evFmt((totalPct * 10).roundToInt() / 10.0)}%, לא סכום ההנחות!)"
+        "מחיר סופי: ${evFmt((current * 100).roundToInt() / 100.0)} ₪ (הנחה כוללת אפקטיבית ${evFmt((totalPct * 10).roundToInt() / 10.0)}%, לא סכום ההנחות)"
 }
 
 // קצב ריצה/הליכה (דקות לק"מ) מזמן ומרחק

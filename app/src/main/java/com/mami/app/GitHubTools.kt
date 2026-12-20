@@ -142,7 +142,7 @@ fun githubSearch(token: String, query: String): String {
         val sb = StringBuilder("תוצאות חיפוש ב-GitHub עבור \"$query\":\n")
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            sb.append("• ").append(o.optString("full_name")).append(" ⭐").append(o.optInt("stargazers_count")).append("\n")
+            sb.append("• ").append(o.optString("full_name")).append(" (").append(o.optInt("stargazers_count")).append(" כוכבים)\n")
         }
         sb.toString().trim()
     } catch (e: Exception) { "החיפוש נכשל." }

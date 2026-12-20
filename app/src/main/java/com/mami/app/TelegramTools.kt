@@ -94,5 +94,5 @@ fun telegramSend(token: String, chatId: String, text: String): String {
         "&text=" + URLEncoder.encode(text, "UTF-8")
     val raw = tgGet(url) ?: return "לא הצלחתי להתחבר לטלגרם."
     tgErr(raw)?.let { return it }
-    return "ההודעה נשלחה בטלגרם ל-$chatId ✅"
+    return "ההודעה נשלחה בטלגרם ל-$chatId"
 }

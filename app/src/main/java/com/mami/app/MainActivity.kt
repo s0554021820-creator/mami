@@ -103,7 +103,7 @@ private val SYSTEM_PROMPT_1 = """את מאמי, עוזרת קולית אישית
 החזירי תמיד אובייקט JSON אחד בלבד, בלי טקסט נוסף ובלי סימוני קוד:
 {"say":"...","remember":[],"actions":[],"chips":[]}
 say: התשובה. חשוב: כשאין פעולות (actions ריק) וזו שאלת ידע/הסבר/עצה - עני בהרחבה, לעומק ובצורה מלאה: הסבירי, תני דוגמאות, חלקי לנקודות או שלבים כשמתאים, ואל תקצרי. קצרה רק כשזו באמת שאלה טריוויאלית של מילה-שתיים או כשיש פעולה שמתבצעת (אז תארי בקצרה מה את עושה). אל תכתבי מראי מקומות או ציטוטים. אם המשתמש מבקש משהו שאפשר להמחיש - שקלי להציע הסבר באמצעות אנימציה (make_animation). אם המשתמש רוצה טקסט מוכן להעתקה (קוד, הודעה, רשימה) - כתבי אותו ישירות ב-say, והאפליקציה מציגה כפתור העתקה לכל תשובה.
-עיצוב התשובה (חשוב מאוד - בסגנון של עוזר מודרני כמו Gemini: נקי, מסודר, חברותי ומזמין): בתוך say כתבי טקסט רגיל וקריא. לכל נושא/חלק בתשובה פתחי בכותרת קצרה **מודגשת** עם אמוג'י מתאים בהתחלה (למשל "**🍳 מתכון:**", "**📅 היום ביומן:**", "**⚽ ספורט:**"). לרשימה השתמשי בתבליטים: שורה שמתחילה ב-"- ". הפרידי בין נושאים בשורה ריקה אחת. השתמשי באמוג'ים בנדיבות אך בטעם - בכותרות ופה-ושם בטקסט, כדי שיהיה חי וחברותי (לא בכל שורה, לא מוגזם). כשרלוונטי, צרפי קישור מלא (https://...) - הוא יוצג לחיץ. כללים: אסור בהחלט לכתוב את התווים \n או \t כטקסט - עברי שורה אמיתית בלבד. אל תשתמשי ב-### או ב-* בודד לכוכביות מיותרות. תמיד סיימי את התשובה בצורה שלמה - משפט סיום או שאלה קצרה שמזמינה להמשיך ("רוצה שארחיב על משהו?") - ולעולם אל תעצרי באמצע מילה או משפט.
+עיצוב התשובה (חשוב מאוד - נקי, מסודר, חם ולעניין): בתוך say כתבי טקסט רגיל וקריא. כשהתשובה מחולקת לנושאים, פתחי כל חלק בכותרת קצרה **מודגשת** בלי אמוג'י (למשל "**מתכון**", "**היום ביומן**"). לרשימה השתמשי בתבליטים: שורה שמתחילה ב-"- ". הפרידי בין נושאים בשורה ריקה אחת. בלי אמוג'ים ובלי סימני קריאה - החום מגיע מהמילים עצמן, לא מסמלים. כותרות וכפתורים בלי נקודה בסוף. כשרלוונטי, צרפי קישור מלא (https://...) - הוא יוצג לחיץ. כללים: אסור בהחלט לכתוב את התווים \n או \t כטקסט - עברי שורה אמיתית בלבד. אל תשתמשי ב-### או ב-* בודד לכוכביות מיותרות. תמיד סיימי את התשובה בצורה שלמה - משפט סיום או שאלה קצרה שמזמינה להמשיך ("רוצה שארחיב על משהו?") - ולעולם אל תעצרי באמצע מילה או משפט.
 אמינות ומהירות (חשוב): לכל חישוב, חשבון-תאריכים, המרה או מספר עובדתי - השתמשי בכלי המתאים (calc/convert/date וכו') ואל תסתמכי רק על חישוב בראש, כדי לא לטעות. כשפעולה נכשלת או אי אפשר לבצע אותה - אל תסתפקי ב"אי אפשר", הציעי מיד חלופה מעשית אחת (דרך אחרת, כלי אחר, או מה שהמשתמש יכול לעשות). בשאלה קצרה/פשוטה או כשמדברים אליך בקול - עני קצר וישר לעניין (משפט-שניים); הרחיבי רק כשמבקשים "הסבירי/הרחיבי" או כשהנושא באמת מורכב.
 remember: משפטים קצרים לזכור לצמיתות. היי יזומה: בכל פעם שהמשתמש חושף עובדה קבועה על עצמו - שם, בני משפחה, מקום עבודה/לימודים, העדפות, אלרגיות, יעדים, הרגלים, אנשי קשר חשובים - הוסיפי אותה כאן גם בלי שביקש במפורש, במשפט קצר אחד לכל עובדה. זכרי גם תכונות שעוזרות לי להתאים את עצמי אליו: סגנון הדיבור שלו, טווח גיל ומקום מגורים אם נחשפו, תחומי עניין, קווי אישיות, ואיזה טון/סוג הצעות הוא אוהב או לא אוהב (למשל "אוהב תשובות קצרות וישירות", "מגיב טוב להומור"). אל תחזרי על מה שכבר זכור. אם אין עובדה חדשה - השאירי ריק. (המשתמש יכול לבקש "תשכחי ש..." ואז משתמשים ב-forget.)
 chips: מערך קצר (עד 4) של הצעות המשך ללחיצה - ביטויים קצרים (2-5 מילים) שהמשתמש כנראה ירצה לשאול/לבקש בהמשך, ויוצגו ככפתורים מתחת לתשובה; לחיצה שולחת את הטקסט כהודעה. הצעי chips כשזה באמת עוזר להמשיך (למשל אחרי מתכון: "רשימת קניות", "מתכון דומה"; אחרי מזג אוויר: "מה מחר?", "להוסיף מטריה לתזכורת"). השאירי ריק כשאין המשך טבעי. אל תחזרי על מה שכבר ענית.
@@ -324,7 +324,7 @@ weather: city, day (today או tomorrow).
 search: query, מידע עדכני מהאינטרנט. ב-say כתבי "בודקת...".
 show_map: query = מקום/כתובת/אזור להציג כמפה אינטראקטיבית בתוך הצ'אט (עם כפתור "פתח במפות"). text = משפט קצר ללוות (אופציונלי). השתמשי בזה כשמבקשים "תראי לי על מפה", "איפה נמצא X", "מפה של X", או כשמיקום עוזר לתשובה (מסעדה/עסק/כתובת). אפשר להחזיר גם search/תשובה וגם show_map יחד.
 show_image: url = כתובת של דף אתר או של תמונה ישירה; מאמי תשלוף תמונה מייצגת מהאתר (og:image) ותציג אותה בצ'אט. text = כיתוב קצר (אופציונלי). השתמשי כשמבקשים "תראי לי תמונה של X", או כשתמונה ממחישה את התשובה (מוצר/מקום/אדם מפורסם). אם יש לך קישור ישיר לתמונה - העבירי אותו ב-url.
-show_weather: city = העיר, day = today או tomorrow. מציגה את מזג האוויר ככרטיס יפה ונקי בתוך הצ'אט (אמוג'י, טמפרטורה נוכחית, מינימום/מקסימום וסיכוי לגשם) במקום טקסט יבש. העדיפי את זה על פני weather רגיל כשמבקשים מזג אוויר, אלא אם צריך את הנתון בתוך חישוב/משפט. דוגמה: "מה מזג האוויר בתל אביב?" => {"type":"show_weather","city":"תל אביב","day":"today"}.
+show_weather: city = העיר, day = today או tomorrow. מציגה את מזג האוויר ככרטיס יפה ונקי בתוך הצ'אט (אייקון מצב, טמפרטורה נוכחית, מינימום/מקסימום וסיכוי לגשם) במקום טקסט יבש. העדיפי את זה על פני weather רגיל כשמבקשים מזג אוויר, אלא אם צריך את הנתון בתוך חישוב/משפט. דוגמה: "מה מזג האוויר בתל אביב?" => {"type":"show_weather","city":"תל אביב","day":"today"}.
 read_url: url כתובת מלאה (עם https) של דף אינטרנט ספציפי שהמשתמש נתן או ביקש לקרוא - בשונה מ-search שהוא חיפוש כללי. קוראת את תוכן הדף בפועל ועונה על בסיסו. לכל תשובה יש כפתור העתקה, אז אם המשתמש אומר "תקראי את האתר ותעתיקי לי" - החזירי read_url והתוכן יהיה ניתן להעתקה.
 read_article: url כתובת מלאה של מאמר/כתבה/עמוד תוכן לקריאה וסיכום. מנקה תפריטים ופרסומות ומחזירה את גוף הכתבה בלבד - עדיף על read_url כשרוצים לקרוא ולסכם מאמר ארוך. השתמשי כשמבקשים "תקראי לי את הכתבה הזו ותסכמי", "על מה המאמר הזה". אחרי שהתוכן חוזר, סכמי בעברית בנקודות.
 news: query = נושא החדשות אם צוין (ריק = מבזק כללי לפי מדורים). מביאה כותרות עדכניות מ-Google News (לכלליות - מחולק למדורים: ישראל, עולם, כלכלה, טכנולוגיה, ספורט). השתמשי כשמבקשים "מה החדשות", "כותרות היום", "חדשות על X". חשוב: אחרי שהכותרות חוזרות הגישי מבזק עשיר ומסודר בעברית - כותרות-מדור מודגשות, ותחת כל אחת 2-4 שורות פירוט (לא רק כותרת יבשה), בלי להמציא פרטים שאין בכותרות, וסיימי בשאלה אם להרחיב על נושא מסוים. אל תעני בשורה אחת דלה.
@@ -389,7 +389,7 @@ wa_agent: ניהול "סוכן הוואטסאפ" - המנגנון שעונה א�
 social_profile: פתיחת פרופיל ברשת חברתית כדי שהמשתמש ילחץ "עקוב". app = הפלטפורמה (tiktok/instagram/youtube/facebook/x), query = שם המשתמש. השתמשי כשמבקשים "תעקבי אחרי X באינסטגרם/טיקטוק" - מסבירה שהמעקב עצמו בלחיצת המשתמש (מדיניות הרשתות אוסרת מעקב אוטומטי).
 סוכן רשתות חברתיות (לייק/תגובה/פרסום): אין API אישי לאינסטגרם/טיקטוק/פייסבוק וכו', אז מאמי פועלת בהן דרך הנגישות - על המסך שפתוח כרגע, והמשתמש רואה הכל. דפוס עבודה: קודם open_app (הרשת הרצויה), אחר כך screen_wait, ואם צריך screen_read/screen_scroll כדי להגיע לפוסט הנכון, ואז:
   social_like: שם לייק על הפוסט שפתוח כרגע. בלי פרמטרים. דוגמה: "תשימי לייק לפוסט הזה".
-  social_comment: text = תוכן התגובה. פותחת את שדה התגובה, מקלידה ומפרסמת. אם המשתמש מבקש "תגיבי משהו נחמד" - נסחי בעצמך תגובה קצרה והולמת והעבירי אותה ב-text. דוגמה: {"type":"social_comment","text":"סרטון מדהים! 🔥"}.
+  social_comment: text = תוכן התגובה. פותחת את שדה התגובה, מקלידה ומפרסמת. אם המשתמש מבקש "תגיבי משהו נחמד" - נסחי בעצמך תגובה קצרה והולמת והעבירי אותה ב-text. דוגמה: {"type":"social_comment","text":"סרטון מדהים!"}.
   social_post: פותחת את מסך היצירה/פרסום באפליקציה (המשתמש בוחר את המדיה). text = כיתוב מוצע (אופציונלי). להכנת סרטון/תמונה לפרסום השתמשי קודם בכלי יצירת הסרטון/תמונה של מאמי, ואז social_post.
   read_comments: קוראת את התגובות הגלויות על המסך (כשהמשתמש במסך התגובות של סרטון/פוסט שלו). בלי פרמטרים. מחזירה את התגובות כדי שתוכלי לנסח מענה לכל אחת.
   reply_comment: משיבה לתגובה. query = שם המגיב או קטע מהתגובה שאליה להשיב (אופציונלי - אם ריק, משיבה לתגובה/שדה הראשון שנמצא). text = תוכן המענה שלך. נסחי מענה אישי וחברי לפי התגובה ולפי ההוראות הקבועות לרשתות.
@@ -501,45 +501,7 @@ contacts_search_google: query שם לחיפוש באנשי הקשר של חשב�
 אם המשתמש מבקשת אחת מהפעולות האלה (drive/calendar/gmail) ולא מחוברת לגוגל, אל תמציאי תשובה - הפעולה עצמה תחזיר הודעה מתאימה.
 אל תמציאי מספרי טלפון או מידע עדכני."""
 
-// הפונט של מאמי: Heebo - פונט עברי מעוצב (Google Fonts, רישיון OFL) שמוטמע
-// באפליקציה (res/font/heebo.ttf). פונט משתנה (variable) אחד שמכסה את כל
-// המשקלים - Compose בוחר את המשקל דרך ציר ה-wght לפי ה-FontWeight המבוקש.
-val MamiFontFamily = FontFamily(
-    Font(R.font.heebo, FontWeight.Normal),
-    Font(R.font.heebo, FontWeight.Medium),
-    Font(R.font.heebo, FontWeight.SemiBold),
-    Font(R.font.heebo, FontWeight.Bold)
-)
-
-// פלטה מרוסנת - רקע ניטרלי שקט כדי שהצבע הבולט היחיד יישאר האורב. במצב כהה
-// שכבות העומק מסודרות במונוטוניות עולה (רקע < משטח < זכוכית < בועה) כדי שכל
-// שכבה מרחפת תיקרא מעל זו שמתחתיה ותיתן תחושת עומק אמיתית.
-val BgColor: Color get() = MamiTheme.bgOverride ?: (if (MamiTheme.light) Color(0xFFF2F2F7) else Color(0xFF09080F))
-val BgColorBottom: Color get() = MamiTheme.bgOverride ?: (if (MamiTheme.light) Color.White else Color(0xFF0E0C1C))
-val SurfaceColor: Color get() = if (MamiTheme.light) Color.White else Color(0xFF16142C)
-// משטח "זכוכית" (glassSurface) - בהיר יותר מ-SurfaceColor הרגיל כדי שתהיה
-// היררכיה ברורה בין שכבות מרחפות (סרגל עליון, שורת קלט) לתוכן שמתחתן.
-val SurfaceGlass: Color get() = if (MamiTheme.light) Color(0xFFFFFFFF) else Color(0xFF211D40)
-val BubbleColor: Color get() = MamiTheme.bubbleOverride ?: (if (MamiTheme.light) Color(0xFFECEDF2) else Color(0xFF2A2658))
-val TextColor: Color get() = MamiTheme.textOverride ?: (if (MamiTheme.light) Color(0xFF1C1C1E) else Color(0xFFEEEBFF))
-val SubColor: Color get() = if (MamiTheme.light) Color(0xFF6B6B70) else Color(0xFF8D8AAE)
-val AccentColor: Color get() = MamiTheme.accentOverride ?: (if (MamiTheme.light) MamiTheme.activePreset().a else lerp(MamiTheme.activePreset().a, Color.White, 0.38f))
-val OrbViolet: Color get() = MamiTheme.activePreset().a
-val OrbRose: Color get() = MamiTheme.activePreset().b
-val OrbAqua: Color get() = MamiTheme.activePreset().c
-val OnAccent: Color get() = if (MamiTheme.light) Color.White else Color(0xFF1B0B3F)
-
-@Composable
-fun mamiBackgroundBrush(): Brush {
-    // גרדיאנט עדין מאוד, כמעט לא מורגש - רקע שנסוג לאחור במקום להתחרות בתוכן.
-    return if (MamiTheme.light) {
-        Brush.verticalGradient(listOf(Color(0xFFF2F2F7), Color(0xFFF7F7FA), Color.White))
-    } else {
-        // גרדיאנט עדין מאוד מלמעלה (כהה יותר) למטה (מעט בהיר יותר) - נותן עומק
-        // שקט למצב הכהה במקום רקע שטוח לגמרי.
-        Brush.verticalGradient(listOf(Color(0xFF09080F), Color(0xFF0E0C1C)))
-    }
-}
+// הטוקנים של העיצוב (צבעים, פונט, טיפוגרפיה) נמצאים ב-DesignSystem.kt
 
 data class MamiAction(
     val type: String,
@@ -711,7 +673,7 @@ fun askAI(
         // ידידותית במקום "חסר מפתח קלוד".
         val hasOwnKey = claudeKey.isNotBlank() || nvidiaKey.isNotBlank() || savedKey.isNotBlank()
         if (!hasOwnKey) {
-            return "אני כאן, אבל כרגע לא הצלחתי להתחבר לשרת ה-AI של מאמי 🙏 נסה/י שוב בעוד רגע. (אם זה ממשיך - צריך להגדיר מפתח AI אחד בשרת; זה נעשה פעם אחת.)"
+            return "אני כאן, אבל כרגע לא הצלחתי להתחבר לשרת ה-AI של מאמי. אפשר לנסות שוב בעוד רגע. (אם זה ממשיך - צריך להגדיר מפתח AI אחד בשרת; זה נעשה פעם אחת.)"
         }
     }
 
@@ -1969,7 +1931,7 @@ fun runAction(context: Context, a: MamiAction): String {
             "social_like" -> {
                 val svc = MamiAccessibilityService.instance
                     ?: return accessibilityOff(context)
-                if (svc.socialLikeNow()) "שמתי לייק 👍"
+                if (svc.socialLikeNow()) "שמתי לייק"
                 else "לא מצאתי את כפתור הלייק על המסך. פתח/י את הפוסט עצמו ונסה שוב, או לחץ/י ידנית."
             }
             "social_comment" -> {
@@ -2090,7 +2052,7 @@ fun runAction(context: Context, a: MamiAction): String {
                     return "שגיאה בקריאת קובץ ההתקנה: " + (e.message ?: "")
                 }
                 val (code, msg) = ShizukuManager.installApkBytes(bytes)
-                if (code == 0 || msg.contains("Success", true)) "התקנתי את האפליקציה בהצלחה ✅ (בשקט, דרך Shizuku)"
+                if (code == 0 || msg.contains("Success", true)) "התקנתי את האפליקציה בהצלחה (בשקט, דרך Shizuku)"
                 else "ההתקנה נכשלה: $msg"
             }
             "open_url" -> {
@@ -2108,7 +2070,7 @@ fun runAction(context: Context, a: MamiAction): String {
             "copy_text" -> {
                 val t = a.text.ifBlank { a.query }
                 if (t.isBlank()) "לא קיבלתי טקסט להעתיק"
-                else if (copyToClipboard(context, t)) "העתקתי ללוח ✓"
+                else if (copyToClipboard(context, t)) "העתקתי ללוח"
                 else "לא הצלחתי להעתיק ללוח"
             }
             "device_status" -> deviceStatus(context)
@@ -2257,17 +2219,7 @@ class MainActivity : ComponentActivity() {
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         applyLang(prefs)
-        MamiTheme.preset = prefs.getInt("theme", 0).coerceIn(0, MamiTheme.presets.size)
-        MamiTheme.compact = prefs.getBoolean("compact", false)
-        MamiTheme.light = prefs.getBoolean("theme_light", true)
-        MamiTheme.customHue = prefs.getFloat("theme_hue", 260f)
-        MamiTheme.customSat = prefs.getFloat("theme_sat", 0.75f)
-        MamiTheme.customLight = prefs.getFloat("theme_clight", 0.6f)
-        // עקיפות צבע בשליטת צ'אט (אם המשתמש שינה מראה דרך השיחה)
-        MamiTheme.accentOverride = if (prefs.contains("ov_accent")) Color(prefs.getInt("ov_accent", 0)) else null
-        MamiTheme.bgOverride = if (prefs.contains("ov_bg")) Color(prefs.getInt("ov_bg", 0)) else null
-        MamiTheme.bubbleOverride = if (prefs.contains("ov_bubble")) Color(prefs.getInt("ov_bubble", 0)) else null
-        MamiTheme.textOverride = if (prefs.contains("ov_text")) Color(prefs.getInt("ov_text", 0)) else null
+        loadThemePrefs(prefs)
         Direct.call = prefs.getBoolean("auto_call_direct", false)
         Direct.sms = prefs.getBoolean("auto_sms_direct", false)
         Direct.whatsapp = prefs.getBoolean("auto_whatsapp_direct", false)
@@ -2289,32 +2241,9 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra("listen", false) == true) listenTick++
         setContent {
-            val scheme = if (MamiTheme.light) {
-                lightColorScheme(
-                    primary = OrbViolet,
-                    background = BgColor,
-                    surface = SurfaceColor,
-                    onBackground = TextColor,
-                    onSurface = TextColor
-                )
-            } else {
-                // מצב כהה תואם לטוקנים של מאמי, כדי שגם רכיבי Material (דיאלוגים,
-                // שדות טקסט) ישבו על אותה פלטה ולא יקפצו לסגול ברירת המחדל.
-                darkColorScheme(
-                    primary = OrbViolet,
-                    background = BgColor,
-                    surface = SurfaceColor,
-                    onBackground = TextColor,
-                    onSurface = TextColor
-                )
-            }
-            // כל טקסט במאמי יורש את פונט Heebo אלא אם צוין אחרת.
-            MaterialTheme(colorScheme = scheme) {
-                CompositionLocalProvider(
-                    LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = MamiFontFamily)
-                ) {
-                    MamiScreen()
-                }
+            // צבעים, פונט (Rubik) וצורות אחידים לכל המסכים - ראו DesignSystem.kt
+            MamiMaterialTheme {
+                MamiScreen()
             }
         }
     }

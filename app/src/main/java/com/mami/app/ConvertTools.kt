@@ -135,7 +135,7 @@ fun unitPrice(q: String): String {
     val best = unit.minByOrNull { it.second }!!
     val lines = unit.joinToString("\n") {
         "• מוצר ${it.first}: ${ctFx(it.third.first)} ל-${ctFx(it.third.second)} = ${ctFx(it.second)} ליחידה" +
-            (if (it.first == best.first) "  ✅ הכי משתלם" else "")
+            (if (it.first == best.first) "  הכי משתלם" else "")
     }
     return "השוואת מחיר ליחידה:\n$lines"
 }

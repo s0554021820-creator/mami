@@ -52,6 +52,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -299,17 +302,13 @@ fun takeQueued(p: SharedPreferences): List<MamiAction> {
 class ThemePreset(val name: String, val a: Color, val b: Color, val c: Color)
 
 object MamiTheme {
-    // פלטה מונוכרומטית ומעודנת (פרמיום): שלושת הגוונים בכל ערכה הם אותו גוון
-    // בשלוש מדרגות בהירות - כך ה"סימן" של מאמי נראה כמו חומר יוקרתי שקט, ולא
-    // כמו גרדיאנט רב-צבעוני שמזוהה מיד עם אפליקציות AI. ברירת המחדל: דיו (סלייט).
+    // צבע ההדגשה היחיד של מאמי. כל ערכה היא גוון אחד בשלוש מדרגות (a = ההדגשה
+    // עצמה, ניגודיות 4.5:1 מול טקסט לבן). ברירת המחדל "גחלת" - חם, כמו אור מנורה
+    // במטבח בערב; האחרות שקטות יותר למי שמעדיפה.
     val presets = listOf(
-        // "דיו" - סלייט כהה ומאופק. רשמי, נקי, חסר-גיל.
-        ThemePreset("דיו", Color(0xFF3F4A63), Color(0xFF5B6680), Color(0xFF8893A8)),
-        // "ברונזה" - מתכתי חם ויוקרתי.
-        ThemePreset("ברונזה", Color(0xFF8C7250), Color(0xFFA98E66), Color(0xFFCBB68E)),
-        // "אבן" - ניטרלי חם (טאופ), רגוע ובוגר.
+        ThemePreset("גחלת", Color(0xFFC2410C), Color(0xFFDA6A3A), Color(0xFFF0A37F)),
+        ThemePreset("ברונזה", Color(0xFF7D6545), Color(0xFF9A8060), Color(0xFFC2AD8A)),
         ThemePreset("אבן", Color(0xFF6F675B), Color(0xFF8C8477), Color(0xFFB2A998)),
-        // "אזוב" - ירוק-מרווה עמום, טבעי ושקט.
         ThemePreset("אזוב", Color(0xFF4A5A4E), Color(0xFF66786A), Color(0xFF93A48F))
     )
     var preset by mutableStateOf(0)
@@ -324,9 +323,9 @@ object MamiTheme {
     var textOverride by mutableStateOf<Color?>(null)
 
     // צבע מותאם אישית - מעבר לארבע ערכות הקבועות, אפשר לבחור כל צבע
-    var customHue by mutableStateOf(260f)
-    var customSat by mutableStateOf(0.75f)
-    var customLight by mutableStateOf(0.6f)
+    var customHue by mutableStateOf(18f)
+    var customSat by mutableStateOf(0.8f)
+    var customLight by mutableStateOf(0.62f)
 
     private fun hslColor(hueShift: Float): Color {
         val h = ((customHue + hueShift) % 360f + 360f) % 360f
@@ -334,7 +333,7 @@ object MamiTheme {
         return Color(argb)
     }
 
-    fun customPreset(): ThemePreset = ThemePreset("מותאם אישית", hslColor(0f), hslColor(130f), hslColor(250f))
+    fun customPreset(): ThemePreset = ThemePreset("מותאם אישית", hslColor(0f), hslColor(0f), hslColor(0f))
 
     fun activePreset(): ThemePreset =
         if (preset >= presets.size) customPreset() else presets[preset.coerceIn(0, presets.size - 1)]
@@ -346,67 +345,39 @@ object Direct {
     var whatsapp = false
 }
 
-// ===== שפת עיצוב בהשראת אפל: חומר (material), טיפוגרפיה מדויקת, תנועה טבעית =====
-
-// משטח "חומר": שכבה שקופה-למחצה עם קו אור עליון וצל עדין, שנותנת לכל שכבה
-// (סרגל עליון, שורת קלט, גיליונות) היררכיה ומשקל - בלי להישען על ספריית טשטוש
-// חיצונית שלא ניתן לבדוק חזותית כאן.
+// משטח שקט: צבע אחיד וקו שיער. השם נשאר מהגרסה הקודמת ("זכוכית") כדי לא
+// לשבור קריאות קיימות, אבל אין יותר שקיפות, צל או הבהק - עומק מגיע ממדרגות
+// משטח וקווי שיער בלבד.
 fun Modifier.glassSurface(
     color: Color,
-    alpha: Float = 0.82f,
+    alpha: Float = 1f,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(0.dp),
     elevated: Boolean = true
-): Modifier {
-    var m: Modifier = this
-    if (elevated) {
-        m = m.shadow(
-            elevation = 10.dp,
-            shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.18f),
-            spotColor = Color.Black.copy(alpha = 0.18f)
-        )
-    }
-    return m
-        .clip(shape)
-        .background(color.copy(alpha = alpha), shape)
-        .border(
-            width = 0.6.dp,
-            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)),
-            shape = shape
-        )
-}
+): Modifier = this.quietSurface(color, shape)
 
-// סולם טיפוגרפיה עם מעקב (letter-spacing) ומרווח שורה (leading) ספציפיים לגודל:
-// טקסט גדול נדחס קצת כדי לא "להתפרק", טקסט קטן מתרווח כדי להישאר קריא.
+// סולם טיפוגרפיה: כמה גדלים בלבד, משקלים 400/500. בעברית אין ריווח אותיות
+// (letterSpacing 0), וגובה שורה מעט פתוח בגלל אותיות סופיות שיורדות מתחת לשורה.
 object MamiType {
-    val display = TextStyle(fontFamily = MamiFontFamily, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.SemiBold)
-    val title = TextStyle(fontFamily = MamiFontFamily, fontSize = 19.sp, lineHeight = 25.sp, letterSpacing = (-0.2).sp, fontWeight = FontWeight.SemiBold)
-    val body = TextStyle(fontFamily = MamiFontFamily, fontSize = 16.5.sp, lineHeight = 23.sp, letterSpacing = 0.sp)
-    val caption = TextStyle(fontFamily = MamiFontFamily, fontSize = 12.5.sp, lineHeight = 17.sp, letterSpacing = 0.1.sp)
+    val display = TextStyle(fontFamily = MamiFontFamily, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Normal)
+    val title = TextStyle(fontFamily = MamiFontFamily, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
+    val body = TextStyle(fontFamily = MamiFontFamily, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp)
+    val small = TextStyle(fontFamily = MamiFontFamily, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp)
+    val caption = TextStyle(fontFamily = MamiFontFamily, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp)
 }
 
-// לחיצה "חיה": מגיבה מיד על נגיעה (לא מחכה לשחרור), עם קפיץ שקט (critically
-// damped) שחוזר למקום - בלי קפיצה מלאכותית שלא נגרמה ממחווה אמיתית.
+// לחיצה: הקטנה קלה (0.97) בזמן הנגיעה וחזרה, באותה עקומת תנועה של כל האפליקציה.
+// מבוסס clickable כדי שקורא מסך יזהה את זה ככפתור; label = התיאור הקולי.
 @Composable
-fun Modifier.springyTap(onTap: () -> Unit): Modifier {
-    val scale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
-    return this
-        .scale(scale.value)
-        .pointerInput(Unit) {
-            detectTapGestures(
-                onPress = {
-                    scope.launch {
-                        scale.animateTo(0.95f, animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessHigh))
-                    }
-                    tryAwaitRelease()
-                    scope.launch {
-                        scale.animateTo(1f, animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium))
-                    }
-                },
-                onTap = { onTap() }
-            )
-        }
+fun Modifier.springyTap(label: String? = null, onTap: () -> Unit): Modifier {
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val s by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed) 0.97f else 1f, tween(DUR_FEEDBACK, easing = MamiEase), label = "press"
+    )
+    val base = this
+        .scale(s)
+        .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current) { onTap() }
+    return if (label != null) base.semantics { contentDescription = label } else base
 }
 
 @Composable
@@ -418,15 +389,15 @@ fun ButtonsRow(
     onReorder: (List<MacroButton>) -> Unit
 ) {
     // לחיצה קצרה מפעילה את הכפתור, לחיצה ארוכה פותחת עריכה,
-    // וגרירה מהידית (⠿) מזיזה את הכפתור לכל מקום שרוצים ברשת.
-    val padV = if (MamiTheme.compact) 6.dp else 10.dp
+    // וגרירה מהידית מזיזה את הכפתור לכל מקום שרוצים ברשת.
+    val rowH = if (MamiTheme.compact) 32.dp else 36.dp
     val positions = remember { mutableStateMapOf<Long, Rect>() }
     var draggingId by remember { mutableStateOf<Long?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -441,30 +412,27 @@ fun ButtonsRow(
                         else IntOffset.Zero
                     }
                     .zIndex(if (isDragging) 1f else 0f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SurfaceColor)
-                    .border(1.dp, SubColor.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                    .height(rowH)
+                    .quietSurface(SurfaceColor, ControlShape)
                     .pointerInput(b.id) {
                         detectTapGestures(onTap = { onPress(b) }, onLongPress = { onEdit(b) })
                     }
-                    .padding(start = 14.dp, top = padV, bottom = padV, end = 2.dp)
+                    .padding(start = 12.dp)
             ) {
-                // נקודת צבע קטנה במקום כפתור צבעוני שלם - מראה נקי ובוגר (כמו רשימת
-                // פעולות ב-Gemini) שעדיין שומר על סימון צבע אישי לכל כפתור.
+                // נקודת צבע קטנה במקום כפתור צבעוני שלם - שומרת על הסימון האישי של
+                // כל כפתור בלי לצבוע את כל השלד.
                 Box(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
                         .background(Color(b.color))
                 )
-                Spacer(Modifier.width(9.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(b.label, color = TextColor, fontSize = 14.sp)
-                Text(
-                    "  ⠿",
-                    color = TextColor.copy(alpha = 0.5f),
-                    fontSize = 15.sp,
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .size(width = 32.dp, height = rowH)
                         .pointerInput(b.id) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { draggingId = b.id; dragOffset = Offset.Zero },
@@ -504,18 +472,19 @@ fun ButtonsRow(
                                 onDragCancel = { draggingId = null; dragOffset = Offset.Zero }
                             )
                         }
-                )
+                ) { LineIcon(MamiIcons.Grip, tint = MutedColor, size = 16.dp, contentDescription = "גרירה לשינוי מיקום") }
             }
         }
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, SubColor.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                .size(width = 44.dp, height = rowH)
+                .clip(ControlShape)
+                .border(1.dp, Hairline, ControlShape)
                 .clickable { onAdd() }
-                .padding(horizontal = 18.dp, vertical = padV),
+                .semantics { contentDescription = "כפתור חדש" },
             contentAlignment = Alignment.Center
         ) {
-            Text("+", color = AccentColor, fontSize = 18.sp)
+            LineIcon(MamiIcons.Plus, tint = SubColor, size = 18.dp)
         }
     }
 }
@@ -536,7 +505,7 @@ fun ButtonEditor(
         titleContentColor = TextColor,
         textContentColor = TextColor,
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "כפתור חדש" else "עריכת כפתור") },
+        title = { Text(if (initial == null) "כפתור חדש" else "עריכת כפתור", style = MamiType.title) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
@@ -550,7 +519,7 @@ fun ButtonEditor(
                 OutlinedTextField(
                     value = command,
                     onValueChange = { command = it },
-                    label = { Text("מה מאמי תעשה בלחיצה (כמו שהיית אומר לה)") },
+                    label = { Text("מה מאמי תעשה בלחיצה, במילים שלך") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
@@ -561,12 +530,15 @@ fun ButtonEditor(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
+                // בחירת צבע: כל העיגולים באותו גודל; הנבחר מסומן בטבעת בצבע הטקסט.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (c in ButtonPalette) {
                         Box(
                             modifier = Modifier
-                                .size(if (c == color) 34.dp else 28.dp)
+                                .size(32.dp)
+                                .border(2.dp, if (c == color) TextColor else Color.Transparent, CircleShape)
+                                .padding(4.dp)
                                 .clip(CircleShape)
                                 .background(Color(c))
                                 .clickable { color = c }
@@ -585,14 +557,14 @@ fun ButtonEditor(
                         )
                     )
                 }
-            }) { Text("שמור") }
+            }, shape = ControlShape) { Text("שמירה") }
         },
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("מחק", color = Color(0xFFF87171)) }
+                    TextButton(onClick = onDelete, shape = ControlShape) { Text("מחיקה", color = NegativeColor) }
                 }
-                TextButton(onClick = onDismiss) { Text("ביטול") }
+                TextButton(onClick = onDismiss, shape = ControlShape) { Text("ביטול", color = SubColor) }
             }
         }
     )

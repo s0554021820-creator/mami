@@ -20,11 +20,11 @@ fun heartRateZones(q: String): String {
     val maxHr = 220 - age
     fun z(lo: Double, hi: Double) = "${(maxHr * lo).roundToInt()}-${(maxHr * hi).roundToInt()}"
     return "דופק מרבי משוער: $maxHr פעימות לדקה (גיל $age)\n" +
-        "🔵 חימום (50-60%): ${z(0.5, 0.6)}\n" +
-        "🟢 שריפת שומן (60-70%): ${z(0.6, 0.7)}\n" +
-        "🟡 אירובי (70-80%): ${z(0.7, 0.8)}\n" +
-        "🟠 אנאירובי (80-90%): ${z(0.8, 0.9)}\n" +
-        "🔴 מקסימום (90-100%): ${z(0.9, 1.0)}\n(הערכה כללית, לא ייעוץ רפואי.)"
+        "חימום (50-60%): ${z(0.5, 0.6)}\n" +
+        "שריפת שומן (60-70%): ${z(0.6, 0.7)}\n" +
+        "אירובי (70-80%): ${z(0.7, 0.8)}\n" +
+        "אנאירובי (80-90%): ${z(0.8, 0.9)}\n" +
+        "מקסימום (90-100%): ${z(0.9, 1.0)}\n(הערכה כללית, לא ייעוץ רפואי.)"
 }
 
 // משקל מרבי להרמה (1RM) לפי נוסחת Epley
@@ -53,9 +53,9 @@ fun macros(q: String): String {
     val carbs = cals * cPct / 4
     val fat = cals * fPct / 9
     return "חלוקת מאקרו ל-${mcFmt(cals)} קלוריות:\n" +
-        "🥩 חלבון: ${protein.roundToInt()} גרם (${(pPct * 100).roundToInt()}%)\n" +
-        "🍞 פחמימות: ${carbs.roundToInt()} גרם (${(cPct * 100).roundToInt()}%)\n" +
-        "🥑 שומן: ${fat.roundToInt()} גרם (${(fPct * 100).roundToInt()}%)\n(הערכה כללית.)"
+        "חלבון: ${protein.roundToInt()} גרם (${(pPct * 100).roundToInt()}%)\n" +
+        "פחמימות: ${carbs.roundToInt()} גרם (${(cPct * 100).roundToInt()}%)\n" +
+        "שומן: ${fat.roundToInt()} גרם (${(fPct * 100).roundToInt()}%)\n(הערכה כללית.)"
 }
 
 // טווח משקל בריא לפי גובה (BMI 18.5-25)
@@ -107,7 +107,7 @@ fun timezoneDiff(q: String): String {
         diff > 0 -> "${zones[1].first} מקדימה את ${zones[0].first} ב-${mcFmt(Math.abs(diff))} שעות"
         else -> "${zones[1].first} מאחורי ${zones[0].first} ב-${mcFmt(Math.abs(diff))} שעות"
     }
-    return "🌍 ${zones[0].first}: $t1  |  ${zones[1].first}: $t2\n$diffStr."
+    return "${zones[0].first}: $t1  |  ${zones[1].first}: $t2\n$diffStr."
 }
 
 // הערכת מספר עמודים ממספר מילים

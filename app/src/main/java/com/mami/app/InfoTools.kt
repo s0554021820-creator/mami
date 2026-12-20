@@ -29,11 +29,11 @@ fun passwordStrength(pw: String): String {
     if (p.any { it.isDigit() }) score++ else notes.add("אין ספרות")
     if (p.any { !it.isLetterOrDigit() }) score++ else notes.add("אין תווים מיוחדים (!@#...)")
     val level = when {
-        score <= 1 -> "חלשה מאוד 🔴"
-        score == 2 -> "חלשה 🟠"
-        score == 3 -> "בינונית 🟡"
-        score == 4 -> "חזקה 🟢"
-        else -> "חזקה מאוד 💪🟢"
+        score <= 1 -> "חלשה מאוד"
+        score == 2 -> "חלשה"
+        score == 3 -> "בינונית"
+        score == 4 -> "חזקה"
+        else -> "חזקה מאוד"
     }
     var r = "חוזק הסיסמה: $level (${score}/5)"
     if (notes.isNotEmpty()) r += "\nלשיפור: ${notes.joinToString(", ")}"
@@ -115,7 +115,7 @@ fun daysUntil(q: String): String {
     today0.set(Calendar.HOUR_OF_DAY, 0); today0.set(Calendar.MINUTE, 0); today0.set(Calendar.SECOND, 0); today0.set(Calendar.MILLISECOND, 0)
     val diff = ((target.timeInMillis - today0.timeInMillis) / (1000L * 60 * 60 * 24)).toInt()
     return when {
-        diff == 0 -> "זה היום! 🎉"
+        diff == 0 -> "זה היום"
         diff > 0 -> "נותרו $diff ימים (כ-${iFmt((diff / 7.0 * 10).roundToInt() / 10.0)} שבועות)."
         else -> "התאריך הזה כבר עבר לפני ${-diff} ימים."
     }
@@ -153,5 +153,5 @@ fun numerology(q: String): String {
         22 -> "מספר מאסטר - בנאי גדול"
         else -> "ייחודי"
     }
-    return "נומרולוגיה: הסכום הוא $sum ומצטמצם ל-$n ($meaning). זה לשעשוע בלבד 😊"
+    return "נומרולוגיה: הסכום הוא $sum ומצטמצם ל-$n ($meaning). זה לשעשוע בלבד."
 }

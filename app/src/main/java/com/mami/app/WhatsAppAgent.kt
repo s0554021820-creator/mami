@@ -311,9 +311,9 @@ object WaAgent {
             ensureChannel(ctx)
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val title = when {
-                suggestion -> "💬 הצעת תשובה ל$sender"
-                sent -> "✅ מאמי השיבה ל$sender"
-                else -> "⚠️ מאמי ניסחה תשובה ל$sender (לא נשלחה - ההתראה כבר לא פעילה)"
+                suggestion -> "הצעת תשובה ל$sender"
+                sent -> "מאמי השיבה ל$sender"
+                else -> "מאמי ניסחה תשובה ל$sender (לא נשלחה - ההתראה כבר לא פעילה)"
             }
             val open = Intent(ctx, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

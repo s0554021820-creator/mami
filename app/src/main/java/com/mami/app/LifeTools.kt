@@ -97,12 +97,12 @@ fun compoundInterest(q: String): String {
 fun rollDice(q: String): String {
     val l = q.lowercase()
     if (l.contains("מטבע") || l.contains("coin") || l.contains("עץ") || l.contains("פלי")) {
-        return if (Random.nextBoolean()) "🪙 עץ" else "🪙 פלי"
+        return if (Random.nextBoolean()) "עץ" else "פלי"
     }
     val count = Regex("(\\d+)\\s*קובי").find(l)?.groupValues?.get(1)?.toIntOrNull() ?: 1
     val rolls = (1..count.coerceIn(1, 20)).map { Random.nextInt(1, 7) }
-    return if (rolls.size == 1) "🎲 יצא ${rolls[0]}"
-    else "🎲 יצאו: ${rolls.joinToString(", ")} (סה\"כ ${rolls.sum()})"
+    return if (rolls.size == 1) "יצא ${rolls[0]}"
+    else "יצאו: ${rolls.joinToString(", ")} (סה\"כ ${rolls.sum()})"
 }
 
 // מספר אקראי בטווח
@@ -114,7 +114,7 @@ fun randomNumber(q: String): String {
         else -> 1 to 100
     }
     if (min == max) return "המספר הוא $min"
-    return "🔢 מספר אקראי בין $min ל-$max: ${Random.nextInt(min, max + 1)}"
+    return "מספר אקראי בין $min ל-$max: ${Random.nextInt(min, max + 1)}"
 }
 
 // בחירה אקראית מרשימה
@@ -122,7 +122,7 @@ fun pickRandom(q: String): String {
     val items = q.split(",", " או ", "\n", "/").map { it.trim() }
         .filter { it.isNotBlank() && !it.lowercase().contains("בחר") && !it.lowercase().contains("תבחר") }
     if (items.size < 2) return "תן לי כמה אפשרויות מופרדות בפסיק ואבחר אחת."
-    return "✨ בחרתי: ${items.random()}"
+    return "בחרתי: ${items.random()}"
 }
 
 // מהירות / מרחק / זמן
@@ -154,18 +154,18 @@ fun zodiacSign(q: String): String {
     val day = nums.firstOrNull { it in 1..31 } ?: return "לא זיהיתי יום."
     val month = nums.firstOrNull { it in 1..12 && it != day } ?: nums.getOrNull(1) ?: return "לא זיהיתי חודש."
     val sign = when {
-        (month == 3 && day >= 21) || (month == 4 && day <= 19) -> "טלה ♈"
-        (month == 4 && day >= 20) || (month == 5 && day <= 20) -> "שור ♉"
-        (month == 5 && day >= 21) || (month == 6 && day <= 20) -> "תאומים ♊"
-        (month == 6 && day >= 21) || (month == 7 && day <= 22) -> "סרטן ♋"
-        (month == 7 && day >= 23) || (month == 8 && day <= 22) -> "אריה ♌"
-        (month == 8 && day >= 23) || (month == 9 && day <= 22) -> "בתולה ♍"
-        (month == 9 && day >= 23) || (month == 10 && day <= 22) -> "מאזניים ♎"
-        (month == 10 && day >= 23) || (month == 11 && day <= 21) -> "עקרב ♏"
-        (month == 11 && day >= 22) || (month == 12 && day <= 21) -> "קשת ♐"
-        (month == 12 && day >= 22) || (month == 1 && day <= 19) -> "גדי ♑"
-        (month == 1 && day >= 20) || (month == 2 && day <= 18) -> "דלי ♒"
-        else -> "דגים ♓"
+        (month == 3 && day >= 21) || (month == 4 && day <= 19) -> "טלה"
+        (month == 4 && day >= 20) || (month == 5 && day <= 20) -> "שור"
+        (month == 5 && day >= 21) || (month == 6 && day <= 20) -> "תאומים"
+        (month == 6 && day >= 21) || (month == 7 && day <= 22) -> "סרטן"
+        (month == 7 && day >= 23) || (month == 8 && day <= 22) -> "אריה"
+        (month == 8 && day >= 23) || (month == 9 && day <= 22) -> "בתולה"
+        (month == 9 && day >= 23) || (month == 10 && day <= 22) -> "מאזניים"
+        (month == 10 && day >= 23) || (month == 11 && day <= 21) -> "עקרב"
+        (month == 11 && day >= 22) || (month == 12 && day <= 21) -> "קשת"
+        (month == 12 && day >= 22) || (month == 1 && day <= 19) -> "גדי"
+        (month == 1 && day >= 20) || (month == 2 && day <= 18) -> "דלי"
+        else -> "דגים"
     }
     return "מזל: $sign"
 }

@@ -34,7 +34,7 @@ fun natoSpell(q: String): String {
         }
     }
     if (parts.isEmpty()) return "האיות הפונטי עובד על אותיות באנגלית. כתוב את המילה באנגלית."
-    return "📻 איות פונטי: ${parts.joinToString(" - ")}"
+    return "איות פונטי: ${parts.joinToString(" - ")}"
 }
 
 // האם שנה מעוברת (לועזית)
@@ -58,10 +58,10 @@ fun contrastCheck(q: String): String {
     val ratio = (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
     val r = (ratio * 100).roundToInt() / 100.0
     val grade = when {
-        r >= 7 -> "מעולה (AAA) ✅"
-        r >= 4.5 -> "טוב (AA) ✅"
-        r >= 3 -> "בסדר לטקסט גדול בלבד (AA Large) ⚠️"
-        else -> "נמוך מדי - קשה לקריאה ❌"
+        r >= 7 -> "מעולה (AAA)"
+        r >= 4.5 -> "טוב (AA)"
+        r >= 3 -> "בסדר לטקסט גדול בלבד (AA Large)"
+        else -> "נמוך מדי - קשה לקריאה"
     }
     return "יחס ניגודיות: $r:1 — $grade"
 }

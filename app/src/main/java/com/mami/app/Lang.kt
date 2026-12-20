@@ -121,8 +121,8 @@ fun handleLanguage(context: Context, a: MamiAction): String {
     val code = langCodeFromText(raw)
         ?: return "לא הבנתי לאיזו שפה לעבור. אפשר למשל: עברית, English, العربية, רוסית, ספרדית, צרפתית ועוד."
     setLanguagePref(context, code)
-    return if (code.isBlank()) "עברתי לשפת המכשיר האוטומטית ✅"
-    else "מעכשיו אדבר ב" + labelForCode(code) + " ✅ (שיחה, זיהוי קול והקראה)."
+    return if (code.isBlank()) "עברתי לשפת המכשיר האוטומטית"
+    else "מעכשיו אדבר ב" + labelForCode(code) + " (שיחה, זיהוי קול והקראה)."
 }
 
 fun labelForCode(code: String): String =

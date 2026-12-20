@@ -51,7 +51,7 @@ fun dateDiff(query: String): String {
             when {
                 days > 0 -> "נותרו " + days + " ימים (עד " + dayOfWeekHe(dates[0]) + ")"
                 days < 0 -> "עברו " + abs(days) + " ימים מאז"
-                else -> "זה היום!"
+                else -> "זה היום"
             }
         }
         else -> "תני לי תאריך או שניים (למשל 01/01/2025)."
@@ -61,7 +61,7 @@ fun dateDiff(query: String): String {
 fun ageCalc(query: String): String {
     val cal = parseDate(query) ?: return "תני לי תאריך לידה (למשל 15/03/1990)."
     val now = Calendar.getInstance()
-    if (cal.after(now)) return "תאריך הלידה בעתיד 🙂"
+    if (cal.after(now)) return "תאריך הלידה בעתיד"
     var years = now.get(Calendar.YEAR) - cal.get(Calendar.YEAR)
     var months = now.get(Calendar.MONTH) - cal.get(Calendar.MONTH)
     var days = now.get(Calendar.DAY_OF_MONTH) - cal.get(Calendar.DAY_OF_MONTH)
@@ -93,7 +93,7 @@ fun palindromeTool(text: String): String {
     val t = text.ifBlank { return "מה לבדוק?" }
     val clean = t.lowercase().filter { it.isLetterOrDigit() }
     if (clean.isEmpty()) return "אין תווים לבדיקה."
-    return if (clean == clean.reversed()) "\"" + t.trim() + "\" הוא פלינדרום ✓ (נקרא אותו דבר משני הכיוונים)"
+    return if (clean == clean.reversed()) "\"" + t.trim() + "\" הוא פלינדרום (נקרא אותו דבר משני הכיוונים)"
     else "\"" + t.trim() + "\" אינו פלינדרום."
 }
 

@@ -283,15 +283,11 @@ fun PlayerPanel(holder: PlayerHolder, pip: Boolean, onClose: () -> Unit) {
         ) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 PlayerSurface(player, Modifier.fillMaxSize(), seek)
-                Text(
-                    "✕",
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .clickable { full = false }
-                        .padding(16.dp)
-                )
+                IconTap(
+                    MamiIcons.Close, "יציאה ממסך מלא", tint = Color.White,
+                    background = Color.Black.copy(alpha = 0.4f), touch = 44.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
+                ) { full = false }
             }
         }
     }
@@ -299,23 +295,22 @@ fun PlayerPanel(holder: PlayerHolder, pip: Boolean, onClose: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(SurfaceColor)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .quietSurface(SurfaceColor, CardShape)
     ) {
         Text(
             holder.title,
             color = TextColor,
-            fontSize = 14.sp,
+            style = MamiType.small,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         )
         if (!full) {
             PlayerSurface(player, Modifier.fillMaxWidth().height(230.dp), seek)
         } else {
             Box(modifier = Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
-                Text("מסך מלא פעיל", color = SubColor)
+                Text("מסך מלא פעיל", color = SubColor, style = MamiType.small)
             }
         }
         Row(
@@ -325,22 +320,29 @@ fun PlayerPanel(holder: PlayerHolder, pip: Boolean, onClose: () -> Unit) {
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // מהירות: הבחירה הנוכחית מסומנת במשטח מורם ובצבע ההדגשה (בחירה = הדגשה).
             for (s in listOf(0.5f, 1f, 1.25f, 1.5f, 2f)) {
-                TextButton(onClick = {
-                    speed = s
-                    player.setPlaybackSpeed(s)
-                }) {
+                val on = speed == s
+                TextButton(
+                    onClick = {
+                        speed = s
+                        player.setPlaybackSpeed(s)
+                    },
+                    shape = ControlShape,
+                    colors = ButtonDefaults.textButtonColors(containerColor = if (on) RaisedColor else Color.Transparent)
+                ) {
                     Text(
                         (if (s == 1f) "1x" else s.toString() + "x"),
-                        color = if (speed == s) AccentColor else SubColor
+                        color = if (on) AccentColor else SubColor,
+                        style = MamiType.small.copy(fontFeatureSettings = "tnum")
                     )
                 }
             }
-            TextButton(onClick = { seek(false) }) { Text("‏-10", color = AccentColor) }
-            TextButton(onClick = { seek(true) }) { Text("+10", color = AccentColor) }
-            TextButton(onClick = { full = true }) { Text("מסך מלא", color = AccentColor) }
-            TextButton(onClick = { enterPip(context) }) { Text("חלון צף", color = AccentColor) }
-            TextButton(onClick = onClose) { Text("סגור", color = AccentColor) }
+            TextButton(onClick = { seek(false) }, shape = ControlShape) { Text("\u200F-10", color = TextColor, style = MamiType.small.copy(fontFeatureSettings = "tnum")) }
+            TextButton(onClick = { seek(true) }, shape = ControlShape) { Text("+10", color = TextColor, style = MamiType.small.copy(fontFeatureSettings = "tnum")) }
+            IconTap(MamiIcons.Maximize, "מסך מלא", tint = TextColor) { full = true }
+            IconTap(MamiIcons.Pip, "חלון צף", tint = TextColor) { enterPip(context) }
+            IconTap(MamiIcons.Close, "סגירת הנגן", tint = SubColor) { onClose() }
         }
     }
 }

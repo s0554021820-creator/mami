@@ -14,8 +14,8 @@ fun checkIsraeliId(query: String): String {
         if (n > 9) n -= 9
         sum += n
     }
-    return if (sum % 10 == 0) "תעודת הזהות " + digits + " תקינה ✓"
-    else "תעודת הזהות " + digits + " אינה תקינה ✗ (ספרת הביקורת לא מתאימה)"
+    return if (sum % 10 == 0) "תעודת הזהות " + digits + " תקינה"
+    else "תעודת הזהות " + digits + " אינה תקינה (ספרת הביקורת לא מתאימה)"
 }
 
 fun randomColor(): String {

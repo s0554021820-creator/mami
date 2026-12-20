@@ -49,7 +49,7 @@ export async function handleTelegramWebhook(req: Request, env: Env): Promise<Res
   // פקודת /start
   if (textIn === "/start") {
     await tgSend(env, chatId,
-      "היי! אני מאמי 🤖 אפשר לשאול אותי כל דבר כאן בטלגרם.\n\n" +
+      "אני מאמי. אפשר לשאול אותי כל דבר כאן בטלגרם.\n\n" +
       "כדי שאכיר אותך ואזכור את מה שחשוב לך - קשר/י את החשבון: באפליקציה אמור/אמרי \"תחברי את הטלגרם\", קבל/י קוד, ושלח/י לי אותו כאן בתור: /link הקוד");
     return new Response("ok", { status: 200 });
   }
@@ -67,7 +67,7 @@ export async function handleTelegramWebhook(req: Request, env: Env): Promise<Res
       return new Response("ok", { status: 200 });
     }
     await linkChat(env, chatKey, device);
-    await tgSend(env, chatId, "מצוין! חיברתי את הטלגרם לחשבון שלך ✅ עכשיו אני אכיר אותך ואזכור את מה שחשוב לך גם כאן.");
+    await tgSend(env, chatId, "חיברתי את הטלגרם לחשבון שלך. מעכשיו אכיר אותך ואזכור את מה שחשוב לך גם כאן.");
     return new Response("ok", { status: 200 });
   }
 

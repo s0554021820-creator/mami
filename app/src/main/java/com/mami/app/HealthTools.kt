@@ -79,7 +79,7 @@ fun quickCount(q: String): String {
     val charsNoSpace = text.replace(Regex("\\s"), "").length
     val sentences = text.split(Regex("[.!?]+")).filter { it.isNotBlank() }.size
     val lines = text.lines().size
-    return "📊 ספירה:\nמילים: $words\nתווים: $chars (בלי רווחים: $charsNoSpace)\nמשפטים: $sentences\nשורות: $lines"
+    return "ספירה:\nמילים: $words\nתווים: $chars (בלי רווחים: $charsNoSpace)\nמשפטים: $sentences\nשורות: $lines"
 }
 
 // חישוב גיל כלב/חתול בשנות אדם

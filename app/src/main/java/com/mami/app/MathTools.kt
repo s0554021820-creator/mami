@@ -59,7 +59,7 @@ fun primeCheck(query: String): String {
         d++
     }
     if (n > 1) factors.add(n)
-    return if (factors.size == 1) "$x הוא מספר ראשוני ✓"
+    return if (factors.size == 1) "$x הוא מספר ראשוני"
     else "$x אינו ראשוני. פירוק לגורמים: " + factors.joinToString(" × ")
 }
 
