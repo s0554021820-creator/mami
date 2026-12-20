@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_desc">דיבור מהיר עם מאמי ממסך הבית</string>
+    <string name="board_widget_desc">לוח חי שמאמי מעצבת: פעולות, יומן, תזכורות ועוד</string>
 </resources>

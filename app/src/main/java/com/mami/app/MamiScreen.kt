@@ -796,6 +796,7 @@ fun MamiScreen() {
                     status = ""
                     addMsg(false, res)
                     logAction(dataPrefs, describe(a) + " -> " + res)
+                    WidgetStore.refreshAll(context)
                 }
             }.start()
             return
@@ -904,6 +905,7 @@ fun MamiScreen() {
         }
         if (r.isNotBlank()) addMsg(false, r)
         logAction(dataPrefs, describe(a) + " -> " + r)
+        WidgetStore.refreshAll(context)
     }
 
     fun runSequence(list: List<MamiAction>) {
