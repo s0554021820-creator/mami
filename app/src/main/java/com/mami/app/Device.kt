@@ -1098,7 +1098,29 @@ fun downloadConnectorMedia(url: String): Pair<File, String>? {
 // כלי HTTP כללי - מאפשר למאמי לקרוא לכל API חיצוני באופן דינמי (GET/POST),
 // בלי צורך להגדיר מחבר מראש. מחזיר את גוף התשובה חתוך. חלק מיכולת ה"סוכן":
 // מאמי קוראת ל-API, מקבלת תוצאה וממשיכה.
-fun httpRequest(url: String, method: String, body: String, maxChars: Int = 6000): String {
+// מוצא את מחרוזת האימות (auth) של מחבר מחובר לפי כתובת הבקשה, כדי ש-http_request
+// יוכל באמת לפעול על שירות שהמשתמש חיבר (למשל Vercel) בלי שה-AI יצטרך להחזיק את הטוקן.
+fun connectorAuthForUrl(url: String, skills: List<Skill>, prefs: android.content.SharedPreferences): String {
+    fun hostOf(u: String): String = try {
+        java.net.URL(if (u.startsWith("http")) u else "https://$u").host.lowercase()
+    } catch (e: Exception) { "" }
+    val host = hostOf(url)
+    if (host.isBlank()) return ""
+    // מחברים חיים שהמשתמש חיבר (Skill עם url + auth)
+    skills.forEach { sk ->
+        if (sk.url.isNotBlank() && sk.auth.isNotBlank()) {
+            val h = hostOf(sk.url)
+            if (h.isNotBlank() && (host == h || host.endsWith(".$h") || h.endsWith(".$host"))) return sk.auth
+        }
+    }
+    // מחברים מובנים
+    if (host == "api.github.com" || host.endsWith(".github.com")) {
+        val t = loadApiKey(prefs, "github_token"); if (t.isNotBlank()) return "Bearer $t"
+    }
+    return ""
+}
+
+fun httpRequest(url: String, method: String, body: String, auth: String = "", maxChars: Int = 6000): String {
     return try {
         val fixed = if (!url.startsWith("http://") && !url.startsWith("https://")) "https://$url" else url
         val m = method.trim().uppercase().ifBlank { if (body.isBlank()) "GET" else "POST" }
@@ -1108,6 +1130,16 @@ fun httpRequest(url: String, method: String, body: String, maxChars: Int = 6000)
         conn.readTimeout = 20000
         conn.setRequestProperty("User-Agent", "MamiApp/0.2")
         conn.setRequestProperty("Accept", "application/json, text/plain, */*")
+        // אימות אוטומטי של מחבר מחובר: "שם: ערך" -> כותרת מותאמת, אחרת Authorization.
+        val av = auth.trim()
+        if (av.isNotEmpty()) {
+            val idx = av.indexOf(':')
+            if (idx in 1 until av.length - 1 && !av.substring(0, idx).contains(' ')) {
+                conn.setRequestProperty(av.substring(0, idx).trim(), av.substring(idx + 1).trim())
+            } else {
+                conn.setRequestProperty("Authorization", av)
+            }
+        }
         if (body.isNotBlank() && conn.requestMethod != "GET") {
             conn.doOutput = true
             val isJson = body.trim().startsWith("{") || body.trim().startsWith("[")

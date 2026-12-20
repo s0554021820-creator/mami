@@ -170,7 +170,7 @@ fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
     "read_comments"
 )
 
-fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: String = "", tgToken: String = ""): String? = try {
+fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: String = "", tgToken: String = "", connectorAuthFor: (String) -> String = { "" }): String? = try {
     when (a.type) {
         "search" -> searchWeb(a.query.ifBlank { fallbackAsk }, key)
         "read_url" -> if (a.url.isNotBlank()) (fetchUrlText(a.url) ?: "לא הצלחתי לקרוא את הדף") else "אין כתובת"
@@ -185,7 +185,7 @@ fun researchResult(a: MamiAction, key: String, fallbackAsk: String, ghToken: Str
         "date_calc" -> dateCalc(a.query.ifBlank { fallbackAsk }) ?: "תאריך לא תקין"
         "calc" -> CalcEngine.tryEval(a.query)?.let { "תוצאה: " + CalcEngine.format(it) } ?: "חישוב נכשל"
         "run_code" -> CodeRunner.run(a.text.ifBlank { a.query })
-        "http_request" -> httpRequest(a.url.ifBlank { a.query }, a.app, a.text)
+        "http_request" -> (a.url.ifBlank { a.query }).let { u -> httpRequest(u, a.app, a.text, connectorAuthFor(u)) }
         "youtube_summary" -> youtubeTranscript(a.url.ifBlank { a.query })
             ?: "לא הצלחתי לקבל תמלול מהסרטון (ייתכן שאין לו כתוביות זמינות)."
         "youtube_latest" -> {
@@ -850,7 +850,7 @@ fun MamiScreen() {
                             skills = skills + Skill(System.currentTimeMillis(), svc.display,
                                 "מחבר " + svc.display + " (חובר מהצ'ט)", svc.apiBase, svc.authWith(token))
                             saveSkills(dataPrefs, skills)
-                            "שמרתי את החיבור ל-" + svc.display + " והטוקן נשמר מוצפן ✅ אפעיל אותו בבקשות שמתאימות ל-API שלו (ל-" + svc.display + " ייתכן שיידרש כיול לפעולה מסוימת — פשוט תבקש/י ונראה)."
+                            "חיברתי את " + svc.display + " והטוקן נשמר מוצפן ✅ עכשיו אפשר לבקש ממני פעולות שלו ישר בצ'ט - אני אפנה ל-API שלו עם הטוקן אוטומטית (לפעולה שמשנה/כספים אבקש אישור). אם משהו לא מסתדר בפעולה מסוימת, נכייל יחד."
                         } else svc.howto()
                 }
             }
@@ -1141,7 +1141,7 @@ fun MamiScreen() {
                         if (sk == null) "לא מצאתי מחבר בשם \"" + a.query + "\""
                         else callSkillEndpoint(sk.url, a.text.ifBlank { ask }, 6000, sk.auth) ?: "המחבר \"" + sk.title + "\" לא הגיב"
                     }
-                    isResearchAction(a) -> researchResult(a, keyNow, ask, ghTokenNow, tgTokenNow)
+                    isResearchAction(a) -> researchResult(a, keyNow, ask, ghTokenNow, tgTokenNow) { u -> connectorAuthForUrl(u, skills, prefs) }
                     else -> null
                 }
                 var step = 0
