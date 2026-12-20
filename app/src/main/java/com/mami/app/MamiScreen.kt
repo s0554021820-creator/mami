@@ -3467,7 +3467,7 @@ fun MamiScreen() {
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
+                                .background(OrbViolet)
                                 .springyTap { showSettings = true },
                             contentAlignment = Alignment.Center
                         ) {
@@ -3512,12 +3512,12 @@ fun MamiScreen() {
                                 .padding(horizontal = 16.dp, vertical = 2.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(SurfaceColor)
-                                .border(1.dp, Brush.linearGradient(listOf(OrbViolet, OrbAqua)), RoundedCornerShape(20.dp))
+                                .border(1.dp, AccentColor.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
                                 .clickable { showSpeedy = true }
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("⚡", fontSize = 14.sp)
+                            Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(AccentColor))
                             Spacer(Modifier.width(8.dp))
                             Text("מאמי מחכה בשבילך (" + speedyTasks.size + ")", color = TextColor, fontSize = 14.sp)
                         }
@@ -3577,7 +3577,7 @@ fun MamiScreen() {
                                 .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
                                 .padding(12.dp)
                         ) {
-                            Text("📄 " + gd.name, color = TextColor, fontSize = 14.sp)
+                            Text(gd.name, color = TextColor, fontSize = 14.sp)
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                 TextButton(onClick = { fileView = gd }) { Text("פתח", color = AccentColor) }
                                 TextButton(onClick = { shareFile(context, gd) }) { Text("שתף", color = AccentColor) }
@@ -3596,7 +3596,7 @@ fun MamiScreen() {
                                 .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
                                 .padding(12.dp)
                         ) {
-                            Text("📊 " + gsh.name, color = TextColor, fontSize = 14.sp)
+                            Text(gsh.name, color = TextColor, fontSize = 14.sp)
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                 TextButton(onClick = { fileView = gsh }) { Text("פתח", color = AccentColor) }
                                 TextButton(onClick = { shareFile(context, gsh) }) { Text("שתף", color = AccentColor) }
@@ -3615,7 +3615,7 @@ fun MamiScreen() {
                                 .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
                                 .padding(12.dp)
                         ) {
-                            Text("🌐 " + gst.name, color = TextColor, fontSize = 14.sp)
+                            Text(gst.name, color = TextColor, fontSize = 14.sp)
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                 TextButton(onClick = { browserUrl = "file://" + gst.absolutePath }) { Text("פתח", color = AccentColor) }
                                 TextButton(onClick = { shareFile(context, gst) }) { Text("שתף", color = AccentColor) }
@@ -3661,8 +3661,8 @@ fun MamiScreen() {
                             Spacer(Modifier.height(18.dp))
                             Text(
                                 greetingText.ifBlank { greeting() },
+                                color = TextColor,
                                 style = TextStyle(
-                                    brush = Brush.linearGradient(listOf(OrbViolet, OrbRose, OrbAqua)),
                                     fontSize = 44.sp,
                                     lineHeight = 48.sp,
                                     letterSpacing = (-1).sp,
@@ -3910,7 +3910,7 @@ fun MamiScreen() {
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
+                                    .background(OrbViolet)
                                     .springyTap { liveStart() },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -3923,7 +3923,7 @@ fun MamiScreen() {
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(OrbViolet, OrbRose)))
+                                    .background(OrbViolet)
                                     .springyTap {
                                         val t = input
                                         input = ""
@@ -3949,13 +3949,9 @@ fun MamiScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(24.dp))
-                Box(
-                    modifier = Modifier.size(84.dp).clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(AccentColor, androidx.compose.ui.graphics.lerp(AccentColor, Color.White, 0.4f)))),
-                    contentAlignment = Alignment.Center
-                ) { Text("✦", color = OnAccent, fontSize = 44.sp) }
+                MamiOrb(84.dp, 0)
                 Spacer(Modifier.height(16.dp))
-                Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 Text("העוזרת החכמה שלך לאנדרואיד", color = SubColor, fontSize = 15.sp)
                 Spacer(Modifier.height(22.dp))
                 OnboardRow("💬", "שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")

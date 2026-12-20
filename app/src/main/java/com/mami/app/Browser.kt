@@ -267,7 +267,7 @@ fun MamiBrowser(startUrl: String, onClose: () -> Unit) {
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(OrbViolet, OrbRose))),
+                        .background(OrbViolet),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("מ", fontSize = 22.sp, color = Color.White)

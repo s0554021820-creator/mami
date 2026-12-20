@@ -130,17 +130,7 @@ class AssistActivity : ComponentActivity() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(AccentColor, lerpColor(AccentColor, Color.White, 0.45f))
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) { Text("✦", color = OnAccent, fontSize = 14.sp) }
+                            MamiOrb(26.dp, 0)
                             Spacer(Modifier.width(8.dp))
                             Text("מאמי", color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         }

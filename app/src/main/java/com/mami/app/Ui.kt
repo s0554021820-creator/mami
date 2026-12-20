@@ -743,7 +743,7 @@ fun MapCard(query: String) {
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("📍 " + q, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(q, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text("פתח במפות ↗", color = AccentColor, fontSize = 13.sp)
         }
     }
