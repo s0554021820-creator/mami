@@ -3548,7 +3548,8 @@ fun MamiScreen() {
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(SurfaceColor)
-                                .padding(10.dp)
+                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                                .padding(12.dp)
                         ) {
                             if (gb != null) {
                                 Image(
@@ -3573,7 +3574,8 @@ fun MamiScreen() {
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(SurfaceColor)
-                                .padding(10.dp)
+                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                                .padding(12.dp)
                         ) {
                             Text("📄 " + gd.name, color = TextColor, fontSize = 14.sp)
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -3591,7 +3593,8 @@ fun MamiScreen() {
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(SurfaceColor)
-                                .padding(10.dp)
+                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                                .padding(12.dp)
                         ) {
                             Text("📊 " + gsh.name, color = TextColor, fontSize = 14.sp)
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -3609,7 +3612,8 @@ fun MamiScreen() {
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(SurfaceColor)
-                                .padding(10.dp)
+                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                                .padding(12.dp)
                         ) {
                             Text("🌐 " + gst.name, color = TextColor, fontSize = 14.sp)
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -3627,7 +3631,8 @@ fun MamiScreen() {
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(SurfaceColor)
-                                .padding(10.dp)
+                                .border(1.dp, SubColor.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                                .padding(12.dp)
                         ) {
                             Text("טקסט מהתמונה:", color = SubColor, fontSize = 12.sp)
                             Text(et, color = TextColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
