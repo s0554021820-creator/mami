@@ -147,7 +147,7 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
     "email" -> "email"
     "alarm", "timer" -> "alarm"
     "install_app" -> "install"
-    "calendar", "add_contact", "share", "create_button", "add_skill" -> "misc"
+    "calendar", "add_contact", "share", "create_button", "add_skill", "connect_service" -> "misc"
     "speedy_wait", "speedy_web", "speedy_hold", "speedy_cancel" -> "wait"
     "open_app", "open_url", "navigate", "youtube" -> "open"
     "device_setting" -> "device_setting"
@@ -155,7 +155,7 @@ fun autoKeyOf(a: MamiAction): String = when (a.type) {
 }
 
 fun isBackground(a: MamiAction): Boolean =
-    isSilent(a) || isAuto(a) || a.type == "create_button" || a.type == "add_skill"
+    isSilent(a) || isAuto(a) || a.type == "create_button" || a.type == "add_skill" || a.type == "connect_service"
 
 // פעולות "מחקר" (קריאה/חישוב בלבד, בלי תופעות לוואי): מריצות ומחזירות טקסט.
 // זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
@@ -808,6 +808,32 @@ fun MamiScreen() {
                     if (url.isNotBlank())
                         "חיברתי את המחבר \"" + a.query + "\" ✅ עכשיו אפשר להפעיל אותו ישירות מהצ'ט (פשוט תבקש ממני)."
                     else "הוספתי את הסקיל \"" + a.query + "\""
+                }
+            }
+            "connect_service" -> {
+                val svc = findKnownService(a.query)
+                val token = a.app.trim()
+                if (svc == null) {
+                    "עדיין לא מכירה את \"" + a.query + "\" מראש. אפשר לחבר אותו כמחבר חי: תגיד/י לי את כתובת ה-API שלו ואת המפתח, ואוסיף אותו מיד (למשל: \"תחברי מחבר בשם X בכתובת https://... עם מפתח ...\")."
+                } else when (svc.kind) {
+                    "oauth-google" -> "את גוגל מחברים בלחיצה אחת: הגדרות ← חשבון ובינה מלאכותית ← מחברים ← \"התחברות לחשבון גוגל\". זה דורש אישור של גוגל, אז אי אפשר אוטומטית מהצ'ט."
+                    "builtin-github" ->
+                        if (token.isNotEmpty()) {
+                            saveApiKey(prefs, token, "github_token"); savedGithubKey = token
+                            "חיברתי את GitHub ✅ עכשיו אפשר לבקש ממני ריפוזיטוריז, קוד, issues וקומיטים ישר מהצ'ט."
+                        } else svc.howto()
+                    "builtin-telegram" ->
+                        if (token.isNotEmpty()) {
+                            saveApiKey(prefs, token, "telegram_token"); savedTelegramKey = token
+                            "חיברתי את טלגרם ✅"
+                        } else svc.howto()
+                    else ->
+                        if (token.isNotEmpty()) {
+                            skills = skills + Skill(System.currentTimeMillis(), svc.display,
+                                "מחבר " + svc.display + " (חובר מהצ'ט)", svc.apiBase, svc.authWith(token))
+                            saveSkills(dataPrefs, skills)
+                            "חיברתי את " + svc.display + " ✅ עכשיו אפשר לבקש ממני פעולות שלו ישר מהצ'ט."
+                        } else svc.howto()
                 }
             }
             "open_url" -> {
