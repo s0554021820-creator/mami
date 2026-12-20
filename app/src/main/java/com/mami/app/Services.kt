@@ -9,6 +9,8 @@ package com.mami.app
 //   "oauth-google"   - גוגל, מתחבר בהתחברות גוגל (לא מהצ'ט).
 //   "builtin-github" - GitHub (נשמר כטוקן מובנה).
 //   "builtin-telegram" - טלגרם (נשמר כטוקן מובנה).
+//   "oauth-other"    - שירות שמתחבר רק דרך ההתחברות (OAuth) של עצמו, לא עם טוקן פשוט
+//                      (Microsoft, Canva, QuickBooks וכו'). מאמי מסבירה - אי אפשר אוטומטית מהצ'ט.
 data class KnownService(
     val id: String,
     val names: List<String>,     // שמות נרדפים (עברית+אנגלית), באותיות קטנות
@@ -138,6 +140,34 @@ val MAMI_KNOWN_SERVICES: List<KnownService> = listOf(
         "Paddle", "token", "https://api.paddle.com", "Bearer {token}", "vendors.paddle.com/authentication-v2"),
     KnownService("lemonsqueezy", listOf("lemonsqueezy", "lemon squeezy", "למון סקוויזי"),
         "Lemon Squeezy", "token", "https://api.lemonsqueezy.com/v1", "Bearer {token}", "app.lemonsqueezy.com/settings/api"),
+
+    // === עיצוב / מדיה / וידאו ===
+    KnownService("figma", listOf("figma", "פיגמה"),
+        "Figma", "token", "https://api.figma.com/v1", "X-Figma-Token: {token}", "figma.com/developers/api#access-tokens"),
+    KnownService("heygen", listOf("heygen", "hey gen", "הייגן"),
+        "HeyGen", "token", "https://api.heygen.com", "X-Api-Key: {token}", "app.heygen.com/settings/api"),
+
+    // === לוחות זמנים / טפסים / תמיכה ===
+    KnownService("calendly", listOf("calendly", "קלנדלי"),
+        "Calendly", "token", "https://api.calendly.com", "Bearer {token}", "calendly.com/integrations/api_webhooks"),
+    KnownService("typeform", listOf("typeform", "טייפפורם"),
+        "Typeform", "token", "https://api.typeform.com", "Bearer {token}", "admin.typeform.com/account#/section/tokens"),
+    KnownService("intercom", listOf("intercom", "אינטרקום"),
+        "Intercom", "token", "https://api.intercom.io", "Bearer {token}", "developers.intercom.com"),
+
+    // === שירותים שמתחברים דרך ההתחברות של עצמם (OAuth) - לא עם טוקן פשוט ===
+    KnownService("microsoft", listOf("microsoft", "מיקרוסופט", "office 365", "office365", "אופיס", "outlook", "אאוטלוק", "microsoft 365"),
+        "Microsoft 365", "oauth-other", note = "מתחבר דרך חשבון Microsoft"),
+    KnownService("canva", listOf("canva", "קנבה"),
+        "Canva", "oauth-other", note = "מתחבר דרך חשבון Canva"),
+    KnownService("quickbooks", listOf("quickbooks", "quick books", "intuit", "אינטואיט", "קוויקבוקס"),
+        "QuickBooks (Intuit)", "oauth-other", note = "מתחבר דרך חשבון Intuit"),
+    KnownService("atlassian", listOf("atlassian", "אטלסיאן", "jira", "ג'ירה", "confluence", "קונפלואנס"),
+        "Atlassian (Jira/Confluence)", "oauth-other", note = "מתחבר דרך חשבון Atlassian"),
+    KnownService("shopify", listOf("shopify", "שופיפיי", "שופיפי"),
+        "Shopify", "oauth-other", note = "דורש את כתובת החנות שלך והתחברות לחנות"),
+    KnownService("zoom", listOf("zoom", "זום"),
+        "Zoom", "oauth-other", note = "מתחבר דרך חשבון Zoom"),
 
     // === נתונים / חיפוש ===
     KnownService("pinecone", listOf("pinecone", "פיינקון"),

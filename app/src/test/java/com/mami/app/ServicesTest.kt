@@ -42,7 +42,7 @@ class ServicesTest {
     }
 
     @Test fun kindsAreValid() {
-        val valid = setOf("token", "oauth-google", "builtin-github", "builtin-telegram")
+        val valid = setOf("token", "oauth-google", "builtin-github", "builtin-telegram", "oauth-other")
         MAMI_KNOWN_SERVICES.forEach { assertTrue(it.kind in valid) }
     }
 
