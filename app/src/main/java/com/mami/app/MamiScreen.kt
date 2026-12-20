@@ -2768,7 +2768,8 @@ fun MamiScreen() {
                             val mins = ((schedAdd.fireAt - System.currentTimeMillis()) / 60000).toInt()
                             if (mins >= 60) "בעוד כ-" + (mins / 60) + " שעות" else "בעוד כ-" + maxOf(1, mins) + " דקות"
                         }
-                        addMsg(false, "קבעתי פעולה מתוזמנת " + whenTxt + ": \"" + schedAdd.command + "\". אבצע אותה אוטומטית כשיגיע הזמן.")
+                        val lateNote = if (canScheduleExact(context)) "" else " (שים לב: אזעקות מדויקות כבויות — ייתכן איחור. להפעלה: הגדרות → אפליקציות → מאמי → אזעקות ותזכורות.)"
+                        addMsg(false, "קבעתי פעולה מתוזמנת " + whenTxt + ": \"" + schedAdd.command + "\". אבצע אותה אוטומטית כשיגיע הזמן." + lateNote)
                     }
                 }
                 val schedRemove = schedRemoveReq
@@ -2828,7 +2829,8 @@ fun MamiScreen() {
                             reminders = list
                             saveReminders(prefs, list)
                             scheduleReminder(context, item)
-                            addMsg(false, "קבעתי תזכורת יומית בשעה " + time + ": " + text)
+                            val lateNote2 = if (canScheduleExact(context)) "" else " (שים לב: אזעקות מדויקות כבויות — ייתכן איחור. להפעלה: הגדרות → אפליקציות → מאמי → אזעקות ותזכורות.)"
+                            addMsg(false, "קבעתי תזכורת יומית בשעה " + time + ": " + text + lateNote2)
                         }
                     } else if (ro.first == "add_briefing") {
                         val parts = ro.second.split("|", limit = 2)

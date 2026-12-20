@@ -98,14 +98,52 @@ fun nextDailyTrigger(time: String): Long? {
     }
 }
 
+// קובע אזעקה מדויקת ככל שהמערכת מתירה, כך שתזכורות/פעולות מתוזמנות לא יתעכבו
+// בדקות במצב חיסכון סוללה (Doze). אם אין הרשאת אזעקה-מדויקת - נופל חזרה לאזעקה
+// לא-מדויקת במקום לקרוס, כדי שהתזכורת עדיין תגיע (אולי באיחור קל).
+fun fireAlarmExact(am: AlarmManager, triggerAt: Long, pi: PendingIntent) {
+    try {
+        val canExact = if (android.os.Build.VERSION.SDK_INT >= 31) am.canScheduleExactAlarms() else true
+        if (canExact) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        }
+    } catch (e: SecurityException) {
+        try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi) } catch (e2: Exception) {}
+    } catch (e: Exception) {
+    }
+}
+
+// האם המערכת מתירה כרגע אזעקות מדויקות (אנדרואיד 12+). לפני כן - תמיד כן.
+fun canScheduleExact(context: Context): Boolean {
+    return try {
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            am.canScheduleExactAlarms()
+        } else true
+    } catch (e: Exception) { true }
+}
+
+// פותח את מסך ההרשאה של "אזעקות ותזכורות מדויקות" כדי שהמשתמש יאשר ידנית (12+).
+fun openExactAlarmSettings(context: Context): Boolean {
+    return try {
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            context.startActivity(
+                Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    android.net.Uri.parse("package:" + context.packageName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            true
+        } else false
+    } catch (e: Exception) { false }
+}
+
 fun scheduleReminder(context: Context, reminder: ReminderItem) {
     val triggerAt = nextDailyTrigger(reminder.time) ?: return
     val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val pi = reminderPendingIntent(context, reminder.id, reminder.text)
-    try {
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-    } catch (e: Exception) {
-    }
+    fireAlarmExact(am, triggerAt, pi)
 }
 
 fun cancelReminder(context: Context, id: Long) {

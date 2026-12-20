@@ -76,10 +76,7 @@ fun scheduleSchedAction(context: Context, item: SchedAction) {
         if (item.fireAt <= System.currentTimeMillis()) return else item.fireAt
     }
     val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    try {
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, schedPendingIntent(context, item.id))
-    } catch (e: Exception) {
-    }
+    fireAlarmExact(am, triggerAt, schedPendingIntent(context, item.id))
 }
 
 fun cancelSchedAction(context: Context, id: Long) {
