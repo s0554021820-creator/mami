@@ -1,6 +1,7 @@
 package com.mami.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -419,6 +420,7 @@ build_site: query שם/כותרת לאתר, text קוד HTML מלא ותקין �
 build_3d: בניית סצנה תלת-ממדית (3D) אינטראקטיבית בקובץ HTML אחד - למשל חנות תלת-ממד ממוצרים ומחירים, תצוגת מוצר מסתובבת, או הדמיה. query = כותרת, text = קוד HTML מלא שטוען את Three.js מ-CDN (למשל https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js) ובונה סצנה עם מצלמה, תאורה, אובייקטים, ושליטה בסיבוב/זום במגע (OrbitControls או קוד מגע משלך). כתבי קוד עשיר ומלא, לא שלד. נפתח מיד בדפדפן של מאמי. חשוב להגיד למשתמש בכנות: זו נקודת פתיחה לתצוגה - מערכת סליקה, תשלומים ומלאי אמיתיים צריך לחבר בנפרד, וכדאי לבדוק איך הסצנה זזה בטלפון עצמו.
 make_game / make_animation / make_graphic: בדיוק כמו build_site (query כותרת, text קוד HTML+CSS+JS מלא בקובץ אחד), אבל לגרפיקה אינטראקטיבית - משחק, אנימציה, הדמיה, גרפיקה דינמית עם <canvas> או CSS animations. השתמשי בזה כשהמשתמש מבקש משחק/אנימציה/גרפיקה/אפקט. כתבי קוד עשיר ומלא (לא שלד), עם לולאת requestAnimationFrame או CSS keyframes, ואינטראקציה עם מגע/לחיצה. נפתח מיד בדפדפן של מאמי. למשחק/אנימציה/קנבס אין חובה לפריסת 520px או לקבוצת "הושלם" - אבל כן לשמור על dir="rtl" lang="he", פונט עברי נקי ומראה נקי ובהיר. אם זה בעצם מיני-אפליקציה עם רשימות/טפסים/כרטיסים - פעלי לפי כללי העיצוב של build_site במלואם.
 make_widget: יצירת ווידג'ט חי למסך הבית של הטלפון ("לוח מאמי"). query = סוג התוכן: "actions" (הפעולות האחרונות שמאמי עשתה), "agenda"/"יומן" (אירועים קרובים מהיומן), "reminders" (תזכורות), "habits" (הרגלים), או "custom" (רשימה חופשית). text = כותרת הווידג'ט, ובמצב custom גם השורות עצמן (כל שורה בשורה חדשה). app = צבע מועדף אם המשתמש ציין (כחול/ירוק/סגול/אדום/כתום/ורוד/תכלת). השתמשי בזה כשהמשתמש מבקש "צור/תעשי לי ווידג'ט", "תוסיפי למסך הבית...", "אני רוצה על המסך את...". דוגמה: "צור ווידג'ט שמראה מה מאמי עושה" => {"type":"make_widget","query":"actions","text":"הפעולות של מאמי"}. דוגמה: "תשימי לי על המסך את היומן בכחול" => {"type":"make_widget","query":"agenda","text":"היומן שלי","app":"כחול"}. אחרי היצירה המערכת מציעה למשתמש להוסיף את הווידג'ט למסך הבית.
+check_update: בדיקה אם יצאה גרסה חדשה של מאמי, והתקנתה. ללא פרמטרים. השתמשי כשהמשתמש אומר "עדכני את עצמך", "יש עדכון?", "תתעדכני", "בדקי עדכונים".
 copy_text: העתקת טקסט ללוח ההעתקה. text = הטקסט להעתיק. השתמשי כשהמשתמש מבקש "תעתיקי X ללוח" או רוצה משהו מוכן להדבקה.
 device_status: בדיקת מצב המכשיר (אחוז סוללה, אחסון פנוי, סוג רשת, דגם וגרסת אנדרואיד). ללא פרמטרים. השתמשי כששואלים "כמה סוללה יש לי", "כמה מקום נשאר", "איזה טלפון זה" וכו'.
 set_wallpaper: הגדרת טפט למסך הבית. query = תיאור התמונה באנגלית (מאמי יוצרת תמונה ומגדירה אותה כטפט). אם המשתמש אומר "תשימי את התמונה האחרונה כטפט" - השאירי query ריק או כתבי "אחרונה".
@@ -1194,6 +1196,7 @@ fun fmtSeconds(s: Int): String {
 
 fun describe(a: MamiAction): String = when (a.type) {
     "make_widget" -> "ליצור ווידג'ט למסך הבית: ${a.text.ifBlank { a.query }}"
+    "check_update" -> "לבדוק אם יש עדכון למאמי ולהתקין אותו"
     "call" -> "להתקשר ל${a.contact}"
     "brightness" -> "לשנות את בהירות המסך"
     "device_setting" -> "לשנות הגדרה במכשיר: ${a.query.ifBlank { a.app }}" + (if (a.text.isNotBlank()) " → ${a.text}" else "")
@@ -2218,6 +2221,11 @@ fun runAction(context: Context, a: MamiAction): String {
                 "הגדרתי טיימר ל-" + fmtSeconds(a.seconds)
             }
             "make_widget" -> WidgetStore.createFromAction(context, a)
+            "check_update" -> {
+                val act = context as? Activity
+                if (act != null) { act.runOnUiThread { Updater.checkInBackground(act, force = true) }; "בודקת אם יש גרסה חדשה של מאמי…" }
+                else "אפשר לבדוק עדכון מתוך מאמי עצמה (פתח/י את האפליקציה)."
+            }
             else -> runDeviceAction(context, a) ?: "אין לי פעולה כזו עדיין"
         }
     } catch (e: Exception) {
@@ -2355,6 +2363,10 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (intent?.getBooleanExtra("listen", false) == true) listenTick++
+        // בדיקת עדכון אוטומטית (ברקע, פעם ב-6 שעות): אם יצאה גרסה חדשה, מאמי
+        // מציעה לעדכן, מורידה לבד, ופותחת את המתקין - בלי לחפש ולהוריד ידנית.
+        try { Updater.checkInBackground(this) } catch (e: Exception) {}
+
         setContent {
             val scheme = if (MamiTheme.light) {
                 lightColorScheme(

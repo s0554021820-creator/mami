@@ -20,6 +20,10 @@ val nvidiaKey: String = System.getenv("NVIDIA_API_KEY") ?: ""
 val serverUrl: String = System.getenv("MAMI_SERVER_URL") ?: "https://mami-server.s0554021820.workers.dev"
 val serverToken: String = System.getenv("MAMI_SERVER_TOKEN") ?: (System.getenv("APP_TOKEN") ?: "")
 
+// מספר בנייה עולה (מ-GitHub Actions). משמש לעדכון אוטומטי: האפליקציה משווה אותו
+// למספר הבנייה שב-Release האחרון, וכך יודעת אם יצאה גרסה חדשה. 0 בבנייה מקומית.
+val buildNumber: Int = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toIntOrNull() ?: 0
+
 android {
     namespace = "com.mami.app"
     compileSdk = 35
@@ -35,6 +39,7 @@ android {
         buildConfigField("String", "NVIDIA_API_KEY", "\"$nvidiaKey\"")
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
         buildConfigField("String", "SERVER_TOKEN", "\"$serverToken\"")
+        buildConfigField("int", "BUILD_NUMBER", "$buildNumber")
     }
 
     // חתימה: הסיסמאות והמפתח נקראים מהסביבה (GitHub Secrets) ולא כתובים בקוד.

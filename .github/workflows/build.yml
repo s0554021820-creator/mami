@@ -63,4 +63,5 @@ jobs:
           gh release create latest "$RUNNER_TEMP/app-debug.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --title "מאמי - הגרסה האחרונה" \
-            --notes "הגרסה האחרונה של מאמי. בנוי אוטומטית: $ts (commit ${GITHUB_SHA:0:7}). להתקנה: הורידו את app-debug.apk והתקינו."
+            --notes "הגרסה האחרונה של מאמי. בנוי אוטומטית: $ts (commit ${GITHUB_SHA:0:7}). להתקנה: הורידו את app-debug.apk והתקינו.
+build:${GITHUB_RUN_NUMBER}"

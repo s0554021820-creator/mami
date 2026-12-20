@@ -314,7 +314,7 @@ class SpeedyService : Service() {
             .build()
         nm.notify((System.currentTimeMillis() % 100000).toInt() + 10, n)
         if (ttsReady) {
-            tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "speedy")
+            tts?.speak(cleanForSpeech(text), TextToSpeech.QUEUE_ADD, null, "speedy")
         }
     }
 

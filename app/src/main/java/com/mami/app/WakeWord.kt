@@ -468,7 +468,7 @@ class WakeWordService : Service() {
             override fun onError(utteranceId: String?, errorCode: Int) { mainHandler.post { afterSpeak() } }
         })
         try {
-            t.speak(textToSay.take(400), TextToSpeech.QUEUE_FLUSH, null, "mami_wake")
+            t.speak(cleanForSpeech(textToSay).take(400), TextToSpeech.QUEUE_FLUSH, null, "mami_wake")
         } catch (e: Exception) { afterSpeak() }
     }
 
