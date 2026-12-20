@@ -179,7 +179,10 @@ class AssistActivity : ComponentActivity() {
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconPill("🎤") { startListening() }
+                        Box(
+                            modifier = Modifier.size(40.dp).clip(CircleShape).clickable { startListening() },
+                            contentAlignment = Alignment.Center
+                        ) { MicIcon(SubColor) }
                         Box(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
                             if (input.isBlank()) {
                                 Text("כתבי או דברי אל מאמי…", color = SubColor, fontSize = 15.sp)
@@ -209,14 +212,14 @@ class AssistActivity : ComponentActivity() {
                                     if (t.isNotBlank()) { uiHeard.value = t; answer(t) }
                                 },
                             contentAlignment = Alignment.Center
-                        ) { Text("➤", color = OnAccent, fontSize = 16.sp) }
+                        ) { SendIcon(OnAccent) }
                     }
 
                     Spacer(Modifier.height(12.dp))
 
                     // צ'יפים: ראיית מסך + פתיחת מאמי
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Chip(if (screenSeen) "👁 רואה את המסך" else "👁 ראי מסך", screenSeen) { seeScreen() }
+                        Chip(if (screenSeen) "רואה את המסך" else "ראי מסך", screenSeen) { seeScreen() }
                         Chip("פתח את מאמי", false) {
                             startActivity(Intent(this@AssistActivity, MainActivity::class.java)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -408,17 +411,6 @@ private fun LiveDots(label: String) {
             )
         }
     }
-}
-
-@androidx.compose.runtime.Composable
-private fun IconPill(icon: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) { Text(icon, fontSize = 18.sp) }
 }
 
 @androidx.compose.runtime.Composable

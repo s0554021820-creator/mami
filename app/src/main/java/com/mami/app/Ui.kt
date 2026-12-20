@@ -71,7 +71,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
@@ -322,6 +324,240 @@ fun LockIcon(color: Color) {
     }
 }
 
+// רמקול בקו אחד (עם גלי קול).
+@Composable
+fun SpeakerIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        val body = Path().apply {
+            moveTo(w * 0.16f, h * 0.40f)
+            lineTo(w * 0.30f, h * 0.40f)
+            lineTo(w * 0.46f, h * 0.26f)
+            lineTo(w * 0.46f, h * 0.74f)
+            lineTo(w * 0.30f, h * 0.60f)
+            lineTo(w * 0.16f, h * 0.60f)
+            close()
+        }
+        drawPath(body, color = color, style = Stroke(width = sw, join = StrokeJoin.Round, cap = StrokeCap.Round))
+        drawArc(color, -45f, 90f, false, Offset(w * 0.46f, h * 0.30f), Size(w * 0.24f, h * 0.40f), style = Stroke(width = sw, cap = StrokeCap.Round))
+        drawArc(color, -45f, 90f, false, Offset(w * 0.52f, h * 0.20f), Size(w * 0.36f, h * 0.60f), style = Stroke(width = sw, cap = StrokeCap.Round))
+    }
+}
+
+// רמקול מושתק בקו אחד (עם X).
+@Composable
+fun SpeakerOffIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        val body = Path().apply {
+            moveTo(w * 0.12f, h * 0.40f)
+            lineTo(w * 0.26f, h * 0.40f)
+            lineTo(w * 0.42f, h * 0.26f)
+            lineTo(w * 0.42f, h * 0.74f)
+            lineTo(w * 0.26f, h * 0.60f)
+            lineTo(w * 0.12f, h * 0.60f)
+            close()
+        }
+        drawPath(body, color = color, style = Stroke(width = sw, join = StrokeJoin.Round, cap = StrokeCap.Round))
+        drawLine(color, Offset(w * 0.58f, h * 0.38f), Offset(w * 0.86f, h * 0.62f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.86f, h * 0.38f), Offset(w * 0.58f, h * 0.62f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// העתקה בקו אחד: שני מלבנים מעוגלים חופפים.
+@Composable
+fun CopyIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawRoundRect(color, Offset(w * 0.34f, h * 0.14f), Size(w * 0.48f, h * 0.48f), CornerRadius(w * 0.08f, w * 0.08f), style = Stroke(width = sw))
+        drawRoundRect(color, Offset(w * 0.16f, h * 0.36f), Size(w * 0.48f, h * 0.48f), CornerRadius(w * 0.08f, w * 0.08f), style = Stroke(width = sw))
+    }
+}
+
+// אגודל למעלה (לייק) בקו אחד.
+@Composable
+fun ThumbUpIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        // שרוול קטן בצד
+        drawRoundRect(color, Offset(w * 0.12f, h * 0.46f), Size(w * 0.20f, h * 0.40f), CornerRadius(w * 0.05f, w * 0.05f), style = Stroke(width = sw))
+        val hand = Path().apply {
+            moveTo(w * 0.38f, h * 0.46f)
+            lineTo(w * 0.52f, h * 0.20f)
+            cubicTo(w * 0.56f, h * 0.12f, w * 0.68f, h * 0.14f, w * 0.66f, h * 0.26f)
+            lineTo(w * 0.62f, h * 0.42f)
+            lineTo(w * 0.82f, h * 0.42f)
+            cubicTo(w * 0.90f, h * 0.42f, w * 0.90f, h * 0.52f, w * 0.86f, h * 0.56f)
+            lineTo(w * 0.78f, h * 0.80f)
+            cubicTo(w * 0.75f, h * 0.86f, w * 0.70f, h * 0.86f, w * 0.64f, h * 0.86f)
+            lineTo(w * 0.38f, h * 0.86f)
+            close()
+        }
+        drawPath(hand, color = color, style = Stroke(width = sw, join = StrokeJoin.Round, cap = StrokeCap.Round))
+    }
+}
+
+// אגודל למטה (דיסלייק) בקו אחד.
+@Composable
+fun ThumbDownIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        rotate(degrees = 180f, pivot = center) {
+            drawRoundRect(color, Offset(w * 0.12f, h * 0.46f), Size(w * 0.20f, h * 0.40f), CornerRadius(w * 0.05f, w * 0.05f), style = Stroke(width = sw))
+            val hand = Path().apply {
+                moveTo(w * 0.38f, h * 0.46f)
+                lineTo(w * 0.52f, h * 0.20f)
+                cubicTo(w * 0.56f, h * 0.12f, w * 0.68f, h * 0.14f, w * 0.66f, h * 0.26f)
+                lineTo(w * 0.62f, h * 0.42f)
+                lineTo(w * 0.82f, h * 0.42f)
+                cubicTo(w * 0.90f, h * 0.42f, w * 0.90f, h * 0.52f, w * 0.86f, h * 0.56f)
+                lineTo(w * 0.78f, h * 0.80f)
+                cubicTo(w * 0.75f, h * 0.86f, w * 0.70f, h * 0.86f, w * 0.64f, h * 0.86f)
+                lineTo(w * 0.38f, h * 0.86f)
+                close()
+            }
+            drawPath(hand, color = color, style = Stroke(width = sw, join = StrokeJoin.Round, cap = StrokeCap.Round))
+        }
+    }
+}
+
+// שלוש נקודות אנכיות (תפריט).
+@Composable
+fun DotsIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val r = 1.7.dp.toPx()
+        drawCircle(color, r, Offset(w * 0.5f, h * 0.28f))
+        drawCircle(color, r, Offset(w * 0.5f, h * 0.5f))
+        drawCircle(color, r, Offset(w * 0.5f, h * 0.72f))
+    }
+}
+
+// שיתוף בקו אחד: שלוש נקודות מחוברות בקווים.
+@Composable
+fun ShareIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx(); val r = 2.6.dp.toPx()
+        val a = Offset(w * 0.72f, h * 0.22f)
+        val b = Offset(w * 0.28f, h * 0.5f)
+        val c = Offset(w * 0.72f, h * 0.78f)
+        drawLine(color, b, a, sw, cap = StrokeCap.Round)
+        drawLine(color, b, c, sw, cap = StrokeCap.Round)
+        drawCircle(color, r, a, style = Stroke(width = sw))
+        drawCircle(color, r, b, style = Stroke(width = sw))
+        drawCircle(color, r, c, style = Stroke(width = sw))
+    }
+}
+
+// רענון בקו אחד: חץ מעגלי.
+@Composable
+fun RefreshIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawArc(color, -60f, 300f, false, Offset(w * 0.22f, h * 0.22f), Size(w * 0.56f, h * 0.56f), style = Stroke(width = sw, cap = StrokeCap.Round))
+        // ראש חץ בקצה העליון-ימני
+        drawLine(color, Offset(w * 0.74f, h * 0.18f), Offset(w * 0.78f, h * 0.36f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.78f, h * 0.36f), Offset(w * 0.60f, h * 0.34f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// מסמך בקו אחד: דף עם פינה מקופלת ושתי שורות.
+@Composable
+fun DocIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        val page = Path().apply {
+            moveTo(w * 0.26f, h * 0.12f)
+            lineTo(w * 0.60f, h * 0.12f)
+            lineTo(w * 0.74f, h * 0.26f)
+            lineTo(w * 0.74f, h * 0.88f)
+            lineTo(w * 0.26f, h * 0.88f)
+            close()
+        }
+        drawPath(page, color = color, style = Stroke(width = sw, join = StrokeJoin.Round))
+        drawLine(color, Offset(w * 0.60f, h * 0.12f), Offset(w * 0.60f, h * 0.26f), sw)
+        drawLine(color, Offset(w * 0.60f, h * 0.26f), Offset(w * 0.74f, h * 0.26f), sw)
+        drawLine(color, Offset(w * 0.36f, h * 0.52f), Offset(w * 0.64f, h * 0.52f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.36f, h * 0.66f), Offset(w * 0.64f, h * 0.66f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// מעטפה בקו אחד.
+@Composable
+fun MailIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawRoundRect(color, Offset(w * 0.14f, h * 0.26f), Size(w * 0.72f, h * 0.48f), CornerRadius(w * 0.06f, w * 0.06f), style = Stroke(width = sw))
+        drawLine(color, Offset(w * 0.16f, h * 0.30f), Offset(w * 0.5f, h * 0.54f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.84f, h * 0.30f), Offset(w * 0.5f, h * 0.54f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// X לסגירה בקו אחד.
+@Composable
+fun CloseIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawLine(color, Offset(w * 0.28f, h * 0.28f), Offset(w * 0.72f, h * 0.72f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.72f, h * 0.28f), Offset(w * 0.28f, h * 0.72f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// מיקרופון מושתק בקו אחד (מיקרופון עם קו חוצה).
+@Composable
+fun MicOffIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawRoundRect(color, Offset(w * 0.36f, h * 0.06f), Size(w * 0.28f, h * 0.52f), CornerRadius(w * 0.14f, w * 0.14f), style = Stroke(width = sw))
+        drawArc(color, 0f, 180f, false, Offset(w * 0.22f, h * 0.28f), Size(w * 0.56f, h * 0.44f), style = Stroke(width = sw, cap = StrokeCap.Round))
+        drawLine(color, Offset(w * 0.5f, h * 0.72f), Offset(w * 0.5f, h * 0.9f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.35f, h * 0.9f), Offset(w * 0.65f, h * 0.9f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.16f, h * 0.12f), Offset(w * 0.84f, h * 0.84f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// תמונה בקו אחד: מסגרת עם שמש והר.
+@Composable
+fun ImageIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawRoundRect(color, Offset(w * 0.14f, h * 0.2f), Size(w * 0.72f, h * 0.6f), CornerRadius(w * 0.08f, w * 0.08f), style = Stroke(width = sw))
+        drawCircle(color, w * 0.06f, Offset(w * 0.34f, h * 0.38f), style = Stroke(width = sw))
+        val mountain = Path().apply {
+            moveTo(w * 0.18f, h * 0.74f)
+            lineTo(w * 0.40f, h * 0.52f)
+            lineTo(w * 0.56f, h * 0.66f)
+            lineTo(w * 0.68f, h * 0.54f)
+            lineTo(w * 0.82f, h * 0.70f)
+        }
+        drawPath(mountain, color = color, style = Stroke(width = sw, join = StrokeJoin.Round, cap = StrokeCap.Round))
+    }
+}
+
+// מצלמה בקו אחד.
+@Composable
+fun CameraIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawRoundRect(color, Offset(w * 0.12f, h * 0.3f), Size(w * 0.76f, h * 0.5f), CornerRadius(w * 0.1f, w * 0.1f), style = Stroke(width = sw))
+        drawLine(color, Offset(w * 0.36f, h * 0.3f), Offset(w * 0.44f, h * 0.2f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.44f, h * 0.2f), Offset(w * 0.56f, h * 0.2f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.56f, h * 0.2f), Offset(w * 0.64f, h * 0.3f), sw, cap = StrokeCap.Round)
+        drawCircle(color, w * 0.13f, Offset(w * 0.5f, h * 0.56f), style = Stroke(width = sw))
+    }
+}
+
+// מקלדת בקו אחד.
+@Composable
+fun KeyboardIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        drawRoundRect(color, Offset(w * 0.1f, h * 0.28f), Size(w * 0.8f, h * 0.44f), CornerRadius(w * 0.08f, w * 0.08f), style = Stroke(width = sw))
+        val y1 = h * 0.42f; val y2 = h * 0.58f
+        for (x in listOf(0.24f, 0.4f, 0.56f, 0.72f)) drawCircle(color, 0.9.dp.toPx(), Offset(w * x, y1))
+        drawLine(color, Offset(w * 0.32f, y2), Offset(w * 0.68f, y2), sw, cap = StrokeCap.Round)
+    }
+}
+
 @Composable
 fun UserBubble(text: String) {
     Row(
@@ -434,6 +670,29 @@ private fun IconAction(glyph: String, active: Boolean = false, onClick: () -> Un
 }
 
 @Composable
+private fun IconAction(icon: @Composable (Color) -> Unit, active: Boolean = false, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        icon(if (active) AccentColor else SubColor)
+    }
+}
+
+// שורת פריט בתפריט עם אייקון קו מוביל + טקסט.
+@Composable
+fun MenuRow(icon: @Composable (Color) -> Unit, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        icon(SubColor)
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = TextColor, fontSize = 14.sp)
+    }
+}
+
+@Composable
 fun AssistantText(
     text: String,
     onSpeak: ((String) -> Unit)? = null,
@@ -479,20 +738,20 @@ fun AssistantText(
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     if (onSpeak != null) {
-                        IconAction("🔊") { onSpeak(text) }
+                        IconAction({ SpeakerIcon(it) }) { onSpeak(text) }
                     }
-                    IconAction("📋") { copyText() }
-                    IconAction("👍", active = vote == 1) {
+                    IconAction({ CopyIcon(it) }) { copyText() }
+                    IconAction({ ThumbUpIcon(it) }, active = vote == 1) {
                         vote = if (vote == 1) 0 else 1
-                        if (vote == 1) Toast.makeText(context, "תודה על המשוב 👍", Toast.LENGTH_SHORT).show()
+                        if (vote == 1) Toast.makeText(context, "תודה על המשוב", Toast.LENGTH_SHORT).show()
                     }
-                    IconAction("👎", active = vote == -1) {
+                    IconAction({ ThumbDownIcon(it) }, active = vote == -1) {
                         vote = if (vote == -1) 0 else -1
                         if (vote == -1) Toast.makeText(context, "תודה, אשתדל להשתפר", Toast.LENGTH_SHORT).show()
                     }
-                    // תפריט שלוש־הנקודות (⋮) - נפתח כלפי מעלה, בדיוק כמו ב-Gemini
+                    // תפריט שלוש־הנקודות - נפתח כלפי מעלה, בדיוק כמו ב-Gemini
                     Box {
-                        IconAction("⋮") { menuOpen = true }
+                        IconAction({ DotsIcon(it) }) { menuOpen = true }
                         DropdownMenu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
@@ -500,23 +759,23 @@ fun AssistantText(
                         ) {
                             if (onRegenerate != null) {
                                 DropdownMenuItem(
-                                    text = { Text("↻ צרי תשובה מחדש") },
+                                    text = { MenuRow({ RefreshIcon(it) }, "צרי תשובה מחדש") },
                                     onClick = { menuOpen = false; onRegenerate() }
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("↗ שיתוף") },
+                                text = { MenuRow({ ShareIcon(it) }, "שיתוף") },
                                 onClick = { menuOpen = false; shareText() }
                             )
                             if (onExportDocs != null) {
                                 DropdownMenuItem(
-                                    text = { Text("📄 ייצוא אל Docs") },
+                                    text = { MenuRow({ DocIcon(it) }, "ייצוא אל Docs") },
                                     onClick = { menuOpen = false; onExportDocs(text) }
                                 )
                             }
                             if (onGmailDraft != null) {
                                 DropdownMenuItem(
-                                    text = { Text("✉️ יצירת טיוטה ב-Gmail") },
+                                    text = { MenuRow({ MailIcon(it) }, "יצירת טיוטה ב-Gmail") },
                                     onClick = { menuOpen = false; onGmailDraft(text) }
                                 )
                             }

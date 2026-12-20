@@ -5237,14 +5237,14 @@ fun MamiScreen() {
                                 modifier = Modifier.size(44.dp).clip(CircleShape).background(SurfaceColor)
                                     .clickable { liveMoreOpen = true },
                                 contentAlignment = Alignment.Center
-                            ) { Text("⋮", color = TextColor, fontSize = 22.sp) }
+                            ) { DotsIcon(TextColor) }
                             DropdownMenu(expanded = liveMoreOpen, onDismissRequest = { liveMoreOpen = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("⌨️ מעבר לצ'אט רגיל") },
+                                    text = { MenuRow({ KeyboardIcon(it) }, "מעבר לצ'אט רגיל") },
                                     onClick = { liveMoreOpen = false; liveStop() }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(if (liveSpeakerMuted) "🔊 הפעלת קול" else "🔇 השתקת קול") },
+                                    text = { MenuRow({ if (liveSpeakerMuted) SpeakerIcon(it) else SpeakerOffIcon(it) }, if (liveSpeakerMuted) "הפעלת קול" else "השתקת קול") },
                                     onClick = { liveMoreOpen = false; liveSpeakerMuted = !liveSpeakerMuted; if (liveSpeakerMuted) tts?.stop() }
                                 )
                             }
@@ -5254,14 +5254,14 @@ fun MamiScreen() {
                             modifier = Modifier.size(44.dp).clip(CircleShape).background(SurfaceColor)
                                 .clickable { liveSpeakerMuted = !liveSpeakerMuted; if (liveSpeakerMuted) tts?.stop() },
                             contentAlignment = Alignment.Center
-                        ) { Text(if (liveSpeakerMuted) "🔇" else "🔊", fontSize = 19.sp) }
+                        ) { if (liveSpeakerMuted) SpeakerOffIcon(TextColor) else SpeakerIcon(TextColor) }
                         // כתוביות (הצגה/הסתרה של הטקסט)
                         Box(
                             modifier = Modifier.size(44.dp).clip(CircleShape)
                                 .background(if (liveCaptions) AccentColor.copy(alpha = 0.18f) else SurfaceColor)
                                 .clickable { liveCaptions = !liveCaptions },
                             contentAlignment = Alignment.Center
-                        ) { Text("💬", fontSize = 18.sp) }
+                        ) { ChatIcon(if (liveCaptions) AccentColor else TextColor) }
                     }
                 }
 
@@ -5300,12 +5300,12 @@ fun MamiScreen() {
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // סיום (✕)
+                    // סיום
                     Box(
                         modifier = Modifier.size(58.dp).clip(CircleShape).background(SurfaceColor)
                             .springyTap { liveStop() },
                         contentAlignment = Alignment.Center
-                    ) { Text("✕", color = TextColor, fontSize = 24.sp) }
+                    ) { CloseIcon(TextColor) }
                     // מיקרופון (השתקה/הפעלה)
                     Box(
                         modifier = Modifier.size(58.dp).clip(CircleShape)
@@ -5322,31 +5322,27 @@ fun MamiScreen() {
                                 }
                             },
                         contentAlignment = Alignment.Center
-                    ) { Text(if (liveMicMuted) "🔇" else "🎤", color = if (liveMicMuted) Color.White else TextColor, fontSize = 22.sp) }
-                    // אורב חי במרכז (ממלא את הרוחב)
+                    ) { if (liveMicMuted) MicOffIcon(Color.White) else MicIcon(TextColor) }
+                    // אורב חי במרכז (ממלא את הרוחב) - האורב הוא האלמנט הבהיר היחיד
                     Box(
                         modifier = Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(29.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(OrbViolet.copy(alpha = 0.55f), OrbAqua.copy(alpha = 0.45f), OrbRose.copy(alpha = 0.55f))
-                                )
-                            ),
+                            .background(AccentColor.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) { OrbDot(if (listening) 40.dp else 32.dp) }
-                    // הוספה (➕): תמונה/קובץ אמיתי
+                    // הוספה: תמונה/קובץ אמיתי
                     Box {
                         Box(
                             modifier = Modifier.size(58.dp).clip(CircleShape).background(SurfaceColor)
                                 .springyTap { liveAddOpen = true },
                             contentAlignment = Alignment.Center
-                        ) { Text("＋", color = TextColor, fontSize = 26.sp) }
+                        ) { PlusIcon(TextColor) }
                         DropdownMenu(expanded = liveAddOpen, onDismissRequest = { liveAddOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("🖼️ תמונה / קובץ") },
+                                text = { MenuRow({ ImageIcon(it) }, "תמונה / קובץ") },
                                 onClick = { liveAddOpen = false; liveStop(); attachLauncher.launch("*/*") }
                             )
                             DropdownMenuItem(
-                                text = { Text("📷 צילום / סריקה") },
+                                text = { MenuRow({ CameraIcon(it) }, "צילום / סריקה") },
                                 onClick = { liveAddOpen = false; liveStop(); attachLauncher.launch("image/*") }
                             )
                         }

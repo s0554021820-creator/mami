@@ -145,9 +145,11 @@ fun SlideViewer(pres: Presentation, onClose: () -> Unit) {
                 Text(
                     slide.title,
                     style = TextStyle(
-                        brush = Brush.linearGradient(listOf(OrbViolet, OrbRose, OrbAqua)),
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold
+                        color = TextColor,
+                        fontSize = 28.sp,
+                        lineHeight = 34.sp,
+                        letterSpacing = (-0.4).sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 )
                 Spacer(Modifier.height(16.dp))
