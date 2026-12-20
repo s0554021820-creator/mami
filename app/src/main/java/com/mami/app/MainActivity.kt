@@ -712,7 +712,8 @@ fun askAI(
         // ידידותית במקום "חסר מפתח קלוד".
         val hasOwnKey = claudeKey.isNotBlank() || nvidiaKey.isNotBlank() || savedKey.isNotBlank()
         if (!hasOwnKey) {
-            return "אני כאן, אבל כרגע לא הצלחתי להתחבר לשרת ה-AI של מאמי 🙏 נסה/י שוב בעוד רגע. (אם זה ממשיך - צריך להגדיר מפתח AI אחד בשרת; זה נעשה פעם אחת.)"
+            val why = if (lastServerError.isNotBlank()) " סיבה: $lastServerError" else ""
+            return "אני כאן, אבל כרגע לא הצלחתי להתחבר לשרת ה-AI של מאמי 🙏 נסה/י שוב בעוד רגע.$why"
         }
     }
 

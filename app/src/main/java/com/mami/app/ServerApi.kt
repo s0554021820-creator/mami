@@ -35,6 +35,9 @@ fun effectiveServerToken(prefs: SharedPreferences): String {
 
 private fun normBase(url: String): String = url.trim().trimEnd('/')
 
+// הסיבה האחרונה לכך שקריאה לשרת ה-AI נכשלה (לאבחון ידידותי למשתמש). ריק = הצליח.
+var lastServerError: String = ""
+
 // מזהה מכשיר יציב (נוצר פעם אחת ונשמר). משמש לסנכרון בענן ולקישור טלגרם, כך
 // שכל הנתונים בשרת שייכים למכשיר הזה בלבד.
 fun stableDeviceId(prefs: SharedPreferences): String {
@@ -74,7 +77,7 @@ fun serverLinkNew(serverUrl: String, appToken: String, deviceId: String): String
 // מחזיר את הטקסט, או null אם נכשל (ואז הקורא ייפול חזרה למנוע מקומי).
 fun serverChat(serverUrl: String, appToken: String, messages: JSONArray, maxTokens: Int = 2048, deviceId: String = ""): String? {
     val base = normBase(serverUrl)
-    if (base.isBlank()) return null
+    if (base.isBlank()) { lastServerError = "לא הוגדרה כתובת שרת"; return null }
     return try {
         val conn = URL("$base/ai/chat").openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
@@ -90,12 +93,37 @@ fun serverChat(serverUrl: String, appToken: String, messages: JSONArray, maxToke
             .put("messages", messages)
             .put("max_tokens", maxTokens)
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-        if (conn.responseCode !in 200..299) return null
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            // ניסיון לשלוף הודעה ידידותית מגוף השגיאה (למשל "say" במקרה של מכסה).
+            val errBody = try {
+                conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            } catch (e: Exception) { "" }
+            val saySrv = try { JSONObject(errBody).optString("say", "") } catch (e: Exception) { "" }
+            lastServerError = when {
+                code == 401 || code == 403 ->
+                    "סיסמת האפליקציה לא תואמת לשרת (קוד $code). צריך להתקין את הגרסה העדכנית של מאמי מ-GitHub Actions."
+                code == 429 -> saySrv.ifBlank { "הגעת למכסת הבקשות להיום (קוד 429). נסה/י שוב מחר." }
+                code in 500..599 -> "השרת נתקל בשגיאה זמנית (קוד $code). נסה/י שוב בעוד רגע."
+                else -> "השרת החזיר קוד $code."
+            }
+            if (appToken.isBlank() && (code == 401 || code == 403)) {
+                lastServerError = "אין סיסמת אפליקציה מוגדרת ב-APK הזה (קוד $code). צריך להתקין את הגרסה העדכנית של מאמי מ-GitHub Actions."
+            }
+            return null
+        }
         val resp = conn.inputStream.bufferedReader().use { it.readText() }
         val o = JSONObject(resp)
-        if (!o.optBoolean("ok", false)) return null
-        o.optString("text", "").ifBlank { null }
+        if (!o.optBoolean("ok", false)) {
+            lastServerError = "השרת לא הצליח לענות: " + o.optString("error", "שגיאה לא ידועה")
+            return null
+        }
+        val text = o.optString("text", "")
+        if (text.isBlank()) { lastServerError = "השרת החזיר תשובה ריקה."; return null }
+        lastServerError = ""
+        text
     } catch (e: Exception) {
+        lastServerError = "לא ניתן להגיע לשרת (" + (e.message ?: e.javaClass.simpleName) + "). בדוק/י חיבור לאינטרנט."
         null
     }
 }
