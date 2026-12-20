@@ -62,11 +62,11 @@ fun applyAppearance(context: Context, command: String): String {
         MamiTheme.bgOverride = null
         MamiTheme.bubbleOverride = null
         MamiTheme.textOverride = null
-        MamiTheme.light = true
+        MamiTheme.light = false
         MamiTheme.compact = false
         MamiTheme.preset = 0
         ed.remove("ov_accent").remove("ov_bg").remove("ov_bubble").remove("ov_text")
-            .putBoolean("theme_light", true).putBoolean("compact", false).putInt("theme", 0)
+            .putBoolean("theme_light", false).putBoolean("compact", false).putInt("theme", 0)
         ed.apply()
         return "החזרתי את המראה לברירת המחדל ✅"
     }

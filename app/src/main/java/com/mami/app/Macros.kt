@@ -316,7 +316,7 @@ object MamiTheme {
     )
     var preset by mutableStateOf(0)
     var compact by mutableStateOf(false)
-    var light by mutableStateOf(true)
+    var light by mutableStateOf(false)
 
     // עקיפות צבע בשליטת צ'אט (null = ברירת מחדל). מאפשרות למשתמש לשנות כל צבע
     // מרכזי במראה פשוט על ידי אמירה בצ'אט, והשינוי חי ונשמר.

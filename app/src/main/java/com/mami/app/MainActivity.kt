@@ -2338,7 +2338,7 @@ class MainActivity : ComponentActivity() {
         applyLang(prefs)
         MamiTheme.preset = prefs.getInt("theme", 0).coerceIn(0, MamiTheme.presets.size)
         MamiTheme.compact = prefs.getBoolean("compact", false)
-        MamiTheme.light = prefs.getBoolean("theme_light", true)
+        MamiTheme.light = prefs.getBoolean("theme_light", false)
         MamiTheme.customHue = prefs.getFloat("theme_hue", 260f)
         MamiTheme.customSat = prefs.getFloat("theme_sat", 0.75f)
         MamiTheme.customLight = prefs.getFloat("theme_clight", 0.6f)
