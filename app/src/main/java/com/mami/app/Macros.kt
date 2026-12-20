@@ -441,14 +441,23 @@ fun ButtonsRow(
                         else IntOffset.Zero
                     }
                     .zIndex(if (isDragging) 1f else 0f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color(b.color).copy(alpha = 0.22f))
-                    .border(1.dp, Color(b.color).copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SurfaceColor)
+                    .border(1.dp, SubColor.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
                     .pointerInput(b.id) {
                         detectTapGestures(onTap = { onPress(b) }, onLongPress = { onEdit(b) })
                     }
                     .padding(start = 14.dp, top = padV, bottom = padV, end = 2.dp)
             ) {
+                // נקודת צבע קטנה במקום כפתור צבעוני שלם - מראה נקי ובוגר (כמו רשימת
+                // פעולות ב-Gemini) שעדיין שומר על סימון צבע אישי לכל כפתור.
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(b.color))
+                )
+                Spacer(Modifier.width(9.dp))
                 Text(b.label, color = TextColor, fontSize = 14.sp)
                 Text(
                     "  ⠿",
@@ -500,12 +509,13 @@ fun ButtonsRow(
         }
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(18.dp))
-                .background(SurfaceColor)
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, SubColor.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
                 .clickable { onAdd() }
-                .padding(horizontal = 16.dp, vertical = padV)
+                .padding(horizontal = 18.dp, vertical = padV),
+            contentAlignment = Alignment.Center
         ) {
-            Text("+", color = AccentColor, fontSize = 16.sp)
+            Text("+", color = AccentColor, fontSize = 18.sp)
         }
     }
 }

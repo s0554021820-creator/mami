@@ -3685,15 +3685,22 @@ fun MamiScreen() {
                                 }
                             }
                             Spacer(Modifier.height(24.dp))
+                            // הצעות בסגנון Gemini: שורות ברוחב מלא, טקסט לצד אחד
+                            // וחץ עדין בקצה - נקי ובוגר, לא "בועות" ממורכזות.
                             for (s2 in suggestions) {
-                                Box(
+                                Row(
                                     modifier = Modifier
+                                        .fillMaxWidth()
                                         .padding(vertical = 5.dp)
-                                        .glassSurface(SurfaceGlass, shape = RoundedCornerShape(20.dp))
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .glassSurface(SurfaceGlass, alpha = 0.9f, shape = RoundedCornerShape(18.dp), elevated = false)
                                         .clickable { sendUserText(s2, false) }
-                                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(s2, color = TextColor, style = MamiType.body)
+                                    Text(s2, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("↗", color = SubColor.copy(alpha = 0.7f), fontSize = 16.sp)
                                 }
                             }
                         }
