@@ -19,6 +19,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,9 +90,9 @@ class AssistActivity : ComponentActivity() {
                 try { tts?.language = localeForLang(activeLangCode()) } catch (e: Exception) {}
             }
         }
-        val night = (resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        MamiTheme.light = !night
+        // עוקב אחרי ערכת הנושא השמורה של מאמי (ברירת מחדל: כהה), כמו במסך הראשי.
+        MamiTheme.light = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+            .getBoolean("theme_light", false)
 
         setContent {
             val heard by uiHeard
@@ -217,9 +218,21 @@ class AssistActivity : ComponentActivity() {
 
                     Spacer(Modifier.height(12.dp))
 
-                    // צ'יפים: ראיית מסך + פתיחת מאמי
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // צ'יפים: ראיית מסך + סיכום דף + תרגום דף + פתיחת מאמי (נגללים לרוחב)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Chip(if (screenSeen) "רואה את המסך" else "ראי מסך", screenSeen) { seeScreen() }
+                        Chip("סכם דף", false) {
+                            screenThen("סכמי בקצרה ובנקודות ברורות את תוכן הדף שמוצג במסך.", "👁 מסכמת את הדף")
+                        }
+                        Chip("תרגם דף", false) {
+                            val lang = deviceLanguageName()
+                            screenThen("תרגמי את תוכן הדף שמוצג במסך לשפה: " + lang + ". החזירי רק את התרגום, בצורה מסודרת.", "👁 מתרגמת את הדף ל" + lang)
+                        }
                         Chip("פתח את מאמי", false) {
                             startActivity(Intent(this@AssistActivity, MainActivity::class.java)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -297,6 +310,31 @@ class AssistActivity : ComponentActivity() {
         uiScreenSeen.value = true
         uiHeard.value = "👁 קראתי את המסך"
         answer("עזרי לי לגבי מה שמוצג במסך", screen)
+    }
+
+    // קורא את המסך דרך שירות הנגישות ואז שולח בקשה כלשהי (סיכום/תרגום) על התוכן.
+    private fun screenThen(request: String, heardLabel: String) {
+        val svc = MamiAccessibilityService.instance
+        if (svc == null) {
+            uiAnswer.value = "כדי לקרוא את הדף צריך להפעיל את שירות הנגישות של מאמי (הגדרות → נגישות → מאמי)."
+            return
+        }
+        val screen = svc.snapshotScreenText()
+        if (screen.isBlank()) {
+            uiAnswer.value = "לא הצלחתי לקרוא כלום מהדף כרגע. נסי מעל מסך עם תוכן."
+            return
+        }
+        uiScreenSeen.value = true
+        uiHeard.value = heardLabel
+        answer(request, screen)
+    }
+
+    // שם השפה המוגדרת במכשיר (למשל "עברית", "אנגלית") לשימוש בבקשת התרגום.
+    private fun deviceLanguageName(): String {
+        return try {
+            val loc = resources.configuration.locales[0]
+            loc.getDisplayLanguage(Locale("he")).ifBlank { loc.getDisplayLanguage(loc) }
+        } catch (e: Exception) { "עברית" }
     }
 
     private fun answer(text: String, screenContext: String = "") {

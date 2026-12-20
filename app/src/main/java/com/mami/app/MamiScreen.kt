@@ -3356,9 +3356,8 @@ fun MamiScreen() {
         "תסכמי לי את מה שמופיע על המסך",
         "תכתבי לי רשימת קניות לשבת"
     )
-    val suggestions = remember(messages.isEmpty()) {
-        if (messages.isEmpty()) suggestionPool.shuffled().take(5) else emptyList()
-    }
+    // מסך פתיחה נקי: בלי כפתורי קיצור/הצעות. משאירים רק את שורת הקלט עם ה-"+".
+    val suggestions = emptyList<String>()
 
     val inPip = MainActivity.pip && holder.player != null
 
@@ -3886,7 +3885,7 @@ fun MamiScreen() {
                                 .springyTap { attachLauncher.launch("*/*") },
                             contentAlignment = Alignment.Center
                         ) {
-                            AttachIcon(SubColor)
+                            PlusIcon(SubColor)
                         }
                         TextField(
                             value = input,
