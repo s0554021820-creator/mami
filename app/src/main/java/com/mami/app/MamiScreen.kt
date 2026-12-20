@@ -425,25 +425,26 @@ val MAMI_PRESET_SKILLS: List<Triple<String, String, String>> = listOf(
     Triple("מספר סיפורים", "כשמבקשים סיפור (במיוחד לילדים), חברי סיפור קצר, חיובי ומרתק, עם מוסר השכל עדין אם מתאים, בשפה שמתאימה לגיל. שאלי אם רוצים המשך.", "📖")
 )
 
+// קטגוריית הגדרות כ"דף": כשאף קטגוריה לא נבחרה (selected==null) מוצגת שורת תפריט שנכנסת לדף
+// בלחיצה; כשהקטגוריה הזו נבחרה מוצג התוכן שלה בלבד; אחרת לא מוצג כלום.
 @Composable
-fun SettingsFolder(title: String, content: @Composable () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Spacer(Modifier.height(10.dp))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(SurfaceColor)
-            .clickable { expanded = !expanded }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(if (expanded) "▾" else "◂", color = AccentColor, fontSize = 15.sp)
-        Spacer(Modifier.width(12.dp))
-        Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-    }
-    if (expanded) {
-        Column(modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 6.dp)) {
+fun SettingsFolder(title: String, selected: String?, onSelect: (String?) -> Unit, content: @Composable () -> Unit) {
+    if (selected == null) {
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(SurfaceColor)
+                .clickable { onSelect(title) }
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("‹", color = AccentColor, fontSize = 20.sp)
+        }
+    } else if (selected == title) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             content()
         }
     }
@@ -504,6 +505,8 @@ fun MamiScreen() {
     var skillText by remember { mutableStateOf("") }
     var skillUrl by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    // הקטגוריה שנבחרה במסך ההגדרות (null = מסך רשימת הקטגוריות). כל קטגוריה נפתחת כ"דף".
+    var settingsCat by remember { mutableStateOf<String?>(null) }
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var showLog by remember { mutableStateOf(false) }
@@ -3283,7 +3286,7 @@ fun MamiScreen() {
         if (last >= 0) listState.animateScrollToItem(last)
     }
 
-    BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = showSettings) { if (settingsCat != null) settingsCat = null else showSettings = false }
 
     // מאגר דוגמאות מגוון שמראה את היכולות של מאמי. בכל כניסה למסך הבית נבחרות
     // כמה באקראי (כמו ההצעות ב-Gemini/Claude) כדי שתמיד יהיה רענן וללחיצה אחת.
@@ -3932,13 +3935,23 @@ fun MamiScreen() {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "✕",
-                        color = TextColor,
-                        fontSize = 22.sp,
-                        modifier = Modifier.clickable { showSettings = false }.padding(12.dp)
-                    )
-                    Text("הגדרות", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    if (settingsCat == null) {
+                        Text(
+                            "✕",
+                            color = TextColor,
+                            fontSize = 22.sp,
+                            modifier = Modifier.clickable { showSettings = false }.padding(12.dp)
+                        )
+                        Text("הגדרות", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text(
+                            "›",
+                            color = TextColor,
+                            fontSize = 26.sp,
+                            modifier = Modifier.clickable { settingsCat = null }.padding(12.dp)
+                        )
+                        Text(settingsCat ?: "", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 Column(
                     modifier = Modifier
@@ -3946,7 +3959,7 @@ fun MamiScreen() {
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 18.dp)
                 ) {
-                    SettingsFolder("חשבון ובינה מלאכותית") {
+                    SettingsFolder("חשבון ובינה מלאכותית", settingsCat, { settingsCat = it }) {
 
                     SectionTitle("חשבון")
                     if (accountEmail.isBlank()) {
@@ -3982,194 +3995,12 @@ fun MamiScreen() {
                         }) { Text("התנתק") }
                     }
 
-                    SectionTitle("מפתח Groq")
-                    Text(
-                        if (savedKey.isBlank()) "אין מפתח שמור (משתמשת במפתח המובנה)" else "מפתח שמור ומוצפן: " + savedKey.take(4) + "...",
-                        color = TextColor,
-                        fontSize = 14.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = keyInput,
-                        onValueChange = { keyInput = it },
-                        label = { Text("הדבק כאן מפתח") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
-                        val cleaned = keyInput.filter { !it.isWhitespace() }
-                        if (cleaned.isNotEmpty()) {
-                            saveApiKey(prefs, cleaned)
-                            savedKey = cleaned
-                            keyInput = ""
-                        }
-                    }) { Text("שמור מפתח") }
-
                     SectionTitle("מצב סוכן")
-                    Text("כשמופעל, מאמי עובדת כמו קלוד מאחורי הקלעים: היא מריצה כלי (חיפוש/קריאת דף/חישוב), מקבלת את התוצאה, וממשיכה צעד אחרי צעד עד שיש לה תשובה מלאה - במקום לענות מכלי אחד בלבד.", color = SubColor, fontSize = 12.sp)
                     SettingsSwitch("מצב סוכן רב-שלבי", agentMode) {
                         agentMode = it
                         prefs.edit().putBoolean("agent_mode", it).apply()
                     }
                     Spacer(Modifier.height(8.dp))
-
-                    SectionTitle("מנוע AI")
-                    Text("בחרי איזה מנוע עונה על השאלות שלך, או \"אוטומטי\" כדי שמאמי תעבור בעצמה למנוע הבא אם הראשון נכשל.", color = SubColor, fontSize = 12.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        for ((eng, label) in listOf("groq" to "Groq", "claude" to "Claude", "nvidia" to "NVIDIA", "auto" to "אוטומטי")) {
-                            Text(
-                                label,
-                                color = if (aiEngine == eng) AccentColor else TextColor,
-                                fontSize = 14.sp,
-                                fontWeight = if (aiEngine == eng) FontWeight.SemiBold else FontWeight.Normal,
-                                modifier = Modifier.clickable {
-                                    aiEngine = eng
-                                    prefs.edit().putString("ai_engine", eng).apply()
-                                }
-                            )
-                        }
-                    }
-
-                    if (aiEngine == "claude" || aiEngine == "auto") {
-                        Spacer(Modifier.height(10.dp))
-                        Text("מפתח Claude:", color = TextColor, fontSize = 14.sp)
-                        Text(
-                            if (savedClaudeKey.isBlank()) "אין מפתח שמור" else "מפתח שמור ומוצפן: " + savedClaudeKey.take(10) + "...",
-                            color = SubColor,
-                            fontSize = 12.sp
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = claudeKeyInput,
-                            onValueChange = { claudeKeyInput = it },
-                            label = { Text("הדבק כאן מפתח Claude (sk-ant-...)") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = {
-                            val cleaned = claudeKeyInput.filter { !it.isWhitespace() }
-                            if (cleaned.isNotEmpty()) {
-                                saveApiKey(prefs, cleaned, "claude_api_key")
-                                savedClaudeKey = cleaned
-                                claudeKeyInput = ""
-                            }
-                        }) { Text("שמור מפתח Claude") }
-                        Spacer(Modifier.height(10.dp))
-                        Text("מודל Claude:", color = TextColor, fontSize = 14.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Haiku (זול ומהיר)",
-                                color = if (claudeModelChoice == CLAUDE_HAIKU_MODEL) AccentColor else TextColor,
-                                fontSize = 13.sp,
-                                modifier = Modifier
-                                    .padding(end = 10.dp)
-                                    .clickable {
-                                        claudeModelChoice = CLAUDE_HAIKU_MODEL
-                                        prefs.edit().putString("claude_model", CLAUDE_HAIKU_MODEL).apply()
-                                    }
-                            )
-                            Text(
-                                "Sonnet (חזק ויקר יותר)",
-                                color = if (claudeModelChoice == CLAUDE_SONNET_MODEL) AccentColor else TextColor,
-                                fontSize = 13.sp,
-                                modifier = Modifier.clickable {
-                                    claudeModelChoice = CLAUDE_SONNET_MODEL
-                                    prefs.edit().putString("claude_model", CLAUDE_SONNET_MODEL).apply()
-                                }
-                            )
-                        }
-                    }
-
-                    if (aiEngine == "nvidia" || aiEngine == "auto") {
-                        Spacer(Modifier.height(14.dp))
-                        Text("מפתח NVIDIA:", color = TextColor, fontSize = 14.sp)
-                        Text(
-                            if (savedNvidiaKey.isBlank()) "אין מפתח שמור" else "מפתח שמור ומוצפן: " + savedNvidiaKey.take(10) + "...",
-                            color = SubColor,
-                            fontSize = 12.sp
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = nvidiaKeyInput,
-                            onValueChange = { nvidiaKeyInput = it },
-                            label = { Text("הדבק כאן מפתח NVIDIA (nvapi-...)") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = {
-                            val cleaned = nvidiaKeyInput.filter { !it.isWhitespace() }
-                            if (cleaned.isNotEmpty()) {
-                                saveApiKey(prefs, cleaned, "nvidia_api_key")
-                                savedNvidiaKey = cleaned
-                                nvidiaKeyInput = ""
-                            }
-                        }) { Text("שמור מפתח NVIDIA") }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = nvidiaModelInput,
-                            onValueChange = {
-                                nvidiaModelInput = it
-                                prefs.edit().putString("nvidia_model", it.trim()).apply()
-                            },
-                            label = { Text("שם המודל ב-NVIDIA") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("ברירת מחדל: google/gemma-3-12b-it. אפשר להעתיק שם מודל אחר מהקטלוג שלהם.", color = SubColor, fontSize = 11.sp)
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    Text("מפתח Gemini (ננו בננה - ליצירת/עריכת תמונות):", color = TextColor, fontSize = 14.sp)
-                    Text(
-                        if (savedGeminiKey.isBlank()) "אין מפתח שמור - בלי מפתח התמונות נוצרות ב-NVIDIA/חינמי"
-                        else "מפתח שמור ומוצפן: " + savedGeminiKey.take(10) + "...",
-                        color = SubColor,
-                        fontSize = 12.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = geminiKeyInput,
-                        onValueChange = { geminiKeyInput = it },
-                        label = { Text("הדבק כאן מפתח Gemini (AIza...)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
-                        val cleaned = geminiKeyInput.filter { !it.isWhitespace() }
-                        if (cleaned.isNotEmpty()) {
-                            saveApiKey(prefs, cleaned, "gemini_api_key")
-                            savedGeminiKey = cleaned
-                            geminiKeyInput = ""
-                        }
-                    }) { Text("שמור מפתח Gemini (ננו בננה)") }
-                    Text("עם מפתח Gemini מאמי יוצרת ועורכת תמונות במודל ננו בננה של גוגל - האיכות הכי טובה.", color = SubColor, fontSize = 11.sp)
-
-                    if (aiEngine == "auto") {
-                        Spacer(Modifier.height(14.dp))
-                        Text("סדר עדיפות (מופרד בפסיקים): claude,nvidia,groq", color = TextColor, fontSize = 14.sp)
-                        OutlinedTextField(
-                            value = engineOrder,
-                            onValueChange = {
-                                engineOrder = it
-                                prefs.edit().putString("engine_order", it.trim()).apply()
-                            },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("מאמי תנסה לפי הסדר הזה, ותעבור הלאה בשקט אם מנוע נכשל.", color = SubColor, fontSize = 11.sp)
-                    }
 
                     SectionTitle("מחברים")
                     Text(
@@ -4334,27 +4165,8 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("התאמה אישית והתנהגות") {
+                    SettingsFolder("שפה", settingsCat, { settingsCat = it }) {
 
-                    SettingsFolder("מראה וברכה") {
-
-                    SectionTitle("ברכה במסך הבית")
-                    Text("ברירת מחדל: \"בוקר טוב\" / \"צהריים טובים\" וכו' לפי השעה. אפשר לקבוע טקסט קבוע משלך.", color = SubColor, fontSize = 12.sp)
-                    OutlinedTextField(
-                        value = greetingInput,
-                        onValueChange = { greetingInput = it },
-                        label = { Text("טקסט ברכה (ריק = ברירת מחדל)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
-                        greetingText = greetingInput.trim()
-                        prefs.edit().putString("greeting_override", greetingText).apply()
-                    }) { Text("שמור ברכה") }
-
-                    SectionTitle("שפה")
-                    Text("השפה שבה מאמי תענה, תזהה דיבור ותקריא. ברירת המחדל מזוהה אוטומטית לפי שפת המכשיר.", color = SubColor, fontSize = 12.sp)
                     var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "").trim()) }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -4378,100 +4190,10 @@ fun MamiScreen() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-
-                    SectionTitle("מראה")
-                    SettingsSwitch("מסך בהיר (בסגנון Gemini)", MamiTheme.light) {
-                        MamiTheme.light = it
-                        prefs.edit().putBoolean("theme_light", it).apply()
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text("בחר ערכת צבעים מוכנה, או \"מותאם אישית\" כדי לבחור כל צבע שתרצה.", color = SubColor, fontSize = 12.sp)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        MamiTheme.presets.forEachIndexed { i, p ->
-                            Column(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (i == MamiTheme.preset) BubbleColor else SurfaceColor)
-                                    .clickable {
-                                        MamiTheme.preset = i
-                                        prefs.edit().putInt("theme", i).apply()
-                                    }
-                                    .padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(p.a, p.b, p.c)))
-                                )
-                                Text(p.name, color = TextColor, fontSize = 12.sp)
-                            }
-                        }
-                        val customIdx = MamiTheme.presets.size
-                        val cp = MamiTheme.customPreset()
-                        Column(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (customIdx == MamiTheme.preset) BubbleColor else SurfaceColor)
-                                .clickable {
-                                    MamiTheme.preset = customIdx
-                                    prefs.edit().putInt("theme", customIdx).apply()
-                                }
-                                .padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(cp.a, cp.b, cp.c)))
-                            )
-                            Text("מותאם אישית", color = TextColor, fontSize = 12.sp)
-                        }
-                    }
-                    if (MamiTheme.preset == MamiTheme.presets.size) {
-                        Spacer(Modifier.height(10.dp))
-                        Text("גוון", color = SubColor, fontSize = 12.sp)
-                        Slider(
-                            value = MamiTheme.customHue,
-                            onValueChange = {
-                                MamiTheme.customHue = it
-                                prefs.edit().putFloat("theme_hue", it).apply()
-                            },
-                            valueRange = 0f..360f
-                        )
-                        Text("עוצמת צבע", color = SubColor, fontSize = 12.sp)
-                        Slider(
-                            value = MamiTheme.customSat,
-                            onValueChange = {
-                                MamiTheme.customSat = it
-                                prefs.edit().putFloat("theme_sat", it).apply()
-                            },
-                            valueRange = 0.15f..1f
-                        )
-                        Text("בהירות", color = SubColor, fontSize = 12.sp)
-                        Slider(
-                            value = MamiTheme.customLight,
-                            onValueChange = {
-                                MamiTheme.customLight = it
-                                prefs.edit().putFloat("theme_clight", it).apply()
-                            },
-                            valueRange = 0.25f..0.9f
-                        )
-                    }
-                    SettingsSwitch("תצוגה קומפקטית (כפתורים ומסך קטנים יותר)", MamiTheme.compact) {
-                        MamiTheme.compact = it
-                        prefs.edit().putBoolean("compact", it).apply()
-                    }
 
                     }
 
-                    SettingsFolder("פעולות ואבטחה") {
+                    SettingsFolder("פעולות ואבטחה", settingsCat, { settingsCat = it }) {
 
                     SectionTitle("אילו פעולות יתבצעו בלי לשאול אותך")
                     for (k in approvalItems) {
@@ -4787,7 +4509,7 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("בדיקת הרשאות ואמינות") {
+                    SettingsFolder("בדיקת הרשאות ואמינות", settingsCat, { settingsCat = it }) {
                     SectionTitle("בדיקת הרשאות")
                     Text("בדיקה מהירה אם כל מה שמאמי צריכה באמת פעיל. ✅ תקין · ⚠️ רשות · ⛔ חסר וקריטי. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
                     var healthTick by remember { mutableStateOf(0) }
@@ -4803,7 +4525,7 @@ fun MamiScreen() {
                     OutlinedButton(onClick = { healthTick++ }) { Text("רענן בדיקה") }
                     }
 
-                    SettingsFolder("יומן ותקלות (לדיבאג)") {
+                    SettingsFolder("יומן ותקלות (לדיבאג)", settingsCat, { settingsCat = it }) {
                     SectionTitle("יומן תקלות")
                     Text("השגיאות והקריסות האחרונות של מאמי. נשמר רק על הטלפון שלך, לא נשלח לשום מקום. עוזר להבין למה משהו נכשל.", color = SubColor, fontSize = 12.sp)
                     val errLog = remember { mutableStateOf(MamiLog.recent(context)) }
@@ -4828,7 +4550,7 @@ fun MamiScreen() {
                     }
                     }
 
-                    SettingsFolder("קול ומילת הפעלה") {
+                    SettingsFolder("קול ומילת הפעלה", settingsCat, { settingsCat = it }) {
 
                     SectionTitle("עוזרת ברירת מחדל")
                     Text("כדי להפעיל את מאמי בלחיצה ארוכה על כפתור הבית (בדיוק כמו Gemini), צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
@@ -4967,7 +4689,7 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("מדיה ותמונות") {
+                    SettingsFolder("מדיה ותמונות", settingsCat, { settingsCat = it }) {
 
                     SectionTitle("זיהוי תמונות וסרטונים")
                     Text(
@@ -5018,7 +4740,7 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("מכשיר והתאמה אישית") {
+                    SettingsFolder("מכשיר והתאמה אישית", settingsCat, { settingsCat = it }) {
 
                     SectionTitle("נא לא להפריע ונעילת מסך")
                     Text(
@@ -5134,9 +4856,8 @@ fun MamiScreen() {
 
                     }
 
-                    }
 
-                    SettingsFolder("מידע ופרטיות") {
+                    SettingsFolder("מידע ופרטיות", settingsCat, { settingsCat = it }) {
 
                     SectionTitle("יומן פעולות")
                     OutlinedButton(onClick = {
