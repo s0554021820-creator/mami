@@ -109,6 +109,18 @@ async function claudeChat(
   const msgs = messages
     .filter((m) => m.role !== "system")
     .map((m) => ({ role: m.role, content: m.content }));
+  // Claude דורש שההודעה הראשונה תהיה של המשתמש ושהתפקידים יתחלפו. האפליקציה שולחת
+  // היסטוריה שמתחילה לרוב ב-assistant (מאמי פותחת בברכה) - מה שגורם ל-Claude ל-400
+  // וכך מבטל את מנגנון הגיבוי. מנקים: מסירים assistant פותחים, וממזגים רצפים מאותו תפקיד.
+  let clean = msgs;
+  while (clean.length && clean[0].role !== "user") clean = clean.slice(1);
+  const merged: { role: string; content: string }[] = [];
+  for (const m of clean) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === m.role) last.content += "\n" + m.content;
+    else merged.push({ role: m.role, content: m.content });
+  }
+  if (merged.length === 0) merged.push({ role: "user", content: " " });
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -116,7 +128,7 @@ async function claudeChat(
       "x-api-key": key.trim(),
       "anthropic-version": "2023-06-01",
     },
-    body: JSON.stringify({ model, max_tokens: maxTokens, system: sysText || undefined, messages: msgs }),
+    body: JSON.stringify({ model, max_tokens: maxTokens, system: sysText || undefined, messages: merged }),
   });
   if (!resp.ok) {
     const t = await resp.text().catch(() => "");
