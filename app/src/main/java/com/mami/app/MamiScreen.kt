@@ -4903,6 +4903,17 @@ fun MamiScreen() {
 
                     SettingsFolder("מידע ופרטיות", settingsCat, { settingsCat = it }) {
 
+                    SectionTitle("על מאמי")
+                    Text("מאמי היא עוזרת AI חכמה בעברית: שולטת בטלפון, מתחברת לשירותים, בונה אפליקציות ומבצעת משימות - בשיחה חופשית.", color = TextColor, fontSize = 13.sp)
+                    Text("גרסה: " + (try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }), color = SubColor, fontSize = 12.sp)
+
+                    SectionTitle("עזרה - איך משתמשים")
+                    Text("• דברי איתי חופשי: \"תבני לי אפליקציית רשימת קניות\", \"תחברי גוגל\", \"תזכירי לי מחר ב-8\".\n• שליטה בטלפון: \"תדליקי בלוטות'\", \"תצלמי מסך\", \"תעבירי למסך בהיר\".\n• חיבור שירות: \"תחברי וורסל\" - ואני אומר בדיוק מה צריך.\n• אפשר גם בקול: \"היי מאמי\".", color = TextColor, fontSize = 13.sp)
+
+                    SectionTitle("מדיניות פרטיות")
+                    Text("הנתונים שלך (שיחות, זיכרון, הגדרות) נשמרים על הטלפון, ובגיבוי - בתיקייה פרטית ונסתרת בגוגל דרייב של החשבון שלך בלבד, לא בשרת שלנו. בקשות ה-AI עוברות דרך שרת מאמי כדי לקבל תשובה, בלי שמירת תוכן השיחות. מאמי לא מוכרת ולא משתפת את המידע שלך עם אף אחד. אפשר למחוק את כל הזיכרון בכל רגע, למטה.", color = TextColor, fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+
                     SectionTitle("יומן פעולות")
                     OutlinedButton(onClick = {
                         logLines = loadLog(dataPrefs)
