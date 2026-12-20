@@ -2075,7 +2075,7 @@ fun runAction(context: Context, a: MamiAction): String {
                         val bytes0 = downloadBytesCapped(src0, 300L * 1024 * 1024)
                             ?: return "לא הצלחתי להוריד את ה-APK."
                         return try {
-                            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOAD)
+                            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
                             val f = java.io.File(dir, "mami_install_" + System.currentTimeMillis() + ".apk")
                             f.writeBytes(bytes0)
                             val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
