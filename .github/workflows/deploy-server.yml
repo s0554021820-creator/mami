@@ -145,3 +145,21 @@ jobs:
           echo "AI self-test result:"
           curl -s "$url/ai/selftest?token=$APP_TOKEN" || true
           echo
+
+      # בדיקת צ'אט אמיתית: משחזרת את מבנה הבקשה של האפליקציה (הודעת system, ואז
+      # היסטוריה שמתחילה בהודעת assistant, ואז שאלת המשתמש). כך נראה בלוג אם ולמה
+      # מנוע מסוים נכשל (שדה detail), בלי צורך בהתקנת אפליקציה חדשה.
+      - name: Realistic chat probe
+        env:
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+        run: |
+          if [ -z "$APP_TOKEN" ]; then echo "no APP_TOKEN - skipping probe"; exit 0; fi
+          url="${WORKER_URL:-https://mami-server.s0554021820.workers.dev}"
+          sleep 2
+          echo "Realistic chat probe result:"
+          curl -s -X POST "$url/ai/chat" \
+            -H "Content-Type: application/json" \
+            -H "X-App-Token: $APP_TOKEN" \
+            -H "X-Device-Id: ci-probe" \
+            --data '{"engine":"auto","max_tokens":200,"messages":[{"role":"system","content":"את מאמי, עוזרת קולית בעברית. עני בקצרה ובפורמט JSON עם השדה say."},{"role":"assistant","content":"{\"say\":\"היי! איך אפשר לעזור?\",\"remember\":[],\"actions\":[]}"},{"role":"user","content":"מי כתב לי סורי בוואטסאפ?"}]}' || true
+          echo

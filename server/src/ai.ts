@@ -25,6 +25,7 @@ export interface ChatResult {
   text?: string;
   engine?: string;
   error?: string;
+  detail?: Record<string, string>; // סיבת הכישלון לכל מנוע (לאבחון)
 }
 
 const GROQ_MODEL = "openai/gpt-oss-120b";
@@ -42,13 +43,17 @@ async function openaiCompatible(
 ): Promise<string | null> {
   const resp = await fetch(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.trim()}` },
     body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
   });
-  if (!resp.ok) return null;
+  if (!resp.ok) {
+    const t = await resp.text().catch(() => "");
+    throw new Error(`HTTP ${resp.status}: ${t.replace(/\s+/g, " ").slice(0, 200)}`);
+  }
   const data: any = await resp.json();
   const txt = data?.choices?.[0]?.message?.content;
-  return typeof txt === "string" && txt.trim() ? txt.trim() : null;
+  if (typeof txt === "string" && txt.trim()) return txt.trim();
+  throw new Error("empty response");
 }
 
 // --- Gemini ---
@@ -73,17 +78,21 @@ async function geminiChat(
     .filter(Boolean)
     .join("\n");
   if (sysText) body.systemInstruction = { parts: [{ text: sysText }] };
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key.trim()}`;
   const resp = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!resp.ok) return null;
+  if (!resp.ok) {
+    const t = await resp.text().catch(() => "");
+    throw new Error(`HTTP ${resp.status}: ${t.replace(/\s+/g, " ").slice(0, 200)}`);
+  }
   const data: any = await resp.json();
   const parts = data?.candidates?.[0]?.content?.parts;
   const txt = Array.isArray(parts) ? parts.map((p: any) => p?.text || "").join("") : "";
-  return txt.trim() ? txt.trim() : null;
+  if (txt.trim()) return txt.trim();
+  throw new Error("empty response");
 }
 
 // --- Claude ---
@@ -104,15 +113,19 @@ async function claudeChat(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": key,
+      "x-api-key": key.trim(),
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({ model, max_tokens: maxTokens, system: sysText || undefined, messages: msgs }),
   });
-  if (!resp.ok) return null;
+  if (!resp.ok) {
+    const t = await resp.text().catch(() => "");
+    throw new Error(`HTTP ${resp.status}: ${t.replace(/\s+/g, " ").slice(0, 200)}`);
+  }
   const data: any = await resp.json();
   const txt = data?.content?.[0]?.text;
-  return typeof txt === "string" && txt.trim() ? txt.trim() : null;
+  if (typeof txt === "string" && txt.trim()) return txt.trim();
+  throw new Error("empty response");
 }
 
 // בדיקה עצמית: מדווח אילו מפתחות קיימים, ומנסה קריאה קטנה לכל מנוע.
@@ -228,37 +241,34 @@ async function runEngine(
   const messages = req.messages || [];
   const system = req.system || "";
   const maxTokens = req.max_tokens && req.max_tokens > 0 ? Math.min(req.max_tokens, 4096) : 2048;
-  try {
-    switch (name) {
-      case "groq":
-        if (!env.GROQ_API_KEY) return null;
-        return await openaiCompatible(
-          "https://api.groq.com/openai/v1/chat/completions",
-          env.GROQ_API_KEY,
-          req.model || GROQ_MODEL,
-          system ? [{ role: "system", content: system }, ...messages] : messages,
-          maxTokens
-        );
-      case "nvidia":
-        if (!env.NVIDIA_API_KEY) return null;
-        return await openaiCompatible(
-          "https://integrate.api.nvidia.com/v1/chat/completions",
-          env.NVIDIA_API_KEY,
-          req.model || NVIDIA_MODEL,
-          system ? [{ role: "system", content: system }, ...messages] : messages,
-          maxTokens
-        );
-      case "gemini":
-        if (!env.GEMINI_API_KEY) return null;
-        return await geminiChat(env.GEMINI_API_KEY, req.model || GEMINI_MODEL, system, messages, maxTokens);
-      case "claude":
-        if (!env.CLAUDE_API_KEY) return null;
-        return await claudeChat(env.CLAUDE_API_KEY, req.model || CLAUDE_MODEL, system, messages, maxTokens);
-      default:
-        return null;
-    }
-  } catch {
-    return null;
+  // שגיאות אמת (HTTP/רשת) נזרקות כלפי מעלה כדי ש-chat() יתעד את הסיבה לכל מנוע.
+  switch (name) {
+    case "groq":
+      if (!env.GROQ_API_KEY) return null;
+      return await openaiCompatible(
+        "https://api.groq.com/openai/v1/chat/completions",
+        env.GROQ_API_KEY,
+        req.model || GROQ_MODEL,
+        system ? [{ role: "system", content: system }, ...messages] : messages,
+        maxTokens
+      );
+    case "nvidia":
+      if (!env.NVIDIA_API_KEY) return null;
+      return await openaiCompatible(
+        "https://integrate.api.nvidia.com/v1/chat/completions",
+        env.NVIDIA_API_KEY,
+        req.model || NVIDIA_MODEL,
+        system ? [{ role: "system", content: system }, ...messages] : messages,
+        maxTokens
+      );
+    case "gemini":
+      if (!env.GEMINI_API_KEY) return null;
+      return await geminiChat(env.GEMINI_API_KEY, req.model || GEMINI_MODEL, system, messages, maxTokens);
+    case "claude":
+      if (!env.CLAUDE_API_KEY) return null;
+      return await claudeChat(env.CLAUDE_API_KEY, req.model || CLAUDE_MODEL, system, messages, maxTokens);
+    default:
+      return null;
   }
 }
 
@@ -276,9 +286,15 @@ export async function chat(env: Env, req: ChatRequest): Promise<ChatResult> {
     // ברירת מחדל: Groq ראשון כי הוא הכי מהיר (ספידי!), ואז Claude כגיבוי איכותי.
     order = ["groq", "claude", "gemini", "nvidia"];
   }
+  const detail: Record<string, string> = {};
   for (const name of order) {
-    const text = await runEngine(name, env, req);
-    if (text) return { ok: true, text, engine: name };
+    try {
+      const text = await runEngine(name, env, req);
+      if (text) return { ok: true, text, engine: name };
+      detail[name] = "no key";
+    } catch (e: any) {
+      detail[name] = (e?.message || String(e)).slice(0, 220);
+    }
   }
-  return { ok: false, error: "no engine available (check server keys / API errors)" };
+  return { ok: false, error: "no engine available (check server keys / API errors)", detail };
 }
