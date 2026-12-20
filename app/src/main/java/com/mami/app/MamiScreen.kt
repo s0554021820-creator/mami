@@ -832,7 +832,7 @@ fun MamiScreen() {
                             skills = skills + Skill(System.currentTimeMillis(), svc.display,
                                 "מחבר " + svc.display + " (חובר מהצ'ט)", svc.apiBase, svc.authWith(token))
                             saveSkills(dataPrefs, skills)
-                            "חיברתי את " + svc.display + " ✅ עכשיו אפשר לבקש ממני פעולות שלו ישר מהצ'ט."
+                            "שמרתי את החיבור ל-" + svc.display + " והטוקן נשמר מוצפן ✅ אפעיל אותו בבקשות שמתאימות ל-API שלו (ל-" + svc.display + " ייתכן שיידרש כיול לפעולה מסוימת — פשוט תבקש/י ונראה)."
                         } else svc.howto()
                 }
             }
