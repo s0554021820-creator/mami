@@ -739,6 +739,15 @@ fun MamiScreen() {
         }
     }
 
+    // "התחבר באמצעות גוגל" שאפשר להפעיל ישירות מהצ'ט ("תחברי גוגל") - כמו בקלוד.
+    val googleConnectLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val acc = googleAccountFromResult(result.data)
+        if (acc != null) addMsg(false, "חיברתי את חשבון הגוגל: " + (acc.email ?: "") + " ✅ עכשיו אפשר לבקש ממני דברים ב-Drive, Gmail, היומן ואנשי הקשר.")
+        else addMsg(false, "ההתחברות לגוגל לא הושלמה. אפשר לנסות שוב - פשוט תגיד/י \"תחברי גוגל\".")
+    }
+
     fun runOne(a: MamiAction) {
         // חיבור טלגרם: מייצר קוד חד-פעמי מול השרת ומציג למשתמש מה לעשות.
         if (a.type == "telegram_link") {
@@ -821,7 +830,10 @@ fun MamiScreen() {
                 if (svc == null) {
                     "עדיין לא מכירה את \"" + a.query + "\" מראש. אפשר לחבר אותו כמחבר חי: תגיד/י לי את כתובת ה-API שלו ואת המפתח, ואוסיף אותו מיד (למשל: \"תחברי מחבר בשם X בכתובת https://... עם מפתח ...\")."
                 } else when (svc.kind) {
-                    "oauth-google" -> "את גוגל מחברים בלחיצה אחת: הגדרות ← חשבון ובינה מלאכותית ← מחברים ← \"התחברות לחשבון גוגל\". זה דורש אישור של גוגל, אז אי אפשר אוטומטית מהצ'ט."
+                    "oauth-google" -> {
+                        mainHandler.post { googleConnectLauncher.launch(googleSignInIntent(context)) }
+                        "פותחת לך עכשיו את חלון ההתחברות של גוגל 📩 בחר/י חשבון ואשר/י, ואחבר את Drive, Gmail, היומן ואנשי הקשר."
+                    }
                     "oauth-other" -> svc.display + " מתחבר דרך ההתחברות של עצמו (OAuth), לא עם טוקן פשוט" + (if (svc.note.isNotBlank()) " - " + svc.note else "") + ". בגלל זה אי אפשר לחבר אותו אוטומטית מהצ'ט, וחשוב לי להגיד לך את זה ביושר. אפשר להשתמש בו דרך המחבר של Claude; במאמי נוכל להוסיף תמיכה מלאה בהמשך."
                     "builtin-github" ->
                         if (token.isNotEmpty()) {
