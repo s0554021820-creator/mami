@@ -157,13 +157,13 @@ jobs:
           url="${WORKER_URL:-https://mami-server.s0554021820.workers.dev}"
           sleep 2
           echo "Realistic chat probe result:"
-          body='{"max_tokens":200,"messages":[{"role":"system","content":"את מאמי, עוזרת קולית בעברית. עני בקצרה ובפורמט JSON עם השדה say."},{"role":"assistant","content":"{\"say\":\"היי! איך אפשר לעזור?\",\"remember\":[],\"actions\":[]}"},{"role":"user","content":"מי כתב לי סורי בוואטסאפ?"}]'
+          msgs='[{"role":"system","content":"את מאמי, עוזרת קולית בעברית. עני בקצרה ובפורמט JSON עם השדה say."},{"role":"assistant","content":"{\"say\":\"היי! איך אפשר לעזור?\"}"},{"role":"user","content":"מי כתב לי סורי בוואטסאפ?"}]'
+          printf '{"engine":"auto","max_tokens":200,"messages":%s}' "$msgs" > /tmp/auto.json
+          printf '{"engine":"claude","max_tokens":200,"messages":%s}' "$msgs" > /tmp/claude.json
           echo "[auto]"
-          curl -s -X POST "$url/ai/chat" -H "Content-Type: application/json" -H "X-App-Token: $APP_TOKEN" -H "X-Device-Id: ci-probe" \
-            --data "{\"engine\":\"auto\",${body#\{}" || true
+          curl -s -X POST "$url/ai/chat" -H "Content-Type: application/json" -H "X-App-Token: $APP_TOKEN" -H "X-Device-Id: ci-probe" --data @/tmp/auto.json || true
           echo
           # בדיקה ישירה של מנוע הגיבוי Claude מול היסטוריה שמתחילה ב-assistant.
           echo "[claude fallback]"
-          curl -s -X POST "$url/ai/chat" -H "Content-Type: application/json" -H "X-App-Token: $APP_TOKEN" -H "X-Device-Id: ci-probe" \
-            --data "{\"engine\":\"claude\",${body#\{}" || true
+          curl -s -X POST "$url/ai/chat" -H "Content-Type: application/json" -H "X-App-Token: $APP_TOKEN" -H "X-Device-Id: ci-probe" --data @/tmp/claude.json || true
           echo
