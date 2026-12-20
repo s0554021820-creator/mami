@@ -292,6 +292,15 @@ async function runEngine(
   }
 }
 
+// הסרת עטיפת code-fence (```json ... ```) שחלק מהמודלים מוסיפים סביב ה-JSON,
+// כדי שהאפליקציה תקבל תמיד JSON נקי לפענוח, לא משנה איזה מנוע ענה.
+function stripFences(s: string): string {
+  let t = s.trim();
+  const m = t.match(/^```[a-zA-Z]*\s*\n?([\s\S]*?)\n?```$/);
+  if (m) t = m[1].trim();
+  return t;
+}
+
 // נקודת הכניסה: בוחר מנוע לפי engine/order, עם fallback אוטומטי.
 export async function chat(env: Env, req: ChatRequest): Promise<ChatResult> {
   if (!req.messages || req.messages.length === 0) {
@@ -310,7 +319,7 @@ export async function chat(env: Env, req: ChatRequest): Promise<ChatResult> {
   for (const name of order) {
     try {
       const text = await runEngine(name, env, req);
-      if (text) return { ok: true, text, engine: name };
+      if (text) return { ok: true, text: stripFences(text), engine: name };
       detail[name] = "no key";
     } catch (e: any) {
       detail[name] = (e?.message || String(e)).slice(0, 220);
