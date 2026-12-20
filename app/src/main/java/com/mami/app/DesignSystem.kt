@@ -129,7 +129,8 @@ val AccentColor: Color
 val OnAccent: Color get() = if (MamiTheme.light) Color.White else D_BG
 
 // צבעים סמנטיים, מעומעמים כך שישבו בתוך הפלטה.
-val PositiveColor: Color get() = if (MamiTheme.light) Color(0xFF16A34A) else Color(0xFF4CC38A)
+// בבהיר ירוק כהה יותר (#15803D) כדי שטקסט קטן יעמוד ב-4.5:1 מול לבן.
+val PositiveColor: Color get() = if (MamiTheme.light) Color(0xFF15803D) else Color(0xFF4CC38A)
 val NegativeColor: Color get() = if (MamiTheme.light) Color(0xFFDC2626) else Color(0xFFE5484D)
 
 // שמות ישנים מתקופת ה"אורב" - נשארים רק כדי שקוד ישן ימשיך להתקמפל. כולם צבע ההדגשה.
@@ -170,7 +171,7 @@ fun mamiColorScheme(): ColorScheme {
             inverseSurface = L_TEXT, inverseOnSurface = L_SURFACE, inversePrimary = lerp(accent, Color.White, 0.38f),
             error = NegativeColor, onError = Color.White,
             errorContainer = lerp(NegativeColor, L_SURFACE, 0.88f), onErrorContainer = L_TEXT,
-            outline = L_TEXT.copy(alpha = 0.18f), outlineVariant = L_TEXT.copy(alpha = 0.08f),
+            outline = L_MUTED, outlineVariant = L_TEXT.copy(alpha = 0.08f),
             scrim = Color.Black,
             surfaceBright = L_SURFACE, surfaceDim = L_RAISED,
             surfaceContainerLowest = L_SURFACE, surfaceContainerLow = L_SURFACE,
@@ -192,7 +193,7 @@ fun mamiColorScheme(): ColorScheme {
             inverseSurface = D_TEXT, inverseOnSurface = D_BG, inversePrimary = MamiTheme.activePreset().a,
             error = NegativeColor, onError = D_BG,
             errorContainer = lerp(NegativeColor, D_SURFACE, 0.8f), onErrorContainer = D_TEXT,
-            outline = D_TEXT.copy(alpha = 0.18f), outlineVariant = D_TEXT.copy(alpha = 0.08f),
+            outline = D_MUTED, outlineVariant = D_TEXT.copy(alpha = 0.08f),
             scrim = Color.Black,
             surfaceBright = D_RAISED, surfaceDim = D_BG,
             surfaceContainerLowest = D_DEEP, surfaceContainerLow = D_SURFACE,
@@ -265,7 +266,7 @@ fun LineIcon(icon: MamiIcon, tint: Color = SubColor, size: Dp = 20.dp, contentDe
     Icon(imageVector = vector, contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))
 }
 
-/** כפתור אייקון: אזור נגיעה של 40dp, אייקון 20dp, ותיאור קולי לקורא מסך. */
+/** כפתור אייקון: אזור נגיעה של 48dp (המינימום של אנדרואיד), אייקון 20dp, ותיאור קולי לקורא מסך. */
 @Composable
 fun IconTap(
     icon: MamiIcon,
@@ -273,7 +274,7 @@ fun IconTap(
     tint: Color = SubColor,
     modifier: Modifier = Modifier,
     background: Color = Color.Transparent,
-    touch: Dp = 40.dp,
+    touch: Dp = 48.dp,
     iconSize: Dp = 20.dp,
     enabled: Boolean = true,
     onClick: () -> Unit
@@ -344,7 +345,7 @@ fun Modifier.quietSurface(color: Color, shape: androidx.compose.ui.graphics.Shap
 private val WAVE_REST = floatArrayOf(0.34f, 0.62f, 1f, 0.7f, 0.42f)
 
 @Composable
-fun VoiceMark(size: Dp, mode: Int = 0, color: Color = AccentColor, modifier: Modifier = Modifier) {
+fun VoiceMark(size: Dp, mode: Int = 0, color: Color = AccentColor, modifier: Modifier = Modifier, label: String? = null) {
     val phase = if (mode != 0) {
         val t = rememberInfiniteTransition(label = "voice")
         val p by t.animateFloat(
@@ -355,7 +356,8 @@ fun VoiceMark(size: Dp, mode: Int = 0, color: Color = AccentColor, modifier: Mod
         )
         p
     } else 0f
-    Canvas(modifier = modifier.size(size).semantics { contentDescription = "מאמי" }) {
+    val m = if (label != null) modifier.semantics { contentDescription = label } else modifier
+    Canvas(modifier = m.size(size)) {
         val n = WAVE_REST.size
         val gap = this.size.width * 0.08f
         val barW = (this.size.width - gap * (n - 1)) / n

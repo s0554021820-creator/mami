@@ -215,7 +215,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(line: 
 // כפתור אייקון קטן בסוף הודעה: אייקון קו בלבד, בצבע מושתק, ובצבע הטקסט כשהוא פעיל.
 @Composable
 private fun IconAction(icon: MamiIcon, label: String, active: Boolean = false, onClick: () -> Unit) {
-    IconTap(icon, label, tint = if (active) TextColor else MutedColor, touch = 36.dp, iconSize = 18.dp, onClick = onClick)
+    IconTap(icon, label, tint = if (active) TextColor else MutedColor, touch = 40.dp, iconSize = 18.dp, onClick = onClick)
 }
 
 @Composable
@@ -232,7 +232,7 @@ fun AssistantText(
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Box(modifier = Modifier.padding(top = 8.dp, end = 12.dp)) { VoiceMark(16.dp, color = AccentColor) }
+        Box(modifier = Modifier.padding(top = 8.dp, end = 12.dp)) { VoiceMark(16.dp, color = AccentColor, label = "מאמי") }
         Column(modifier = Modifier.weight(1f)) {
             Text(mamiMarkdown(text), color = TextColor, style = MamiType.body)
             if (text.trim().length > 1) {
@@ -578,7 +578,7 @@ fun NetworkImageCard(url: String, onOpen: (String) -> Unit) {
     if (b != null) {
         Image(
             bitmap = b,
-            contentDescription = null,
+            contentDescription = "תמונה מהרשת",
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxWidth()
@@ -690,7 +690,7 @@ fun ChipsRow(chips: List<String>, onTap: (String) -> Unit) {
                     .clip(ControlShape)
                     .background(RaisedColor)
                     .clickable { onTap(label) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Text(label, color = TextColor, style = MamiType.small)
             }

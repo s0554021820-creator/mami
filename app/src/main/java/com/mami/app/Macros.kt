@@ -55,6 +55,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -390,7 +393,7 @@ fun ButtonsRow(
 ) {
     // לחיצה קצרה מפעילה את הכפתור, לחיצה ארוכה פותחת עריכה,
     // וגרירה מהידית מזיזה את הכפתור לכל מקום שרוצים ברשת.
-    val rowH = if (MamiTheme.compact) 32.dp else 36.dp
+    val rowH = if (MamiTheme.compact) 36.dp else 40.dp
     val positions = remember { mutableStateMapOf<Long, Rect>() }
     var draggingId by remember { mutableStateOf<Long?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
@@ -416,6 +419,12 @@ fun ButtonsRow(
                     .quietSurface(SurfaceColor, ControlShape)
                     .pointerInput(b.id) {
                         detectTapGestures(onTap = { onPress(b) }, onLongPress = { onEdit(b) })
+                    }
+                    // לקורא מסך: כפתור עם שם, פעולה רגילה ופעולת עריכה (במקום לחיצה ארוכה)
+                    .semantics(mergeDescendants = true) {
+                        role = androidx.compose.ui.semantics.Role.Button
+                        onClick(label = b.label) { onPress(b); true }
+                        onLongClick(label = "עריכה") { onEdit(b); true }
                     }
                     .padding(start = 12.dp)
             ) {

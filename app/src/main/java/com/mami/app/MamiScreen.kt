@@ -52,6 +52,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -358,13 +361,14 @@ fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(ControlShape)
-            .clickable { onChange(!checked) }
+            // כל השורה היא מתג אחד לקורא מסך (שם + מצב), לא שני רכיבים נפרדים
+            .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -3542,7 +3546,7 @@ fun MamiScreen() {
                             if (gb != null) {
                                 Image(
                                     bitmap = gb.asImageBitmap(),
-                                    contentDescription = null,
+                                    contentDescription = "התמונה שנוצרה",
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
                                 )
@@ -3811,7 +3815,7 @@ fun MamiScreen() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
-                                .height(44.dp)
+                                .height(48.dp)
                                 .quietSurface(SurfaceColor, ControlShape)
                                 .padding(start = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -4170,6 +4174,7 @@ fun MamiScreen() {
                                     .clip(ControlShape)
                                     .background(if (selected) RaisedColor else SurfaceColor)
                                     .border(1.dp, if (selected) AccentColor else Hairline, ControlShape)
+                                    .semantics { this.selected = selected }
                                     .clickable {
                                         langSel = opt.code
                                         prefs.edit().putString("mami_lang", opt.code).apply()
