@@ -255,6 +255,123 @@ class MamiAccessibilityService : AccessibilityService() {
         handler.postDelayed(runner, 1200)
     }
 
+    // ============================================================
+    // יזימת שיחה בוואטסאפ דרך החיפוש הפנימי של האפליקציה (לא דרך wa.me).
+    // שימושי כשאיש הקשר לא שמור עם מספר, או שמור בשם אחר ממה שהמשתמש זוכר -
+    // כי החיפוש של וואטסאפ מוצא גם לפי שם צ'אט/כינוי. הכל צעד-אחר-צעד עם
+    // השהיות וניסיונות חוזרים, והמשתמש רואה הכל. אם צעד נכשל - מחזירים בכנות
+    // באיזה שלב נתקענו, בלי להעמיד פנים שהצליח.
+    // תוצאות: "SENT" (נשלח), "READY" (ההודעה מוכנה, צריך ללחוץ שליחה),
+    // "OPENED" (הצ'אט נפתח, בלי הודעה), או "STUCK:<שלב>".
+    // ============================================================
+    fun whatsappComposeBySearch(name: String, message: String, autoSend: Boolean, onResult: (String) -> Unit) {
+        val searchIconIds = listOf("com.whatsapp:id/menuitem_search", "com.whatsapp.w4b:id/menuitem_search")
+        val searchInputIds = listOf(
+            "com.whatsapp:id/search_input", "com.whatsapp:id/search_src_text",
+            "com.whatsapp.w4b:id/search_input", "com.whatsapp.w4b:id/search_src_text"
+        )
+        val entryIds = listOf("com.whatsapp:id/entry", "com.whatsapp.w4b:id/entry")
+        val rowNameIds = listOf("com.whatsapp:id/contactpicker_row_name", "com.whatsapp.w4b:id/contactpicker_row_name")
+
+        val steps = ArrayList<Pair<String, () -> Boolean>>()
+        steps.add("חיפוש" to { tapFirstViewId(searchIconIds) || tapByLabel(listOf("חיפוש", "חפש", "Search")) })
+        steps.add("הקלדת השם" to { setTextInViewId(searchInputIds, name) || typeText(name) })
+        steps.add("בחירת איש הקשר" to { tapFirstContactResult(name, rowNameIds) })
+        if (message.isNotBlank()) {
+            steps.add("הקלדת ההודעה" to { setTextInViewId(entryIds, message) || typeText(message) })
+        }
+
+        runSteps(steps, delay = 1000L, triesPer = 9, firstDelay = 1600L) { ok, failedStep ->
+            when {
+                !ok -> onResult("STUCK:$failedStep")
+                message.isBlank() -> onResult("OPENED")
+                autoSend -> tapWhatsAppSend { sent -> onResult(if (sent) "SENT" else "READY") }
+                else -> onResult("READY")
+            }
+        }
+    }
+
+    // מריץ רצף צעדים לפי הסדר. כל צעד חוזר על עצמו עד triesPer פעמים (עם השהיה)
+    // עד שהוא מצליח, ואז עובר לצעד הבא. אם צעד נכשל בכל הניסיונות - עוצר ומדווח.
+    private fun runSteps(
+        steps: List<Pair<String, () -> Boolean>>,
+        delay: Long,
+        triesPer: Int,
+        firstDelay: Long,
+        onDone: (Boolean, String) -> Unit
+    ) {
+        if (steps.isEmpty()) { onDone(true, ""); return }
+        val handler = Handler(Looper.getMainLooper())
+        var idx = 0
+        var attempt = 0
+        val runner = object : Runnable {
+            override fun run() {
+                if (idx >= steps.size) { onDone(true, ""); return }
+                val (label, action) = steps[idx]
+                attempt++
+                val success = try { action() } catch (e: Exception) { false }
+                if (success) {
+                    idx++; attempt = 0
+                    handler.postDelayed(this, delay)
+                } else if (attempt < triesPer) {
+                    handler.postDelayed(this, delay)
+                } else {
+                    onDone(false, label)
+                }
+            }
+        }
+        handler.postDelayed(runner, firstDelay)
+    }
+
+    private fun tapFirstViewId(ids: List<String>): Boolean {
+        for (id in ids) {
+            val node = findByViewId(id)
+            if (node != null && tapNode(node)) return true
+        }
+        return false
+    }
+
+    private fun tapByLabel(candidates: List<String>): Boolean {
+        val node = findActionNode(candidates) ?: return false
+        return tapNode(node)
+    }
+
+    private fun setTextInViewId(ids: List<String>, text: String): Boolean {
+        for (id in ids) {
+            val node = findByViewId(id) ?: continue
+            if (!node.isEditable) continue
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            }
+            if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
+        }
+        return false
+    }
+
+    // לוחץ על תוצאת החיפוש הראשונה. מעדיף שורה שהשם בה תואם את מה שחיפשנו,
+    // אחרת לוקח את שורת-איש-הקשר הראשונה ברשימת התוצאות.
+    private fun tapFirstContactResult(name: String, rowNameIds: List<String>): Boolean {
+        val root = rootInActiveWindow ?: return false
+        // 1) שורת תוצאה לחיצה שהטקסט בה מכיל את השם שחיפשנו
+        var match: AccessibilityNodeInfo? = null
+        collect(root) { n ->
+            if (match == null) {
+                val t = n.text?.toString() ?: ""
+                if (t.isNotBlank() && t.contains(name, ignoreCase = true) &&
+                    (n.isClickable || n.parent?.isClickable == true)) {
+                    match = n
+                }
+            }
+        }
+        if (match != null && tapNode(match!!)) return true
+        // 2) שורת-איש-קשר ראשונה לפי מזהה-תצוגה
+        for (id in rowNameIds) {
+            val row = root.findAccessibilityNodeInfosByViewId(id)?.firstOrNull()
+            if (row != null && tapNode(row)) return true
+        }
+        return false
+    }
+
     // לחיצה אוטומטית על כפתור "התקן" בגוגל פליי (ככל שאנדרואיד מתיר - המשתמש
     // עדיין רואה הכל; אין התקנה שקטה באמת, זו מגבלת אבטחה של המערכת).
     fun tapPlayInstall(onResult: (Boolean) -> Unit) {

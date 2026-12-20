@@ -1799,7 +1799,28 @@ fun runAction(context: Context, a: MamiAction): String {
             }
             "whatsapp" -> {
                 val phone = resolvePhone(context, a.contact)
-                    ?: return "לא מצאתי את ${a.contact} באנשי הקשר"
+                if (phone == null) {
+                    // איש הקשר לא שמור כמספר (או שמור בשם אחר ממה שנאמר). במקום להיתקע,
+                    // מאמי מנהגת את החיפוש הפנימי של וואטסאפ דרך הנגישות - מחפשת את השם,
+                    // בוחרת את איש הקשר, ממלאת את ההודעה, ואם מופעלת שליחה אוטומטית - שולחת.
+                    val svc = MamiAccessibilityService.instance
+                        ?: return "כדי שאמצא ואשלח ל\"${a.contact}\" בוואטסאפ לבד צריך להפעיל את שירות הנגישות של מאמי (הגדרות → נגישות → מאמי). בלי זה אפשר רק אם המספר שמור באנשי הקשר."
+                    val launch = context.packageManager.getLaunchIntentForPackage("com.whatsapp")
+                        ?: return "וואטסאפ לא מותקן במכשיר"
+                    launchIntent(context, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    val autoSend = Direct.whatsapp
+                    svc.whatsappComposeBySearch(a.contact, a.text, autoSend) { res ->
+                        val msg = when {
+                            res == "SENT" -> "שלחתי בוואטסאפ ל${a.contact} ✅"
+                            res == "READY" -> "מצאתי את ${a.contact} והכנתי את ההודעה — צריך רק ללחוץ שליחה"
+                            res == "OPENED" -> "פתחתי צ'אט בוואטסאפ עם ${a.contact}"
+                            res.startsWith("STUCK:") -> "פתחתי את וואטסאפ אבל נתקעתי בשלב \"${res.removePrefix("STUCK:")}\" — אפשר להמשיך ידנית"
+                            else -> "ניסיתי לפתוח צ'אט בוואטסאפ עם ${a.contact}"
+                        }
+                        try { android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) {}
+                    }
+                    return "מחפשת את ${a.contact} בוואטסאפ ומכינה את ההודעה…"
+                }
                 val url = "https://wa.me/" + waNumber(phone) + "?text=" + Uri.encode(a.text)
                 launchIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 val svc = MamiAccessibilityService.instance
