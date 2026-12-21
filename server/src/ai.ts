@@ -18,6 +18,15 @@ export interface ChatRequest {
   messages?: ChatMsg[];
   max_tokens?: number;
   model?: string;
+  // ראיית מסך: תמונה בקידוד base64 (בלי התחילית data:) שמצורפת להודעת המשתמש
+  // האחרונה. כשקיימת, מנתבים למנוע שתומך בראייה (Claude/Gemini).
+  image?: string;
+  imageType?: string; // למשל "image/jpeg" (ברירת מחדל)
+}
+
+interface ImageInput {
+  data: string;
+  mediaType: string;
 }
 
 export interface ChatResult {
@@ -62,14 +71,24 @@ async function geminiChat(
   model: string,
   system: string,
   messages: ChatMsg[],
-  maxTokens: number
+  maxTokens: number,
+  image?: ImageInput
 ): Promise<string | null> {
   const contents = messages
     .filter((m) => m.role !== "system")
     .map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
+      parts: [{ text: m.content }] as any[],
     }));
+  // מצרפים את התמונה להודעת המשתמש האחרונה כדי שהמודל "יראה" את המסך.
+  if (image) {
+    for (let i = contents.length - 1; i >= 0; i--) {
+      if (contents[i].role === "user") {
+        contents[i].parts.push({ inlineData: { mimeType: image.mediaType, data: image.data } });
+        break;
+      }
+    }
+  }
   const body: any = {
     contents,
     generationConfig: { maxOutputTokens: maxTokens },
@@ -101,7 +120,8 @@ async function claudeChat(
   model: string,
   system: string,
   messages: ChatMsg[],
-  maxTokens: number
+  maxTokens: number,
+  image?: ImageInput
 ): Promise<string | null> {
   const sysText = [system, ...messages.filter((m) => m.role === "system").map((m) => m.content)]
     .filter(Boolean)
@@ -121,6 +141,23 @@ async function claudeChat(
     else merged.push({ role: m.role, content: m.content });
   }
   if (merged.length === 0) merged.push({ role: "user", content: " " });
+  // מצרפים את התמונה (אם יש) להודעת המשתמש האחרונה כבלוק image, כדי שהמודל יראה את המסך.
+  let finalMessages: any[] = merged;
+  if (image) {
+    finalMessages = merged.map((m) => ({ role: m.role, content: m.content as any }));
+    for (let i = finalMessages.length - 1; i >= 0; i--) {
+      if (finalMessages[i].role === "user") {
+        finalMessages[i] = {
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: image.mediaType, data: image.data } },
+            { type: "text", text: finalMessages[i].content },
+          ],
+        };
+        break;
+      }
+    }
+  }
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -128,7 +165,7 @@ async function claudeChat(
       "x-api-key": key.trim(),
       "anthropic-version": "2023-06-01",
     },
-    body: JSON.stringify({ model, max_tokens: maxTokens, system: sysText || undefined, messages: merged }),
+    body: JSON.stringify({ model, max_tokens: maxTokens, system: sysText || undefined, messages: finalMessages }),
   });
   if (!resp.ok) {
     const t = await resp.text().catch(() => "");
@@ -261,6 +298,9 @@ async function runEngine(
   const messages = req.messages || [];
   const system = req.system || "";
   const maxTokens = req.max_tokens && req.max_tokens > 0 ? Math.min(req.max_tokens, 4096) : 2048;
+  const image: ImageInput | undefined = req.image
+    ? { data: req.image, mediaType: req.imageType || "image/jpeg" }
+    : undefined;
   // שגיאות אמת (HTTP/רשת) נזרקות כלפי מעלה כדי ש-chat() יתעד את הסיבה לכל מנוע.
   switch (name) {
     case "groq":
@@ -283,10 +323,10 @@ async function runEngine(
       );
     case "gemini":
       if (!env.GEMINI_API_KEY) return null;
-      return await geminiChat(env.GEMINI_API_KEY, req.model || GEMINI_MODEL, system, messages, maxTokens);
+      return await geminiChat(env.GEMINI_API_KEY, req.model || GEMINI_MODEL, system, messages, maxTokens, image);
     case "claude":
       if (!env.CLAUDE_API_KEY) return null;
-      return await claudeChat(env.CLAUDE_API_KEY, req.model || CLAUDE_MODEL, system, messages, maxTokens);
+      return await claudeChat(env.CLAUDE_API_KEY, req.model || CLAUDE_MODEL, system, messages, maxTokens, image);
     default:
       return null;
   }
@@ -307,7 +347,10 @@ export async function chat(env: Env, req: ChatRequest): Promise<ChatResult> {
     return { ok: false, error: "no messages" };
   }
   let order: string[];
-  if (req.engine && req.engine !== "auto") {
+  if (req.image) {
+    // ראיית מסך: רק מנועים שתומכים בתמונות. Claude ראשון (אמין בראייה), Gemini גיבוי.
+    order = req.engine && req.engine !== "auto" ? [req.engine] : ["claude", "gemini"];
+  } else if (req.engine && req.engine !== "auto") {
     order = [req.engine];
   } else if (req.order) {
     order = req.order.split(",").map((s) => s.trim()).filter(Boolean);

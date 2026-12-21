@@ -113,6 +113,50 @@ class MamiAccessibilityService : AccessibilityService() {
         }
     }
 
+    // צילום מסך אמיתי שמוחזר כ-base64 (JPEG מוקטן), כדי שמאמי "תראה" את המסך
+    // ויזואלית דרך מודל ראייה. דורש אנדרואיד 11+ (API 30). המודל מקבל את התמונה
+    // ומתאר/עונה עליה. מקטינים ל-~1024px ואיכות 70 כדי לא לשלוח תמונה כבדה.
+    fun captureScreenshotBase64(onResult: (String?) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) { onResult(null); return }
+        try {
+            takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        try {
+                            val buffer = result.hardwareBuffer
+                            val cs = result.colorSpace
+                            val hw = android.graphics.Bitmap.wrapHardwareBuffer(buffer, cs)
+                            buffer.close()
+                            if (hw == null) { onResult(null); return }
+                            val b64 = encodeDownscaledJpeg(hw)
+                            try { hw.recycle() } catch (e: Exception) {}
+                            onResult(b64)
+                        } catch (e: Exception) { onResult(null) }
+                    }
+                    override fun onFailure(errorCode: Int) { onResult(null) }
+                }
+            )
+        } catch (e: Exception) { onResult(null) }
+    }
+
+    private fun encodeDownscaledJpeg(src: android.graphics.Bitmap): String {
+        // עותק תוכנה (hardware bitmap לא ניתן לדחיסה ישירה)
+        val soft = if (src.config == android.graphics.Bitmap.Config.HARDWARE)
+            src.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else src
+        val maxDim = 1024
+        val w = soft.width
+        val h = soft.height
+        val scale = minOf(1f, maxDim.toFloat() / maxOf(w, h).toFloat())
+        val scaled = if (scale < 1f)
+            android.graphics.Bitmap.createScaledBitmap(soft, (w * scale).toInt(), (h * scale).toInt(), true)
+        else soft
+        val out = java.io.ByteArrayOutputStream()
+        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, out)
+        return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+    }
+
     // מצייר עיגול + חץ על הכפתור/טקסט המבוקש, כדי להראות למשתמש איפה ללחוץ.
     fun highlightText(text: String, label: String = text): Boolean {
         val node = findByText(text) ?: return false

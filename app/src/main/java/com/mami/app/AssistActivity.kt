@@ -57,6 +57,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Locale
 
 // ============================================================
@@ -79,6 +81,8 @@ class AssistActivity : ComponentActivity() {
     private val uiListening = mutableStateOf(false)
     private val uiThinking = mutableStateOf(false)
     private val uiScreenSeen = mutableStateOf(false)
+    // כשמצלמים את המסך לראייה ויזואלית מסתירים לרגע את החלונית כדי שלא תופיע בצילום.
+    private val uiHidden = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,6 +105,7 @@ class AssistActivity : ComponentActivity() {
             val listening by uiListening
             val thinking by uiThinking
             val screenSeen by uiScreenSeen
+            val hidden by uiHidden
             var input by remember { mutableStateOf("") }
 
             Box(
@@ -112,6 +117,7 @@ class AssistActivity : ComponentActivity() {
                     ) { finish() },
                 contentAlignment = Alignment.BottomCenter
             ) {
+                if (!hidden)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -226,6 +232,7 @@ class AssistActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Chip(if (screenSeen) "רואה את המסך" else "ראי מסך", screenSeen) { seeScreen() }
+                        Chip("📸 ראייה", false) { seeScreenVisually(input) }
                         Chip("סכם דף", false) {
                             screenThen("סכמי בקצרה ובנקודות ברורות את תוכן הדף שמוצג במסך.", "👁 מסכמת את הדף")
                         }
@@ -327,6 +334,65 @@ class AssistActivity : ComponentActivity() {
         uiScreenSeen.value = true
         uiHeard.value = heardLabel
         answer(request, screen)
+    }
+
+    // ראייה ויזואלית אמיתית: מסתיר את החלונית, מצלם את המסך שמאחוריה, ושולח את
+    // התמונה למודל ראייה כדי שמאמי ממש "תראה" (כפתורים, תמונות, פריסה), לא רק טקסט.
+    private fun seeScreenVisually(question: String) {
+        val svc = MamiAccessibilityService.instance
+        if (svc == null) {
+            uiAnswer.value = "כדי שאראה את המסך צריך להפעיל את שירות הנגישות של מאמי (הגדרות → נגישות → מאמי)."
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT < 30) {
+            uiAnswer.value = "ראייה ויזואלית של המסך דורשת אנדרואיד 11 ומעלה. אפשר להשתמש ב\"ראי מסך\" (קריאת טקסט)."
+            return
+        }
+        uiListening.value = false
+        uiThinking.value = false
+        uiHidden.value = true   // מסתירים את החלונית כדי שלא תופיע בצילום
+        handler.postDelayed({
+            svc.captureScreenshotBase64 { b64 ->
+                handler.post {
+                    uiHidden.value = false
+                    if (b64.isNullOrBlank()) {
+                        uiAnswer.value = "לא הצלחתי לצלם את המסך. נסי שוב."
+                        return@post
+                    }
+                    uiScreenSeen.value = true
+                    uiHeard.value = "📸 צילמתי את המסך"
+                    answerVision(question.ifBlank { "תארי מה רואים על המסך ועזרי לי לגביו." }, b64)
+                }
+            }
+        }, 450)
+    }
+
+    private fun answerVision(text: String, imageB64: String) {
+        uiThinking.value = true
+        uiState.value = "חושבת…"
+        val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        val url = effectiveServerUrl(prefs)
+        val token = effectiveServerToken(prefs)
+        val dev = stableDeviceId(prefs)
+        Thread {
+            val messages = JSONArray()
+                .put(JSONObject().put("role", "system").put("content",
+                    "את מאמי, עוזרת אישית בעברית. קיבלת צילום מסך של המכשיר. תארי בקצרה וברור " +
+                    "מה רואים ועני על בקשת המשתמש לגביו, בעברית טבעית. בלי JSON ובלי אימוג'ים."))
+                .put(JSONObject().put("role", "user").put("content", text))
+            val raw = serverChat(url, token, messages, maxTokens = 600, deviceId = dev, imageB64 = imageB64)
+            handler.post {
+                uiThinking.value = false
+                if (raw.isNullOrBlank()) {
+                    uiAnswer.value = "לא הצלחתי לנתח את המסך" +
+                        (if (lastServerError.isNotBlank()) " (" + lastServerError + ")" else "") + "."
+                    return@post
+                }
+                val say = raw.trim()
+                uiAnswer.value = say
+                speak(say)
+            }
+        }.start()
     }
 
     // שם השפה המוגדרת במכשיר (למשל "עברית", "אנגלית") לשימוש בבקשת התרגום.

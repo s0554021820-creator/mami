@@ -75,14 +75,23 @@ fun serverLinkNew(serverUrl: String, appToken: String, deviceId: String): String
 
 // קריאת AI דרך השרת. messages = מערך {role, content} (כולל הודעת system ראשונה).
 // מחזיר את הטקסט, או null אם נכשל (ואז הקורא ייפול חזרה למנוע מקומי).
-fun serverChat(serverUrl: String, appToken: String, messages: JSONArray, maxTokens: Int = 2048, deviceId: String = ""): String? {
+fun serverChat(
+    serverUrl: String,
+    appToken: String,
+    messages: JSONArray,
+    maxTokens: Int = 2048,
+    deviceId: String = "",
+    imageB64: String? = null,
+    imageType: String = "image/jpeg"
+): String? {
     val base = normBase(serverUrl)
     if (base.isBlank()) { lastServerError = "לא הוגדרה כתובת שרת"; return null }
     return try {
         val conn = URL("$base/ai/chat").openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
         conn.connectTimeout = 15000
-        conn.readTimeout = 60000
+        // ראייה (תמונה) יכולה לקחת קצת יותר זמן, אז נותנים חלון קריאה גדול יותר.
+        conn.readTimeout = if (imageB64 != null) 90000 else 60000
         conn.doOutput = true
         conn.setRequestProperty("Content-Type", "application/json")
         if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
@@ -92,6 +101,10 @@ fun serverChat(serverUrl: String, appToken: String, messages: JSONArray, maxToke
             .put("engine", "auto")
             .put("messages", messages)
             .put("max_tokens", maxTokens)
+        if (imageB64 != null) {
+            body.put("image", imageB64)
+            body.put("imageType", imageType)
+        }
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         if (code !in 200..299) {
