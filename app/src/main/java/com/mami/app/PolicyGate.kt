@@ -65,7 +65,8 @@ object PolicyGate {
     fun evaluate(risk: RiskLevel, op: String, ctx: PolicyContext): Decision = when {
         isForbidden(op) -> Decision.DENY
         risk == RiskLevel.FINANCIAL -> Decision.ASK_USER
-        risk == RiskLevel.EXTERNAL_WRITE && !(ctx.userPreApproved || ctx.autoToggleOn) -> Decision.ASK_USER
+        risk == RiskLevel.EXTERNAL_WRITE ->
+            if (ctx.userPreApproved || ctx.autoToggleOn) Decision.ALLOW else Decision.ASK_USER
         risk == RiskLevel.PUBLIC_READ -> Decision.ALLOW
         risk == RiskLevel.LOCAL -> Decision.ALLOW
         else -> Decision.ASK_USER
