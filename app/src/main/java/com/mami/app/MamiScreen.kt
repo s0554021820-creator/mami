@@ -1573,6 +1573,63 @@ fun MamiScreen() {
                             }
                         }
                     }
+                    // מעקבים בענן: מאמי עוקבת אחרי אתר ימים שלמים בשרת (גם כשהטלפון כבוי)
+                    // ומודיעה בטלגרם כשהתנאי מתקיים. הקנייה/הפעולה עצמה תמיד באישור המשתמש.
+                    "watch_add" -> {
+                        val url = effectiveServerUrl(prefs)
+                        val tok = effectiveServerToken(prefs)
+                        val dev = stableDeviceId(prefs)
+                        val target = act.url.trim()
+                        val kind = act.query.trim().lowercase().let { if (it == "price" || it == "text" || it == "gone") it else "text" }
+                        val keyword = act.text.trim()
+                        val op = if (act.app.trim().lowercase() == "gte") "gte" else "lte"
+                        val threshold = act.time.trim().replace(",", "").toDoubleOrNull() ?: act.seconds.toDouble()
+                        val note = act.contact.trim()
+                        when {
+                            !target.startsWith("http") -> extras.add("כדי לפתוח מעקב אני צריכה כתובת אתר מלאה (http/https).")
+                            kind == "price" && threshold <= 0 -> extras.add("לא קיבלתי מחיר-יעד תקין למעקב המחיר.")
+                            (kind == "text" || kind == "gone") && keyword.isBlank() -> extras.add("לא קיבלתי את הטקסט שצריך לחפש/לעקוב אחריו בעמוד.")
+                            else -> {
+                                val (ok, msg) = serverWatchAdd(url, tok, dev, target, kind, keyword, op, threshold, note)
+                                if (ok) {
+                                    val desc = when (kind) {
+                                        "price" -> "כשהמחיר יהיה " + (if (op == "gte") "לפחות " else "עד ") + threshold
+                                        "text" -> "כשיופיע בעמוד \"" + keyword + "\""
+                                        else -> "כשייעלם מהעמוד \"" + keyword + "\""
+                                    }
+                                    val linked = (loadApiKey(prefs, "telegram_token").isNotBlank())
+                                    extras.add(
+                                        "פתחתי מעקב ✅ " + (note.ifBlank { target }) + " — " + desc + ". " +
+                                        "אני אבדוק את זה כל כמה דקות בענן, גם כשהטלפון כבוי, " +
+                                        (if (linked) "ואודיע לך בטלגרם ברגע שזה קורה. " else "וכדי שאוכל להודיע לך גם כשהאפליקציה סגורה — כדאי לחבר טלגרם בהגדרות. ") +
+                                        "כשזה יקרה אכין לך את הצעד הבא, והקנייה/הפעולה תישאר באישור שלך."
+                                    )
+                                } else extras.add("לא הצלחתי לפתוח את המעקב: " + msg)
+                            }
+                        }
+                    }
+                    "watch_list" -> {
+                        val url = effectiveServerUrl(prefs); val tok = effectiveServerToken(prefs); val dev = stableDeviceId(prefs)
+                        val list = serverWatchList(url, tok, dev)
+                        extras.add(list ?: "לא הצלחתי לטעון את רשימת המעקבים מהשרת כרגע.")
+                    }
+                    "watch_remove" -> {
+                        val url = effectiveServerUrl(prefs); val tok = effectiveServerToken(prefs); val dev = stableDeviceId(prefs)
+                        val qraw = act.text.ifBlank { act.query }.trim().lowercase()
+                        val ids = serverWatchIds(url, tok, dev)
+                        when {
+                            ids.isEmpty() -> extras.add("אין מעקבים להסרה.")
+                            qraw.isBlank() || qraw == "all" || qraw.contains("הכל") || qraw.contains("כל ה") -> {
+                                val n = ids.count { serverWatchRemove(url, tok, dev, it.first) }
+                                extras.add("הסרתי $n מעקבים.")
+                            }
+                            else -> {
+                                val match = ids.filter { it.second.lowercase().contains(qraw) }
+                                if (match.isEmpty()) extras.add("לא מצאתי מעקב שמתאים ל\"" + act.text.ifBlank { act.query } + "\". אפשר לבקש \"אילו מעקבים יש\".")
+                                else { val n = match.count { serverWatchRemove(url, tok, dev, it.first) }; extras.add("הסרתי $n מעקבים.") }
+                            }
+                        }
+                    }
                     "contacts_search_google" -> {
                         val acc = googleSignedInAccount(context)
                         if (acc == null) {

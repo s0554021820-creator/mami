@@ -185,6 +185,126 @@ fun serverSyncLoad(serverUrl: String, appToken: String, deviceId: String, name: 
     }
 }
 
+// ================= מעקבים בענן ("המחשב של מאמי") =================
+// מוסיף מעקב: kind = price|text|gone, keyword = טקסט/עוגן, op = lte|gte, threshold = סף מחיר.
+// מחזיר (הצליח, הודעה). המעקב רץ בשרת לפי cron ומודיע בטלגרם כשהתנאי מתקיים.
+fun serverWatchAdd(
+    serverUrl: String, appToken: String, deviceId: String,
+    url: String, kind: String, keyword: String, op: String, threshold: Double, note: String
+): Pair<Boolean, String> {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return false to "לא הוגדרה כתובת שרת"
+    return try {
+        val conn = URL("$base/watch/add").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        val body = JSONObject()
+            .put("url", url).put("kind", kind).put("keyword", keyword)
+            .put("op", op).put("threshold", threshold).put("note", note)
+        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val err = try { conn.errorStream?.bufferedReader()?.use { it.readText() } ?: "" } catch (e: Exception) { "" }
+            val say = try { JSONObject(err).optString("say", "") } catch (e: Exception) { "" }
+            return false to say.ifBlank {
+                if (code == 401 || code == 403) "סיסמת האפליקציה לא תואמת לשרת. צריך גרסה עדכנית."
+                else "השרת החזיר קוד $code"
+            }
+        }
+        true to "המעקב נוסף"
+    } catch (e: Exception) {
+        false to ("לא ניתן להגיע לשרת (" + (e.message ?: "שגיאה") + ")")
+    }
+}
+
+// רשימת המעקבים הפעילים (כטקסט ידידותי למשתמש). מחזיר null אם נכשל.
+fun serverWatchList(serverUrl: String, appToken: String, deviceId: String): String? {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return null
+    return try {
+        val conn = URL("$base/watch/list").openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        if (conn.responseCode !in 200..299) return null
+        val resp = conn.inputStream.bufferedReader().use { it.readText() }
+        val o = JSONObject(resp)
+        if (!o.optBoolean("ok", false)) return null
+        val arr = o.optJSONArray("watches") ?: JSONArray()
+        if (arr.length() == 0) return "אין מעקבים פעילים כרגע."
+        val sb = StringBuilder()
+        for (i in 0 until arr.length()) {
+            val w = arr.optJSONObject(i) ?: continue
+            val kind = w.optString("kind")
+            val note = w.optString("note").ifBlank { w.optString("url") }
+            val status = w.optString("status")
+            val cond = when (kind) {
+                "price" -> "מחיר " + (if (w.optString("op") == "gte") "≥ " else "≤ ") + w.optDouble("threshold", 0.0)
+                "text" -> "כשמופיע: \"" + w.optString("keyword") + "\""
+                "gone" -> "כשנעלם: \"" + w.optString("keyword") + "\""
+                else -> kind
+            }
+            val mark = if (status == "hit") " ✅ הופעל" else ""
+            sb.append("• ").append(note).append(" — ").append(cond).append(mark).append("\n")
+        }
+        sb.toString().trim()
+    } catch (e: Exception) {
+        null
+    }
+}
+
+// מסיר מעקב לפי מזהה, או את כולם אם id ריק (מסיר אחד-אחד). מחזיר כמה הוסרו.
+fun serverWatchRemove(serverUrl: String, appToken: String, deviceId: String, id: String): Boolean {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return false
+    return try {
+        val conn = URL("$base/watch/remove").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        conn.outputStream.use { it.write(JSONObject().put("id", id).toString().toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) return false
+        val resp = conn.inputStream.bufferedReader().use { it.readText() }
+        JSONObject(resp).optBoolean("ok", false)
+    } catch (e: Exception) {
+        false
+    }
+}
+
+// רשימת מזהי המעקבים (לצורך הסרה לפי שם/הכל). מחזיר רשימת (id, note, kind).
+fun serverWatchIds(serverUrl: String, appToken: String, deviceId: String): List<Triple<String, String, String>> {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return emptyList()
+    return try {
+        val conn = URL("$base/watch/list").openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        if (conn.responseCode !in 200..299) return emptyList()
+        val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val arr = o.optJSONArray("watches") ?: return emptyList()
+        (0 until arr.length()).mapNotNull { i ->
+            val w = arr.optJSONObject(i) ?: return@mapNotNull null
+            Triple(w.optString("id"), w.optString("note").ifBlank { w.optString("url") }, w.optString("kind"))
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
 // בדיקת חיבור לשרת. מחזיר true אם /health עונה תקין.
 fun serverHealth(serverUrl: String): Boolean {
     val base = normBase(serverUrl)

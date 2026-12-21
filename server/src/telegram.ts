@@ -1,7 +1,7 @@
 import { Env } from "./env";
 import { chat } from "./ai";
 import {
-  consumeLinkCode, linkChat, deviceForChat, factsForDevice, getHistory, pushHistory,
+  consumeLinkCode, linkChat, deviceForChat, chatForDevice, factsForDevice, getHistory, pushHistory,
 } from "./store";
 
 // Webhook של טלגרם: כשמישהו כותב לבוט, טלגרם שולח עדכון לכאן, מאמי מייצרת תשובה
@@ -22,6 +22,19 @@ async function tgSend(env: Env, chatId: number | string, text: string): Promise<
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, text }),
   });
+}
+
+// שליחת התראה יזומה למכשיר דרך טלגרם (אם המשתמש קישר את חשבונו). זה ערוץ ה-push
+// שעובד גם כשהאפליקציה סגורה - בלי FCM. מחזיר true אם נשלח.
+export async function notifyDevice(env: Env, device: string, msg: string): Promise<boolean> {
+  try {
+    const chatId = await chatForDevice(env, device);
+    if (!chatId) return false;
+    await tgSend(env, chatId, msg);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // מקבל עדכון של טלגרם ומטפל בהודעת טקסט. מחזיר true אם טופל.

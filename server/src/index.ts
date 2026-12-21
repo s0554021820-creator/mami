@@ -11,6 +11,7 @@ import {
 } from "./db";
 import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
+import { watchesForDevice, addWatch, removeWatch, runWatches, Watch } from "./watch";
 
 // ========================================================================
 // ה-Worker הראשי של מאמי. נקודות קצה:
@@ -108,6 +109,31 @@ export default {
       const code = await makeLinkCode(env, dev);
       if (!code) return json(env, { ok: false, error: "kv_required" }, 503);
       return json(env, { ok: true, code });
+    }
+
+    // ================= מעקבים בענן ("המחשב של מאמי") =================
+    if (path.startsWith("/watch/")) {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      if (!hasDb(env)) return json(env, { ok: false, error: "db_unavailable", say: "מסד הנתונים עדיין לא מחובר בשרת." }, 503);
+
+      if (path === "/watch/list" && req.method === "GET") {
+        return json(env, { ok: true, watches: await watchesForDevice(env, dev) });
+      }
+      if (path === "/watch/add" && req.method === "POST") {
+        const b = await readJson<Partial<Watch>>(req);
+        if (!b || !b.url) return json(env, { ok: false, error: "need url" }, 400);
+        const w = await addWatch(env, dev, b);
+        if (!w) return json(env, { ok: false, error: "rejected", say: "לא הצלחתי להוסיף את המעקב (כתובת לא תקינה או שהגעת למקסימום מעקבים)." }, 400);
+        return json(env, { ok: true, watch: w });
+      }
+      if (path === "/watch/remove" && req.method === "POST") {
+        const b = await readJson<{ id?: string }>(req);
+        if (!b || !b.id) return json(env, { ok: false, error: "need id" }, 400);
+        const ok = await removeWatch(env, dev, b.id);
+        return json(env, { ok });
+      }
+      return json(env, { ok: false, error: "not found" }, 404);
     }
 
     // ================= מסד נתונים (D1): זיכרון, רשימות, תזכורות =================
@@ -242,6 +268,13 @@ export default {
       } catch {
         // אם ה-DB לא זמין/שגיאה - לא שוברים את שאר ה-cron.
       }
+    }
+
+    // מעקבים בענן: בודקים אתרים שהמשתמש ביקש לעקוב אחריהם, ומודיעים בטלגרם על הפעלה.
+    try {
+      await runWatches(env);
+    } catch {
+      // כשל במעקבים לא שובר את שאר ה-cron.
     }
 
     const all = await listScheduled(env);
