@@ -2097,10 +2097,29 @@ fun MamiScreen() {
                     else -> toRun.add(act)
                 }
             }
+            // סוכן משימות: תור "איסוף בלבד" - נאסף מידע מכלים/מחברים (מייל, יומן, אנשי
+            // קשר, קבצים, רשת) בלי פעולות עם תופעות לוואי. במקום להציג פלט גולמי,
+            // מזינים את מה שנאסף בחזרה ל-AI לסבב סינתזה אחד שמחזיר תוצאה מוגמרת -
+            // רשימת מנויים מסודרת, שעות פנויות, טיוטת מייל וכו' (בדומה למיוז: משימה → תוצאה).
+            val collectOnly = toRun.isEmpty() && playId == null && openQueue.isEmpty() &&
+                openFolder == null && imagePrompt == null && !needFiles
             val finalText = if (extras.isEmpty()) {
                 parsed.say
-            } else if (toRun.isEmpty() && playId == null && openQueue.isEmpty()) {
-                extras.joinToString("\n\n")
+            } else if (collectOnly) {
+                if (agentModeNow) {
+                    val collected = extras.joinToString("\n\n")
+                    val synthPrompt = "המשך לבקשה: \"" + ask + "\".\n" +
+                        "אספתי בשבילך את המידע הבא מהכלים והמחברים (מייל, יומן, אנשי קשר, קבצים, רשת):\n" +
+                        collected + "\n\n" +
+                        "עכשיו החזירי תשובה סופית, מלאה ומסודרת על סמך המידע הזה - כאילו סיימת את המשימה עד הסוף. " +
+                        "סכמי, נתחי או נסחי בדיוק לפי מה שהתבקש (למשל רשימת מנויים מסודרת עם שם שירות וסכום, שעות פנויות, או טיוטת מייל מוכנה). " +
+                        "המידע הזה אמיתי וטרי - שלפתי אותו עכשיו, אז הציגי אותו בביטחון בלי הסתייגויות. " +
+                        "אל תמציאי פרטים שלא מופיעים. את יכולה לעצב יפה: **מודגש**, תבליטים ואמוג'ים מתאימים. " +
+                        "אל תחזירי את ההוראות האלה או טקסט גולמי, ואל תוסיפי actions חדשים אלא אם זה הכרחי להשלמת המשימה."
+                    val synthRaw = askAI(hist, synthPrompt, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
+                    val synth = try { parseReply(synthRaw).say.trim() } catch (_: Exception) { "" }
+                    if (synth.length >= 2) synth else collected
+                } else extras.joinToString("\n\n")
             } else {
                 parsed.say + "\n\n" + extras.joinToString("\n\n")
             }
