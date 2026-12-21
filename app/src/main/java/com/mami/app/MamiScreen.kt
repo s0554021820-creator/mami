@@ -3807,6 +3807,59 @@ fun MamiScreen() {
                         ) { MenuIcon(TextColor) }
                     }
 
+                    // כרטיס אישור קופץ: משימות רקע (TaskEngine) שהגיעו ל"דרוש אישור".
+                    // נבדק כל ~45 שניות כל עוד האפליקציה פתוחה; האישור הסופי שלך קורה כאן.
+                    var pendingApprovals by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+                    var approvalRefresh by remember { mutableStateOf(0) }
+                    LaunchedEffect(approvalRefresh) {
+                        while (true) {
+                            val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                            val goals = withContext(Dispatchers.IO) { serverGoalList(u, t, d) }
+                            if (goals != null) pendingApprovals = goals.filter { it.optString("status") == "needs_approval" }
+                            delay(45_000)
+                        }
+                    }
+                    for (g in pendingApprovals) {
+                        val gid = g.optString("id")
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(SurfaceColor)
+                                .border(1.dp, AccentColor.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                                .padding(14.dp)
+                        ) {
+                            Text("משימה ממתינה לאישורך", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(g.optString("title"), color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            val ap = g.optString("approval")
+                            if (ap.isNotBlank()) Text(ap, color = SubColor, fontSize = 12.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Button(
+                                    onClick = {
+                                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                                        pendingApprovals = pendingApprovals.filter { it.optString("id") != gid }
+                                        Thread {
+                                            serverGoalApprove(u, t, d, gid)
+                                            android.os.Handler(android.os.Looper.getMainLooper()).post { approvalRefresh++ }
+                                        }.start()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
+                                ) { Text("אשר") }
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(onClick = {
+                                    val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                                    pendingApprovals = pendingApprovals.filter { it.optString("id") != gid }
+                                    Thread {
+                                        serverGoalCancel(u, t, d, gid)
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post { approvalRefresh++ }
+                                    }.start()
+                                }) { Text("בטל", color = SubColor) }
+                            }
+                        }
+                    }
+
                     if (speedyTasks.isNotEmpty()) {
                         Row(
                             modifier = Modifier
