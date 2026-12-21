@@ -36,7 +36,7 @@ sleep 3
 echo "assistant: $(adb shell settings get secure voice_interaction_service)"; echo "recognizer: $(adb shell settings get secure voice_recognition_service)"
 adb shell am force-stop $P
 adb shell am start -W -a android.settings.DISPLAY_SETTINGS; sleep 3
-adb shell cmd voiceinteraction show || adb shell input keyevent KEYCODE_ASSIST; sleep 2
+echo "show: $(adb shell cmd voiceinteraction show 2>&1 | head -3)"; sleep 3
 shot assist-listening; has "תרגום המסך" "assistant sheet opens"; hasnt "לא שמעתי" "no instant 'did not hear'"
 sleep 7; shot assist-after-silence; has "תרגום המסך" "sheet still open after silence"; hasnt "לא שמעתי" "no scolding after silence"
 tap "סיכום המסך"; sleep 5; shot assist-summary
@@ -49,4 +49,19 @@ shot locked; hasnt 'package="com.mami.app"' "chat hidden over the lock screen"
 adb shell locksettings clear --old 1234
 adb logcat -d > out/logcat.txt
 grep -A25 "FATAL EXCEPTION" out/logcat.txt | grep -A25 "$P" | head -60 && { echo "FAIL crash"; FAIL=1; } || echo "PASS no crash"
+grep -iE "MamiSession|VoiceInteraction|AssistActivity|ActivityTaskManager: (START|Displayed)|SpeechRecognizer|ActivityManager.*mami" out/logcat.txt | tail -40 | sed 's/^/LOG /'
+# לוח צילומים מוקטן ביומן, לצפייה בלי להוריד את הקבצים.
+pip install -q pillow --break-system-packages 2>/dev/null || pip install -q pillow
+python3 - <<'PY'
+import glob,io,base64,textwrap
+from PIL import Image
+ims=[]
+for f in sorted(glob.glob('out/*.png')):
+    try: i=Image.open(f).convert('RGB'); i.thumbnail((300,680)); ims.append(i)
+    except Exception as e: print(f,e)
+w=Image.new('RGB',(6*306,((len(ims)+5)//6)*690),'#999')
+for k,i in enumerate(ims): w.paste(i,(k%6*306,k//6*690))
+b=io.BytesIO(); w.save(b,'JPEG',quality=60)
+for l in textwrap.wrap(base64.b64encode(b.getvalue()).decode(),3000): print('IMG64 '+l)
+PY
 exit $FAIL
