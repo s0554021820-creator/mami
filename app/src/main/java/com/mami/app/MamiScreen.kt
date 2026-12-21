@@ -1129,13 +1129,16 @@ fun MamiScreen() {
         // זיכרון שיחה חכם: אם השיחה ארוכה מחלון ההיסטוריה, מוסיפים תקציר
         // דחוס של ההודעות הישנות כעובדת-הקשר (לא נשמר לצמיתות) כדי שמאמי "תזכור".
         val factsNow = run {
+            // שליפה חכמה: כשהזיכרון גדול, מזריקים את עובדות הליבה + הרלוונטיות לשאלה
+            // במקום הכל, כדי שההנחיה תישאר ממוקדת וזולה.
+            val base = if (facts.size > 30) Memory.selectRelevant(facts, ask, 28) else facts
             val older = messages.dropLast(20)
             if (older.size >= 4) {
                 val gist = older.takeLast(60).joinToString(" | ") {
                     (if (it.fromUser) "משתמש: " else "מאמי: ") + it.text.replace("\n", " ").take(100)
                 }.take(1800)
-                facts + ("תקציר השיחה הקודמת (להקשר בלבד): " + gist)
-            } else facts
+                base + ("תקציר השיחה הקודמת (להקשר בלבד): " + gist)
+            } else base
         }
         val skillsNow = skillsFor(skills, ask) +
             SocialAgent.promptBlock(prefs).let { if (it.isNotBlank()) "\n" + it else "" }

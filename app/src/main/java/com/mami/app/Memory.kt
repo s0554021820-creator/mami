@@ -28,36 +28,78 @@ object Memory {
     const val AUTO_THRESHOLD = 18
     const val AUTO_STEP = 8
 
-    // מחלץ את תגית הקטגוריה משורת-עובדה. מחזיר (קטגוריה, טקסט נקי).
-    fun splitTag(fact: String): Pair<String, String> {
-        val m = Regex("^\\s*\\[([^\\]]{1,30})\\]\\s*(.*)$").find(fact)
+    // מפענח שורת-עובדה לתגית: קטגוריה, חשיבות (1-5, ברירת מחדל 3) וטקסט נקי.
+    // פורמט התגית: "[קטגוריה|חשיבות] טקסט", למשל "[אישי|5] גר בחיפה". גם בלי
+    // חשיבות ("[אישי] ...") או בלי תגית בכלל (עובדות ישנות) - נתמך.
+    fun parse(fact: String): Triple<String, Int, String> {
+        val m = Regex("^\\s*\\[([^\\]]{1,40})\\]\\s*(.*)$").find(fact)
         if (m != null) {
-            val tag = m.groupValues[1].trim()
-            val body = m.groupValues[2].trim()
+            var tag = m.groupValues[1].trim()
+            var imp = 3
+            val pipe = tag.indexOf('|')
+            if (pipe >= 0) {
+                imp = tag.substring(pipe + 1).trim().toIntOrNull()?.coerceIn(1, 5) ?: 3
+                tag = tag.substring(0, pipe).trim()
+            }
             val cat = CATEGORIES.firstOrNull { it == tag }
                 ?: CATEGORIES.firstOrNull { tag.contains(it) || it.contains(tag) }
                 ?: "אחר"
-            return cat to body
+            return Triple(cat, imp, m.groupValues[2].trim())
         }
-        return "אחר" to fact.trim()
+        return Triple("אחר", 3, fact.trim())
+    }
+
+    // מחלץ את תגית הקטגוריה משורת-עובדה. מחזיר (קטגוריה, טקסט נקי).
+    fun splitTag(fact: String): Pair<String, String> {
+        val p = parse(fact)
+        return p.first to p.third
+    }
+
+    fun importance(fact: String): Int = parse(fact).second
+
+    private fun tokens(s: String): List<String> =
+        s.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").split(" ").filter { it.length >= 2 }
+
+    // שליפה חכמה: כשהזיכרון גדול, במקום להזריק הכל - מחזיר את עובדות הליבה
+    // (חשיבות 4-5, שחייבים לדעת תמיד) ועוד את העובדות הרלוונטיות ביותר לשאלה
+    // הנוכחית, עד maxCount. שומר על סדר הופעה מקורי לקריאוּת.
+    fun selectRelevant(facts: List<String>, query: String, maxCount: Int): List<String> {
+        if (facts.size <= maxCount) return facts
+        val qTokens = tokens(query)
+        val core = facts.filter { importance(it) >= 4 }
+        if (core.size >= maxCount) return core
+        val rest = facts.filter { importance(it) < 4 }
+        val scored = rest.map { f ->
+            val ft = tokens(parse(f).third)
+            val overlap = qTokens.count { qt -> ft.any { it == qt || it.contains(qt) || qt.contains(it) } }
+            f to (overlap * 10 + importance(f))
+        }.sortedByDescending { it.second }
+        val picked = LinkedHashSet<String>(core)
+        for ((f, _) in scored) {
+            if (picked.size >= maxCount) break
+            picked.add(f)
+        }
+        return facts.filter { it in picked }
     }
 
     // בונה את בלוק הפרופיל שמוזרק להנחיית המערכת - מקובץ לפי קטגוריה כדי שה-AI
     // יקרא פרופיל אמיתי ולא רשימה אחת ארוכה.
     fun groupedProfile(facts: List<String>): String {
         if (facts.isEmpty()) return ""
-        val byCat = LinkedHashMap<String, MutableList<String>>()
+        val byCat = LinkedHashMap<String, MutableList<Pair<Int, String>>>()
         for (f in facts) {
             if (f.isBlank()) continue
-            val (cat, body) = splitTag(f)
+            val (cat, imp, body) = parse(f)
             if (body.isBlank()) continue
-            byCat.getOrPut(cat) { ArrayList() }.add(body)
+            byCat.getOrPut(cat) { ArrayList() }.add(imp to body)
         }
         val sb = StringBuilder()
         for (cat in CATEGORIES) {
             val items = byCat[cat] ?: continue
             if (items.isEmpty()) continue
-            sb.append("• ").append(cat).append(": ").append(items.joinToString("; ")).append("\n")
+            // בתוך הקטגוריה: החשוב קודם
+            val ordered = items.sortedByDescending { it.first }.map { it.second }
+            sb.append("• ").append(cat).append(": ").append(ordered.joinToString("; ")).append("\n")
         }
         return sb.toString().trimEnd()
     }
@@ -80,10 +122,11 @@ object Memory {
         sb.append("- אם שתי עובדות סותרות (למשל שני מקומות מגורים) - שמור את המאוחרת/העדכנית וזרוק את הישנה.\n")
         sb.append("- זרוק דברים חד-פעמיים, זמניים או לא חשובים (מה אכל היום, בדיחה, שאלה חולפת).\n")
         sb.append("- שמור עובדות קבועות שחשובות להכיר את המשתמש: מי הוא, אנשים קרובים, העדפות, סגנון שהוא אוהב, שגרה, מטרות, מגבלות.\n")
-        sb.append("- כל שורה קצרה ועובדתית, ומתחילה בתגית קטגוריה אחת בדיוק מתוך: ").append(cats).append(".\n")
+        sb.append("- כל שורה קצרה ועובדתית, ומתחילה בתגית בפורמט [קטגוריה|חשיבות], כאשר הקטגוריה היא אחת בדיוק מתוך: ").append(cats).append(".\n")
+        sb.append("- חשיבות היא מספר 1-5: 5 = מידע ליבה שחייבים לדעת תמיד (שם, בן/בת זוג וילדים, עיסוק, מגבלה קריטית); 3 = העדפה או הרגל רגיל; 1 = פרט שולי. דרג בכנות.\n")
         sb.append("- עד 45 שורות. אל תמציא דברים שלא נאמרו.\n")
         sb.append("- החזר אך ורק מערך JSON של מחרוזות, בלי טקסט נוסף. לדוגמה:\n")
-        sb.append("[\"[אישי] גר בחיפה\", \"[העדפות] אוהב תשובות קצרות וישירות\", \"[משפחה ואנשים] הודיה - בת הזוג\"]")
+        sb.append("[\"[אישי|5] גר בחיפה\", \"[העדפות|3] אוהב תשובות קצרות וישירות\", \"[משפחה ואנשים|5] הודיה - בת הזוג\"]")
         return sb.toString()
     }
 
