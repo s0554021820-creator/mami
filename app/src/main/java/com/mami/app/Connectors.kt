@@ -252,6 +252,75 @@ fun calendarUpcomingEvents(token: String, maxResults: Int = 10): List<CalendarEv
     }
 }
 
+// זמנים תפוסים ביומן בטווח נתון (freeBusy API) - מוחזרים כזוגות (התחלה, סיום)
+// במילישניות. משמש לחישוב חלונות פנויים לקביעת פגישות.
+fun calendarFreeBusy(token: String, timeMinIso: String, timeMaxIso: String): List<Pair<Long, Long>> {
+    val reqBody = JSONObject()
+        .put("timeMin", timeMinIso)
+        .put("timeMax", timeMaxIso)
+        .put("items", JSONArray().put(JSONObject().put("id", "primary")))
+        .toString()
+    val conn = URL("https://www.googleapis.com/calendar/v3/freeBusy").openConnection() as HttpURLConnection
+    return try {
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        conn.outputStream.use { it.write(reqBody.toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) return emptyList()
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        val busy = JSONObject(body).optJSONObject("calendars")
+            ?.optJSONObject("primary")?.optJSONArray("busy") ?: JSONArray()
+        val out = ArrayList<Pair<Long, Long>>()
+        for (i in 0 until busy.length()) {
+            val o = busy.getJSONObject(i)
+            try {
+                val s = java.time.OffsetDateTime.parse(o.getString("start")).toInstant().toEpochMilli()
+                val e = java.time.OffsetDateTime.parse(o.getString("end")).toInstant().toEpochMilli()
+                out.add(s to e)
+            } catch (e: Exception) {}
+        }
+        out.sortedBy { it.first }
+    } catch (e: Exception) {
+        emptyList()
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// מחשב חלונות פנויים בתוך חלון עבודה, בהינתן טווחי זמן תפוסים. מחזיר רשימת
+// מחרוזות "HH:mm–HH:mm" של חלונות שאורכם לפחות durationMin דקות.
+fun computeFreeSlots(
+    windowStart: Long, windowEnd: Long,
+    busy: List<Pair<Long, Long>>, durationMin: Int, zone: java.time.ZoneId
+): List<String> {
+    val durMs = durationMin * 60_000L
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+    fun range(s: Long, e: Long): String =
+        java.time.Instant.ofEpochMilli(s).atZone(zone).format(fmt) + "–" +
+        java.time.Instant.ofEpochMilli(e).atZone(zone).format(fmt)
+    // איחוד טווחים תפוסים חופפים
+    val merged = ArrayList<Pair<Long, Long>>()
+    for (b in busy.sortedBy { it.first }) {
+        if (merged.isNotEmpty() && b.first <= merged.last().second) {
+            val last = merged.removeAt(merged.size - 1)
+            merged.add(last.first to maxOf(last.second, b.second))
+        } else merged.add(b)
+    }
+    val out = ArrayList<String>()
+    var cursor = windowStart
+    for (b in merged) {
+        val bs = b.first.coerceAtLeast(windowStart)
+        val be = b.second.coerceAtMost(windowEnd)
+        if (bs > cursor && bs - cursor >= durMs) out.add(range(cursor, bs))
+        if (be > cursor) cursor = be
+    }
+    if (windowEnd - cursor >= durMs) out.add(range(cursor, windowEnd))
+    return out
+}
+
 data class GmailMessageEntry(val id: String, val snippet: String, val subject: String, val from: String)
 
 fun gmailRecentMessages(token: String, query: String = "", maxResults: Int = 8): List<GmailMessageEntry> {

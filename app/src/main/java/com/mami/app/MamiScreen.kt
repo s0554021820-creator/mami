@@ -1458,6 +1458,60 @@ fun MamiScreen() {
                             }
                         }
                     }
+                    "find_subscriptions" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת לגוגל מייל. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, GMAIL_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר לגוגל מייל כרגע.")
+                            } else {
+                                val q = "newer_than:180d (subscription OR renewal OR \"auto-renew\" OR receipt OR invoice OR billing OR מנוי OR חידוש OR חשבונית OR \"חיוב חודשי\" OR \"תשלום חודשי\")"
+                                val msgs = gmailRecentMessages(token, q, 20)
+                                if (msgs.isEmpty()) {
+                                    extras.add("לא מצאתי מיילים שנראים כמו מנויים או חיובים חוזרים.")
+                                } else {
+                                    val raw = msgs.joinToString("\n") { "• מאת: " + it.from + " | נושא: " + it.subject + " | " + it.snippet.take(120) }
+                                    extras.add("מיילים שעשויים להעיד על מנויים/חיובים חוזרים. נתח אותם לרשימת מנויים: שם השירות, סכום אם מופיע, ותדירות אם ניתן להסיק. אחד כפילויות מאותו שירות, והתעלם מדיוור שיווקי שאינו מנוי בתשלום:\n" + raw)
+                                }
+                            }
+                        }
+                    }
+                    "free_slots" -> {
+                        val acc = googleSignedInAccount(context)
+                        if (acc == null) {
+                            extras.add("אני לא מחוברת ליומן גוגל. אפשר להתחבר דרך ההגדרות, בחלק \"מחברים\".")
+                        } else {
+                            val token = googleAccessToken(context, acc, CALENDAR_SCOPE)
+                            if (token == null) {
+                                extras.add("לא הצלחתי להתחבר ליומן גוגל כרגע.")
+                            } else {
+                                val zone = java.time.ZoneId.systemDefault()
+                                val day = try {
+                                    if (act.day.isNotBlank()) java.time.LocalDate.parse(act.day) else java.time.LocalDate.now()
+                                } catch (e: Exception) { java.time.LocalDate.now() }
+                                val durationMin = act.text.trim().toIntOrNull()?.coerceIn(15, 480) ?: 60
+                                val winStart = day.atTime(8, 0).atZone(zone)
+                                val winEnd = day.atTime(20, 0).atZone(zone)
+                                val busy = calendarFreeBusy(
+                                    token,
+                                    winStart.toOffsetDateTime().toString(),
+                                    winEnd.toOffsetDateTime().toString()
+                                )
+                                val gaps = computeFreeSlots(
+                                    winStart.toInstant().toEpochMilli(),
+                                    winEnd.toInstant().toEpochMilli(),
+                                    busy, durationMin, zone
+                                )
+                                extras.add(
+                                    if (gaps.isEmpty()) "אין חלון פנוי של $durationMin דק' ב-$day בין 08:00 ל-20:00."
+                                    else "חלונות פנויים ל-$day (לפחות $durationMin דק'):\n" + gaps.joinToString("\n") { "• $it" } +
+                                        "\nאם המשתמש בוחר זמן, אפשר לקבוע פגישה עם calendar_add."
+                                )
+                            }
+                        }
+                    }
                     "contacts_search_google" -> {
                         val acc = googleSignedInAccount(context)
                         if (acc == null) {
