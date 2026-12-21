@@ -68,8 +68,12 @@ export default {
       // בנוסף לתקרה לפי מכשיר יש תקרה לפי IP, כי את מזהה המכשיר אפשר להחליף בכל בקשה.
       const ip = req.headers.get("CF-Connecting-IP") || "noip";
       const dev = deviceId(req);
-      const devOk = dev ? await allowRate(env, "dev:" + dev, 800) : true;
-      const ipOk = await allowRate(env, "ip:" + ip, 2000);
+      // שתי הבדיקות במקביל, והכתיבה שלהן מחוץ למסלול התגובה (ctx.waitUntil),
+      // כדי לא להוסיף זמן המתנה לכל בקשת צ'אט.
+      const [devOk, ipOk] = await Promise.all([
+        dev ? allowRate(env, "dev:" + dev, 800, ctx) : Promise.resolve(true),
+        allowRate(env, "ip:" + ip, 2000, ctx),
+      ]);
       if (!devOk || !ipOk) {
         return json(env, { ok: false, error: "rate_limited", say: "הגעת למכסת הבקשות להיום. נסה שוב מחר 🙏" }, 429);
       }
