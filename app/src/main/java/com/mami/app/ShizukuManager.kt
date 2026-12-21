@@ -159,6 +159,26 @@ object ShizukuManager {
         return runShell("settings put $ns $safeKey $safeVal").first == 0
     }
 
+    // הדלקת שירות הנגישות של מאמי אוטומטית - הצעד היחיד שאנדרואיד מחייב לעשות ידנית
+    // בהגדרות. עם Shizuku (או אחרי grantSelfPower) ה-shell רשאי לכתוב ל-secure settings,
+    // אז אפשר להוסיף את מאמי לרשימת שירותי הנגישות הפעילים בלי שהמשתמש ייכנס להגדרות.
+    // מוסיף (לא דורס) כדי לא לכבות שירותי נגישות אחרים שכבר פעילים.
+    fun enableAccessibility(context: Context): Boolean {
+        if (!hasPermission()) return false
+        val comp = context.packageName + "/" + context.packageName + ".MamiAccessibilityService"
+        val (code, cur) = runShell("settings get secure enabled_accessibility_services")
+        val existing = cur.trim().let { if (it == "null" || it.isBlank()) "" else it }
+        val already = existing.split(":").any { it.trim() == comp }
+        val newVal = when {
+            already -> existing
+            existing.isBlank() -> comp
+            else -> "$existing:$comp"
+        }
+        val r1 = runShell("settings put secure enabled_accessibility_services '$newVal'")
+        val r2 = runShell("settings put secure accessibility_enabled 1")
+        return r1.first == 0 && r2.first == 0
+    }
+
     // לחיצת מקש-מערכת (לשימוש כשירות הנגישות כבוי אבל Shizuku פעיל).
     fun key(code: Int): Boolean = runShell("input keyevent $code").first == 0
     fun back(): Boolean = key(4)

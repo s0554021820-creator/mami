@@ -4484,26 +4484,65 @@ fun MamiScreen() {
                         color = SubColor, fontSize = 12.sp
                     )
                     Spacer(Modifier.height(10.dp))
-                    val waSearchReady = PermHealth.accessibilityOk(context)
+                    var accTick by remember { mutableStateOf(0) }
+                    var shizukuBusy by remember { mutableStateOf(false) }
+                    val waSearchReady = run { accTick; PermHealth.accessibilityOk(context) }
                     if (waSearchReady) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("✅", fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
                             Text("מוכן לשימוש — פשוט תבקשי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
                     } else {
-                        Button(
-                            onClick = { PermHealth.openAccessibility(context) },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
-                        ) {
-                            Text("הפעלה בלחיצה אחת", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        // אם Shizuku מאושר - מאמי מדליקה את שירות הנגישות לבד, בלי להיכנס
+                        // להגדרות בכלל. זו ההפעלה "בלחיצה אחת" האמיתית (כמו מאחורי המסך אצל מיוז).
+                        val shizukuReady = run { accTick; ShizukuManager.hasPermission() }
+                        if (shizukuReady) {
+                            Button(
+                                onClick = {
+                                    if (shizukuBusy) return@Button
+                                    shizukuBusy = true
+                                    Thread {
+                                        val ok = try { ShizukuManager.enableAccessibility(context) } catch (_: Throwable) { false }
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                            shizukuBusy = false
+                                            accTick++
+                                            if (!ok) PermHealth.openAccessibility(context)
+                                        }
+                                    }.start()
+                                },
+                                enabled = !shizukuBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
+                            ) {
+                                Text(if (shizukuBusy) "מפעילה..." else "הפעלה אוטומטית (ללא הגדרות)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Shizuku מאושר — אני מדליקה את שירות הנגישות של מאמי לבד, בלי שתיכנסי להגדרות. " +
+                                "אם משהו לא יעבוד, הכפתור יפתח את ההגדרות כגיבוי.",
+                                color = AccentColor, fontSize = 12.sp
+                            )
+                        } else {
+                            Button(
+                                onClick = { PermHealth.openAccessibility(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
+                            ) {
+                                Text("הפעלה בלחיצה אחת", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "הכפתור פותח הגדרות → נגישות. הדליקי שם את \"מאמי\" פעם אחת — " +
+                                "ומעכשיו החיפוש והשליחה עובדים בלחיצה/אמירה אחת, בכל פעם.",
+                                color = SubColor, fontSize = 12.sp
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "רוצה בלי להיכנס להגדרות בכלל? התקיני את האפליקציה Shizuku והפעילי אותה, " +
+                                "ואז תגידי לי \"הפעל שיזוקו\" — מאז אני מדליקה את הנגישות לבד.",
+                                color = SubColor, fontSize = 11.sp
+                            )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "הכפתור פותח הגדרות → נגישות. הדליקי שם את \"מאמי\" פעם אחת — " +
-                            "ומעכשיו החיפוש והשליחה עובדים בלחיצה/אמירה אחת, בכל פעם.",
-                            color = SubColor, fontSize = 12.sp
-                        )
                     }
 
                     // ============ סוכן וואטסאפ אוטונומי ============
