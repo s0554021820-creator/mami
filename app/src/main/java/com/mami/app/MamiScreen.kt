@@ -584,6 +584,8 @@ fun MamiScreen() {
     var socialRules by remember { mutableStateOf(SocialAgent.rules(prefs)) }
     var proactiveOn by remember { mutableStateOf(isProactiveOn(prefs)) }
     var proactiveTimeInput by remember { mutableStateOf(proactiveTime(prefs)) }
+    var proactiveSuggOn by remember { mutableStateOf(Proactive.isOn(prefs)) }
+    var proactiveSuggestions by remember { mutableStateOf(Proactive.cached(prefs)) }
     var agentMode by remember { mutableStateOf(prefs.getBoolean("agent_mode", true)) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
     var attachedFile by remember { mutableStateOf<File?>(null) }
@@ -3488,6 +3490,36 @@ fun MamiScreen() {
         if (last >= 0) listState.animateScrollToItem(last)
     }
 
+    // יצירת הצעות יזומות ברקע (עם קירור) כשהמשתמש הפעיל את התכונה.
+    LaunchedEffect(proactiveSuggOn) {
+        if (proactiveSuggOn && Proactive.shouldRefresh(prefs)) {
+            val url = effectiveServerUrl(prefs)
+            val token = effectiveServerToken(prefs)
+            val dev = stableDeviceId(prefs)
+            val profile = Memory.groupedProfile(facts)
+            val hasGoogle = googleSignedInAccount(context) != null
+            if (url.isNotBlank() && (profile.isNotBlank() || hasGoogle)) {
+                Thread {
+                    val cal = try {
+                        val acc = googleSignedInAccount(context)
+                        val t = if (acc != null) googleAccessToken(context, acc, CALENDAR_SCOPE) else null
+                        if (t != null) calendarUpcomingEvents(t, 5).joinToString("\n") { "• " + it.summary + " — " + it.start } else ""
+                    } catch (e: Exception) { "" }
+                    val timeStr = java.text.SimpleDateFormat("EEEE HH:mm", java.util.Locale("he", "IL")).format(java.util.Date())
+                    val msgs = org.json.JSONArray()
+                        .put(org.json.JSONObject().put("role", "system").put("content", Proactive.instruction(profile, cal, timeStr)))
+                        .put(org.json.JSONObject().put("role", "user").put("content", "הצע עכשיו. החזר רק את מערך ה-JSON."))
+                    val raw = serverChat(url, token, msgs, 512, dev)
+                    val list = if (raw != null) Proactive.parse(raw) else emptyList()
+                    if (list.isNotEmpty()) {
+                        Proactive.saveCache(prefs, list)
+                        mainHandler.post { proactiveSuggestions = list }
+                    }
+                }.start()
+            }
+        }
+    }
+
     BackHandler(enabled = showSettings) { if (settingsCat != null) settingsCat = null else showSettings = false }
 
     // מאגר דוגמאות מגוון שמראה את היכולות של מאמי. בכל כניסה למסך הבית נבחרות
@@ -3512,8 +3544,9 @@ fun MamiScreen() {
         "תסכמי לי את מה שמופיע על המסך",
         "תכתבי לי רשימת קניות לשבת"
     )
-    // מסך פתיחה נקי: בלי כפתורי קיצור/הצעות. משאירים רק את שורת הקלט עם ה-"+".
-    val suggestions = emptyList<String>()
+    // מסך פתיחה נקי כברירת מחדל. כשהמשתמש הפעיל "הצעות יזומות" - מציגים צ'יפים
+    // אישיים שנוצרו מהפרופיל/היומן/השעה (לא הצעות כלליות).
+    val suggestions = if (proactiveSuggOn) proactiveSuggestions else emptyList()
 
     val inPip = MainActivity.pip && holder.player != null
 
@@ -4664,6 +4697,17 @@ fun MamiScreen() {
                             }
                         }) { Text("שמור שעה") }
                     }
+
+                    Spacer(Modifier.height(12.dp))
+                    SettingsSwitch("הצעות יזומות על מסך הפתיחה", proactiveSuggOn) {
+                        proactiveSuggOn = it
+                        Proactive.setOn(prefs, it)
+                        if (!it) proactiveSuggestions = emptyList()
+                    }
+                    Text(
+                        "כשמופעל, מאמי מנתחת את הפרופיל, היומן והשעה ומציעה 2-3 פעולות שאולי תרצה עכשיו — כצ'יפים ללחיצה אחת במסך הפתיחה. מתרעננות ברקע. כבוי = מסך פתיחה נקי.",
+                        color = SubColor, fontSize = 11.sp
+                    )
                     // ============ סוף עדכון בוקר יזום ============
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
