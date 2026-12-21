@@ -30,6 +30,8 @@ object Updater {
         val last = prefs.getLong("last_update_check", 0L)
         val now = System.currentTimeMillis()
         if (!force && now - last < CHECK_INTERVAL_MS) return
+        // לא קופצים מעל מסך הפתיחה בהפעלה הראשונה, וגם לא בבנייה מקומית/בדיקה (מספר בנייה 0).
+        if (!force && (!prefs.getBoolean("onboarded", false) || BuildConfig.BUILD_NUMBER == 0)) return
         Thread {
             val info = fetchLatest() ?: return@Thread
             prefs.edit().putLong("last_update_check", now).apply()

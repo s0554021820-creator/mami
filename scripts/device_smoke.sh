@@ -16,6 +16,9 @@ for n in re.findall(r'<node[^>]*>',s):
 PY
 ); if [ -n "${X:-}" ]; then adb shell input tap "$X" "$Y"; else echo "FAIL tap $1"; FAIL=1; fi; }
 
+# הסביבה של האמולטור איטית: מחכים שתסיים לעלות, ומסתירים חלונות "לא מגיב" של המערכת.
+for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+adb shell settings put global hide_error_dialogs 1; sleep 25
 adb install -r -t app-debug.apk || exit 1
 adb logcat -c
 adb shell am start -W -n $P/.MainActivity; sleep 6
@@ -30,13 +33,16 @@ adb shell input keyevent BACK; sleep 1
 shot home2; tap "הגדרות"; sleep 2; shot settings; has 'text="הגדרות"' "settings open"
 adb shell input keyevent BACK; sleep 1
 
-adb shell cmd role add-role-holder android.app.role.ASSISTANT $P || adb shell cmd role add-role-holder --user 0 android.app.role.ASSISTANT $P 0
+for i in 1 2 3; do
+  adb shell cmd role add-role-holder android.app.role.ASSISTANT $P 2>&1 | head -2
+  sleep 3; adb shell settings get secure voice_interaction_service | grep -q mami && break
+done
 adb shell settings put secure assist_structure_enabled 1; adb shell settings put secure assist_screenshot_enabled 1
 sleep 3
 echo "assistant: $(adb shell settings get secure voice_interaction_service)"; echo "recognizer: $(adb shell settings get secure voice_recognition_service)"
 adb shell am force-stop $P
 adb shell am start -W -a android.settings.DISPLAY_SETTINGS; sleep 3
-echo "show: $(adb shell cmd voiceinteraction show 2>&1 | head -3)"; sleep 3
+adb shell input keyevent KEYCODE_ASSIST; sleep 3
 shot assist-listening; has "תרגום המסך" "assistant sheet opens"; hasnt "לא שמעתי" "no instant 'did not hear'"
 sleep 7; shot assist-after-silence; has "תרגום המסך" "sheet still open after silence"; hasnt "לא שמעתי" "no scolding after silence"
 tap "סיכום המסך"; sleep 5; shot assist-summary
