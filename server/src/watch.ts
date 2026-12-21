@@ -1,6 +1,7 @@
 import { Env } from "./env";
 import { hasDb } from "./db";
 import { notifyDevice } from "./telegram";
+import { logAudit } from "./audit";
 
 // ============================================================================
 // מעקבים בענן: "המחשב של מאמי שעובד בלעדיך". השרת בודק כתובות אתרים לפי ה-cron
@@ -64,6 +65,11 @@ export async function addWatch(env: Env, device: string, w: Partial<Watch>): Pro
     (w.note || "").slice(0, 200)
   ).run();
   const row = await env.MAMI_DB!.prepare("SELECT * FROM watches WHERE id=?").bind(id).first<Watch>();
+  await logAudit(env, device, {
+    connector: "watch", op: "watch.register", risk: "public_read",
+    decision: "allow", status: "success", ran_on: "cloud",
+    detail: `${kind} · ${(w.note || url).slice(0, 80)}`,
+  });
   return row || null;
 }
 
@@ -202,6 +208,11 @@ async function checkOne(env: Env, w: Watch): Promise<void> {
         w.url + "\n\n" +
         "תפסתי את הרגע. פתחי את מאמי כדי שאכין את הצעד הבא (הקנייה/הפעולה תמיד באישור שלך).";
       await notifyDevice(env, w.device, msg);
+      await logAudit(env, w.device, {
+        connector: "watch", op: "watch.hit", risk: "public_read",
+        decision: "allow", status: "success", ran_on: "cloud",
+        detail: `${(title).slice(0, 80)} — ${ev.detail}`,
+      });
     } else {
       await env.MAMI_DB!.prepare("UPDATE watches SET last_value=?, checks=checks+1, checked_at=? WHERE id=?")
         .bind(ev.value, now, w.id).run();

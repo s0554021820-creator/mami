@@ -4367,6 +4367,69 @@ fun MamiScreen() {
                     }
                     Spacer(Modifier.height(8.dp))
 
+                    // ============ שובל ביקורת: "מה מאמי עשתה בשבילי" ============
+                    SectionTitle("מה מאמי עשתה בשבילי")
+                    Text(
+                        "יומן שקוף של כל פעולה שמאמי ביצעה או ניסתה בענן (מעקבים, בדיקות ועוד) — " +
+                        "בלי שום סוד. אפשר למחוק את ההיסטוריה בכל רגע.",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    var auditItems by remember { mutableStateOf<List<org.json.JSONObject>?>(null) }
+                    var auditTick by remember { mutableStateOf(0) }
+                    LaunchedEffect(auditTick) {
+                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                        Thread {
+                            val items = serverAuditList(u, t, d, 50)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { auditItems = items }
+                        }.start()
+                    }
+                    when (val ai = auditItems) {
+                        null -> Text("טוען...", color = SubColor, fontSize = 12.sp)
+                        else -> if (ai.isEmpty()) {
+                            Text("אין עדיין פעולות ביומן.", color = SubColor, fontSize = 12.sp)
+                        } else {
+                            val fmt = remember { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale("he")) }
+                            for (e in ai.take(40)) {
+                                val ts = e.optLong("ts", 0L)
+                                val op = e.optString("op")
+                                val opHe = when (op) {
+                                    "watch.register" -> "פתחתי מעקב"
+                                    "watch.hit" -> "מעקב הופעל"
+                                    else -> op.ifBlank { e.optString("connector") }
+                                }
+                                val detail = e.optString("detail")
+                                val status = e.optString("status")
+                                val mark = when (status) {
+                                    "success" -> "✓"
+                                    "failed" -> "✗"
+                                    "awaiting_approval" -> "⏳"
+                                    "denied" -> "⛔"
+                                    else -> "•"
+                                }
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                    Text(mark + " ", color = AccentColor, fontSize = 13.sp)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(opHe + (if (detail.isNotBlank()) " — " + detail else ""), color = TextColor, fontSize = 13.sp)
+                                        if (ts > 0) Text(fmt.format(java.util.Date(ts)), color = SubColor, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Row {
+                                TextButton(onClick = { auditItems = null; auditTick++ }) { Text("רענן") }
+                                TextButton(onClick = {
+                                    val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                                    Thread {
+                                        serverAuditClear(u, t, d)
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post { auditItems = null; auditTick++ }
+                                    }.start()
+                                }) { Text("נקה היסטוריה", color = AccentColor) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+
                     SectionTitle("מחברים")
                     Text(
                         "חברי את החשבונות שלך ומאמי תוכל לפעול בהם ממש כמו המחברים של Claude — בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי ממאמי בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",

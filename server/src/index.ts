@@ -12,6 +12,7 @@ import {
 import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
 import { watchesForDevice, addWatch, removeWatch, runWatches, Watch } from "./watch";
+import { auditList, auditClear } from "./audit";
 
 // ========================================================================
 // ה-Worker הראשי של מאמי. נקודות קצה:
@@ -132,6 +133,22 @@ export default {
         if (!b || !b.id) return json(env, { ok: false, error: "need id" }, 400);
         const ok = await removeWatch(env, dev, b.id);
         return json(env, { ok });
+      }
+      return json(env, { ok: false, error: "not found" }, 404);
+    }
+
+    // ================= שובל ביקורת (AuditTrail): "מה מאמי עשתה בשבילי" =================
+    if (path.startsWith("/audit/")) {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      if (!hasDb(env)) return json(env, { ok: false, error: "db_unavailable" }, 503);
+      if (path === "/audit/list" && req.method === "GET") {
+        const limit = parseInt(url.searchParams.get("limit") || "50", 10);
+        return json(env, { ok: true, entries: await auditList(env, dev, limit) });
+      }
+      if (path === "/audit/clear" && req.method === "POST") {
+        const n = await auditClear(env, dev);
+        return json(env, { ok: true, removed: n });
       }
       return json(env, { ok: false, error: "not found" }, 404);
     }

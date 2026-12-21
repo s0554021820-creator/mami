@@ -305,6 +305,50 @@ fun serverWatchIds(serverUrl: String, appToken: String, deviceId: String): List<
     }
 }
 
+// ================= שובל ביקורת (AuditTrail) =================
+// מחזיר רשימת רשומות ביקורת (ts, connector, op, risk, status, detail) כטקסט מובנה,
+// או null בכישלון. משמש את מסך "מה מאמי עשתה בשבילי".
+fun serverAuditList(serverUrl: String, appToken: String, deviceId: String, limit: Int = 50): List<JSONObject>? {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return null
+    return try {
+        val conn = URL("$base/audit/list?limit=$limit").openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        if (conn.responseCode !in 200..299) return null
+        val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        if (!o.optBoolean("ok", false)) return null
+        val arr = o.optJSONArray("entries") ?: JSONArray()
+        (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+// מוחק את כל שובל הביקורת של המכשיר. מחזיר true אם הצליח.
+fun serverAuditClear(serverUrl: String, appToken: String, deviceId: String): Boolean {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return false
+    return try {
+        val conn = URL("$base/audit/clear").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        conn.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) return false
+        JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optBoolean("ok", false)
+    } catch (e: Exception) {
+        false
+    }
+}
+
 // בדיקת חיבור לשרת. מחזיר true אם /health עונה תקין.
 fun serverHealth(serverUrl: String): Boolean {
     val base = normBase(serverUrl)
