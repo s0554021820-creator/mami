@@ -4269,6 +4269,37 @@ fun MamiScreen() {
                         prefs.edit().putBoolean("auto_whatsapp_direct", it).apply()
                     }
 
+                    // ============ חיפוש ושליחה בוואטסאפ (בלחיצה אחת) ============
+                    SectionTitle("חיפוש ושליחה בוואטסאפ")
+                    Text(
+                        "תגידי לי \"תמצאי את הודיה ותכתבי לה שאני בדרך\" — מאמי פותחת וואטסאפ, " +
+                        "מחפשת את איש הקשר לפי השם (גם אם לא שמור במספר), מכינה את ההודעה, " +
+                        "ואם תרצי גם שולחת. הכל על המסך שלך, רק כשאת מבקשת.",
+                        color = SubColor, fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    val waSearchReady = PermHealth.accessibilityOk(context)
+                    if (waSearchReady) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("✅", fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
+                            Text("מוכן לשימוש — פשוט תבקשי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    } else {
+                        Button(
+                            onClick = { PermHealth.openAccessibility(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
+                        ) {
+                            Text("הפעלה בלחיצה אחת", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "הכפתור פותח הגדרות → נגישות. הדליקי שם את \"מאמי\" פעם אחת — " +
+                            "ומעכשיו החיפוש והשליחה עובדים בלחיצה/אמירה אחת, בכל פעם.",
+                            color = SubColor, fontSize = 12.sp
+                        )
+                    }
+
                     // ============ סוכן וואטסאפ אוטונומי ============
                     SectionTitle("סוכן וואטסאפ")
                     Text(
