@@ -4316,6 +4316,57 @@ fun MamiScreen() {
                     }
                     Spacer(Modifier.height(8.dp))
 
+                    // ============ מעקבים בענן ============
+                    SectionTitle("מעקבים בענן")
+                    Text(
+                        "מאמי עוקבת אחרי אתרים בענן — ימים שלמים, גם כשהטלפון כבוי — ומודיעה בטלגרם " +
+                        "כשמחיר יורד, מכירה נפתחת או מוצר חוזר למלאי. כדי לפתוח מעקב פשוט תגידי לי בצ'אט. " +
+                        "הקנייה עצמה תמיד נשארת באישור שלך.",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    var watchItems by remember { mutableStateOf<List<Triple<String, String, String>>?>(null) }
+                    var watchesTick by remember { mutableStateOf(0) }
+                    LaunchedEffect(watchesTick) {
+                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                        Thread {
+                            val items = serverWatchIds(u, t, d)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { watchItems = items }
+                        }.start()
+                    }
+                    when (val wi = watchItems) {
+                        null -> Text("טוען מעקבים...", color = SubColor, fontSize = 12.sp)
+                        else -> if (wi.isEmpty()) {
+                            Text(
+                                "אין מעקבים פעילים. תגידי לי למשל: \"תעקבי אחרי הדף הזה, וכשהמחיר יורד ל-200 תודיעי לי\".",
+                                color = SubColor, fontSize = 12.sp
+                            )
+                        } else {
+                            for (w in wi) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    val kindHeb = when (w.third) {
+                                        "price" -> "מחיר"
+                                        "gone" -> "חזרה למלאי"
+                                        else -> "טקסט"
+                                    }
+                                    Text(
+                                        w.second + "  ·  " + kindHeb,
+                                        color = TextColor, fontSize = 13.sp,
+                                        modifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                                    )
+                                    TextButton(onClick = {
+                                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                                        Thread {
+                                            serverWatchRemove(u, t, d, w.first)
+                                            android.os.Handler(android.os.Looper.getMainLooper()).post { watchesTick++ }
+                                        }.start()
+                                    }) { Text("הסר", color = AccentColor) }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+
                     SectionTitle("מחברים")
                     Text(
                         "חברי את החשבונות שלך ומאמי תוכל לפעול בהם ממש כמו המחברים של Claude — בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי ממאמי בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",
