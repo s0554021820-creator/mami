@@ -13,6 +13,7 @@ import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
 import { weather, news } from "./tools";
 import { watchesForDevice, addWatch, removeWatch, runWatches, Watch } from "./watch";
 import { auditList, auditClear } from "./audit";
+import { goalsForDevice, addGoal, approveGoal, cancelGoal, tickGoal, getGoal, runGoals } from "./goals";
 
 // ========================================================================
 // ה-Worker הראשי של מאמי. נקודות קצה:
@@ -133,6 +134,38 @@ export default {
         if (!b || !b.id) return json(env, { ok: false, error: "need id" }, 400);
         const ok = await removeWatch(env, dev, b.id);
         return json(env, { ok });
+      }
+      return json(env, { ok: false, error: "not found" }, 404);
+    }
+
+    // ================= משימות (TaskEngine + GoalsQueue) =================
+    if (path.startsWith("/goal/")) {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      if (!hasDb(env)) return json(env, { ok: false, error: "db_unavailable" }, 503);
+
+      if (path === "/goal/list" && req.method === "GET") {
+        return json(env, { ok: true, goals: await goalsForDevice(env, dev) });
+      }
+      if (path === "/goal/add" && req.method === "POST") {
+        const b = await readJson<{ title?: string; source?: string; steps?: any[] }>(req);
+        if (!b || !b.title || !Array.isArray(b.steps)) return json(env, { ok: false, error: "need title + steps" }, 400);
+        const g = await addGoal(env, dev, b.title, b.source || "chat", b.steps);
+        if (!g) return json(env, { ok: false, error: "rejected", say: "לא הצלחתי ליצור את המשימה (כותרת/צעדים לא תקינים)." }, 400);
+        await tickGoal(env, g);                 // מריץ מיד עד ALLOW/ASK_USER
+        const fresh = await getGoal(env, dev, g.id);
+        return json(env, { ok: true, goal: fresh || g });
+      }
+      if (path === "/goal/approve" && req.method === "POST") {
+        const b = await readJson<{ id?: string }>(req);
+        if (!b || !b.id) return json(env, { ok: false, error: "need id" }, 400);
+        const ok = await approveGoal(env, dev, b.id);
+        return json(env, { ok, goal: ok ? await getGoal(env, dev, b.id) : null });
+      }
+      if (path === "/goal/cancel" && req.method === "POST") {
+        const b = await readJson<{ id?: string }>(req);
+        if (!b || !b.id) return json(env, { ok: false, error: "need id" }, 400);
+        return json(env, { ok: await cancelGoal(env, dev, b.id) });
       }
       return json(env, { ok: false, error: "not found" }, 404);
     }
@@ -292,6 +325,13 @@ export default {
       await runWatches(env);
     } catch {
       // כשל במעקבים לא שובר את שאר ה-cron.
+    }
+
+    // מנוע המשימות: מקדם משימות רב-שלביות פעילות (עוצר ל-needs_approval כשצריך).
+    try {
+      await runGoals(env);
+    } catch {
+      // כשל במנוע המשימות לא שובר את שאר ה-cron.
     }
 
     const all = await listScheduled(env);

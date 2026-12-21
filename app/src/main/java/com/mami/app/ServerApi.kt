@@ -305,6 +305,85 @@ fun serverWatchIds(serverUrl: String, appToken: String, deviceId: String): List<
     }
 }
 
+// ================= משימות (TaskEngine + GoalsQueue) =================
+// יוצר משימה רב-שלבית. steps = מערך JSON של צעדים ({connector, op, args, risk}).
+// מחזיר (הצליח, הודעה). השרת מריץ מיד עד ALLOW/ASK_USER ומחזיר את המצב.
+fun serverGoalAdd(
+    serverUrl: String, appToken: String, deviceId: String,
+    title: String, source: String, stepsJson: JSONArray
+): Pair<Boolean, String> {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return false to "לא הוגדרה כתובת שרת"
+    return try {
+        val conn = URL("$base/goal/add").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 45000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        val body = JSONObject().put("title", title).put("source", source).put("steps", stepsJson)
+        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) {
+            val err = try { conn.errorStream?.bufferedReader()?.use { it.readText() } ?: "" } catch (e: Exception) { "" }
+            val say = try { JSONObject(err).optString("say", "") } catch (e: Exception) { "" }
+            return false to say.ifBlank { "השרת החזיר קוד " + conn.responseCode }
+        }
+        val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        if (!o.optBoolean("ok", false)) return false to o.optString("error", "שגיאה")
+        val g = o.optJSONObject("goal")
+        val status = g?.optString("status") ?: "queued"
+        val approval = g?.optString("approval") ?: ""
+        true to when (status) {
+            "needs_approval" -> "המשימה הוכנה ועוצרת לאישורך: " + approval
+            "completed" -> "המשימה הושלמה."
+            "waiting" -> "המשימה רצה ברקע, אעדכן כשיהיה חדש."
+            "failed" -> "המשימה נכשלה."
+            else -> "המשימה נוצרה ורצה ברקע."
+        }
+    } catch (e: Exception) {
+        false to ("לא ניתן להגיע לשרת (" + (e.message ?: "שגיאה") + ")")
+    }
+}
+
+fun serverGoalList(serverUrl: String, appToken: String, deviceId: String): List<JSONObject>? {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return null
+    return try {
+        val conn = URL("$base/goal/list").openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"; conn.connectTimeout = 15000; conn.readTimeout = 30000
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        if (conn.responseCode !in 200..299) return null
+        val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        if (!o.optBoolean("ok", false)) return null
+        val arr = o.optJSONArray("goals") ?: JSONArray()
+        (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+    } catch (e: Exception) { null }
+}
+
+private fun goalAction(serverUrl: String, appToken: String, deviceId: String, pathSeg: String, id: String): Boolean {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return false
+    return try {
+        val conn = URL("$base/goal/$pathSeg").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"; conn.connectTimeout = 15000; conn.readTimeout = 45000; conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        conn.outputStream.use { it.write(JSONObject().put("id", id).toString().toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode !in 200..299) return false
+        JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optBoolean("ok", false)
+    } catch (e: Exception) { false }
+}
+
+fun serverGoalApprove(serverUrl: String, appToken: String, deviceId: String, id: String): Boolean =
+    goalAction(serverUrl, appToken, deviceId, "approve", id)
+
+fun serverGoalCancel(serverUrl: String, appToken: String, deviceId: String, id: String): Boolean =
+    goalAction(serverUrl, appToken, deviceId, "cancel", id)
+
 // ================= שובל ביקורת (AuditTrail) =================
 // מחזיר רשימת רשומות ביקורת (ts, connector, op, risk, status, detail) כטקסט מובנה,
 // או null בכישלון. משמש את מסך "מה מאמי עשתה בשבילי".

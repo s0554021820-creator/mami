@@ -121,7 +121,7 @@ function extractPrice(text: string, keyword: string): number | null {
   return prices.reduce((min, p) => (p.v < min ? p.v : min), prices[0].v);
 }
 
-async function fetchText(url: string): Promise<string | null> {
+export async function fetchText(url: string): Promise<string | null> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {

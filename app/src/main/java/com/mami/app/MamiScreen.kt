@@ -1630,6 +1630,41 @@ fun MamiScreen() {
                             }
                         }
                     }
+                    // משימות רב-שלביות (TaskEngine): מאמי מבצעת עד תוצאה, עוצרת לאישור
+                    // לפני פעולה כספית/חיצונית. הצעדים רצים בענן גם כשהטלפון כבוי.
+                    "goal_create" -> {
+                        val url = effectiveServerUrl(prefs); val tok = effectiveServerToken(prefs); val dev = stableDeviceId(prefs)
+                        val title = act.query.ifBlank { act.contact }.trim()
+                        val steps = try { org.json.JSONArray(act.text.trim()) } catch (e: Exception) { null }
+                        when {
+                            title.isBlank() -> extras.add("לא קיבלתי כותרת למשימה.")
+                            steps == null || steps.length() == 0 -> extras.add("לא קיבלתי צעדים תקינים למשימה.")
+                            else -> {
+                                val (ok, msg) = serverGoalAdd(url, tok, dev, title, "chat", steps)
+                                extras.add(if (ok) msg else "לא הצלחתי ליצור את המשימה: $msg")
+                            }
+                        }
+                    }
+                    "goal_list" -> {
+                        val url = effectiveServerUrl(prefs); val tok = effectiveServerToken(prefs); val dev = stableDeviceId(prefs)
+                        val goals = serverGoalList(url, tok, dev)
+                        when {
+                            goals == null -> extras.add("לא הצלחתי לטעון את המשימות מהשרת.")
+                            goals.isEmpty() -> extras.add("אין משימות פעילות כרגע.")
+                            else -> extras.add("המשימות שלך:\n" + goals.joinToString("\n") {
+                                val st = when (it.optString("status")) {
+                                    "needs_approval" -> "ממתינה לאישורך"
+                                    "running", "queued" -> "רצה"
+                                    "waiting" -> "ממתינה"
+                                    "completed" -> "הושלמה"
+                                    "failed" -> "נכשלה"
+                                    "cancelled" -> "בוטלה"
+                                    else -> it.optString("status")
+                                }
+                                "• " + it.optString("title") + " — " + st
+                            })
+                        }
+                    }
                     "contacts_search_google" -> {
                         val acc = googleSignedInAccount(context)
                         if (acc == null) {
@@ -4363,6 +4398,74 @@ fun MamiScreen() {
                                     }) { Text("הסר", color = AccentColor) }
                                 }
                             }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+
+                    // ============ משימות (TaskEngine) ============
+                    SectionTitle("משימות")
+                    Text(
+                        "משימות רב-שלביות שמאמי מבצעת עד הסוף בענן. פעולה כספית/חיצונית עוצרת " +
+                        "כאן לאישורך לפני שהיא קורית.",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    var goalItems by remember { mutableStateOf<List<org.json.JSONObject>?>(null) }
+                    var goalsTick by remember { mutableStateOf(0) }
+                    LaunchedEffect(goalsTick) {
+                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                        Thread {
+                            val items = serverGoalList(u, t, d)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = items }
+                        }.start()
+                    }
+                    when (val gi = goalItems) {
+                        null -> Text("טוען...", color = SubColor, fontSize = 12.sp)
+                        else -> if (gi.isEmpty()) {
+                            Text("אין משימות פעילות. תגידי לי משימה רב-שלבית ואני אתחיל.", color = SubColor, fontSize = 12.sp)
+                        } else {
+                            for (g in gi.take(30)) {
+                                val id = g.optString("id")
+                                val status = g.optString("status")
+                                val statusHe = when (status) {
+                                    "needs_approval" -> "ממתינה לאישורך"
+                                    "running", "queued" -> "רצה"
+                                    "waiting" -> "ממתינה"
+                                    "completed" -> "הושלמה ✓"
+                                    "failed" -> "נכשלה"
+                                    "cancelled" -> "בוטלה"
+                                    else -> status
+                                }
+                                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                    Text(g.optString("title"), color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Text(statusHe, color = SubColor, fontSize = 11.sp)
+                                    val approval = g.optString("approval")
+                                    if (status == "needs_approval" && approval.isNotBlank())
+                                        Text(approval, color = AccentColor, fontSize = 12.sp)
+                                    Row {
+                                        if (status == "needs_approval") {
+                                            TextButton(onClick = {
+                                                val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                                                Thread {
+                                                    serverGoalApprove(u, t, d, id)
+                                                    android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = null; goalsTick++ }
+                                                }.start()
+                                            }) { Text("אשר", color = AccentColor, fontWeight = FontWeight.SemiBold) }
+                                        }
+                                        if (status != "completed" && status != "cancelled" && status != "failed") {
+                                            TextButton(onClick = {
+                                                val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                                                Thread {
+                                                    serverGoalCancel(u, t, d, id)
+                                                    android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = null; goalsTick++ }
+                                                }.start()
+                                            }) { Text("בטל", color = SubColor) }
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            TextButton(onClick = { goalItems = null; goalsTick++ }) { Text("רענן") }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
