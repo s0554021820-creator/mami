@@ -70,6 +70,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -314,6 +319,21 @@ object MamiTheme {
         // "אזוב" - ירוק-מרווה עמום, טבעי ושקט.
         ThemePreset("אזוב", Color(0xFF4A5A4E), Color(0xFF66786A), Color(0xFF93A48F))
     )
+    // טוען את המראה השמור. משותף למסך הראשי ולחלונית העוזרת, כדי ששניהם ייראו אותו דבר.
+    fun load(prefs: SharedPreferences) {
+        preset = prefs.getInt("theme", 0).coerceIn(0, presets.size)
+        compact = prefs.getBoolean("compact", false)
+        light = prefs.getBoolean("theme_light", false)
+        customHue = prefs.getFloat("theme_hue", 260f)
+        customSat = prefs.getFloat("theme_sat", 0.75f)
+        customLight = prefs.getFloat("theme_clight", 0.6f)
+        // עקיפות צבע בשליטת צ'אט (אם המשתמש שינה מראה דרך השיחה)
+        accentOverride = if (prefs.contains("ov_accent")) Color(prefs.getInt("ov_accent", 0)) else null
+        bgOverride = if (prefs.contains("ov_bg")) Color(prefs.getInt("ov_bg", 0)) else null
+        bubbleOverride = if (prefs.contains("ov_bubble")) Color(prefs.getInt("ov_bubble", 0)) else null
+        textOverride = if (prefs.contains("ov_text")) Color(prefs.getInt("ov_text", 0)) else null
+    }
+
     var preset by mutableStateOf(0)
     var compact by mutableStateOf(false)
     var light by mutableStateOf(false)
@@ -390,10 +410,17 @@ object MamiType {
 // לחיצה "חיה": מגיבה מיד על נגיעה (לא מחכה לשחרור), עם קפיץ שקט (critically
 // damped) שחוזר למקום - בלי קפיצה מלאכותית שלא נגרמה ממחווה אמיתית.
 @Composable
-fun Modifier.springyTap(onTap: () -> Unit): Modifier {
+fun Modifier.springyTap(label: String = "", onTap: () -> Unit): Modifier {
+    // תמיד קוראים לפעולה העדכנית, ולא לזו שנשמרה בציור הראשון.
+    val tap by rememberUpdatedState(onTap)
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     return this
+        .semantics(mergeDescendants = true) {
+            role = Role.Button
+            if (label.isNotBlank()) contentDescription = label
+            onClick { tap(); true }
+        }
         .scale(scale.value)
         .pointerInput(Unit) {
             detectTapGestures(
@@ -406,7 +433,7 @@ fun Modifier.springyTap(onTap: () -> Unit): Modifier {
                         scale.animateTo(1f, animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium))
                     }
                 },
-                onTap = { onTap() }
+                onTap = { tap() }
             )
         }
 }

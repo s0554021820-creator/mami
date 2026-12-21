@@ -84,6 +84,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -538,12 +539,34 @@ val SurfaceGlass: Color get() = if (MamiTheme.light) Color(0xFFFFFFFF) else Colo
 val BubbleColor: Color get() = MamiTheme.bubbleOverride ?: (if (MamiTheme.light) Color(0xFFECEDF2) else Color(0xFF1F2125))
 val TextColor: Color get() = MamiTheme.textOverride ?: (if (MamiTheme.light) Color(0xFF1C1C1E) else Color(0xFFF5F6F7))
 val SubColor: Color get() = if (MamiTheme.light) Color(0xFF6B6B70) else Color(0xFF9CA3AF)
-val AccentColor: Color get() = MamiTheme.accentOverride ?: (if (MamiTheme.light) MamiTheme.activePreset().a else lerp(MamiTheme.activePreset().a, Color.White, 0.18f))
+val AccentColor: Color get() = MamiTheme.accentOverride ?: (
+    if (MamiTheme.light) readableOn(MamiTheme.activePreset().a, BgColor)
+    else readableOn(lerp(MamiTheme.activePreset().a, Color.White, 0.18f), BgColor))
 val OrbViolet: Color get() = MamiTheme.activePreset().a
 val OrbRose: Color get() = MamiTheme.activePreset().b
 val OrbAqua: Color get() = MamiTheme.activePreset().c
-// טקסט כהה מעל האקסנט הירוק (ירוק בהיר מדי ללבן) - ניגודיות גבוהה וקריאה.
-val OnAccent: Color get() = Color(0xFF0A0A0C)
+// צבע הטקסט/אייקון שמעל האקסנט: כהה או לבן, לפי מה שקריא יותר.
+val OnAccent: Color get() = contentOn(AccentColor)
+
+fun contrast(a: Color, b: Color): Float {
+    val x = a.luminance() + 0.05f
+    val y = b.luminance() + 0.05f
+    return if (x > y) x / y else y / x
+}
+
+fun contentOn(bg: Color): Color {
+    val dark = Color(0xFF0A0A0C)
+    return if (contrast(dark, bg) >= contrast(Color.White, bg)) dark else Color.White
+}
+
+// מכהה/מבהיר צבע בעדינות עד שהוא קריא כטקסט על הרקע (4.5:1, תקן WCAG AA).
+fun readableOn(c: Color, bg: Color): Color {
+    val to = if (bg.luminance() > 0.4f) Color.Black else Color.White
+    var t = 0f
+    var out = c
+    while (contrast(out, bg) < 4.5f && t < 1f) { t += 0.05f; out = lerp(c, to, t) }
+    return out
+}
 
 @Composable
 fun mamiBackgroundBrush(): Brush {
@@ -2353,6 +2376,9 @@ class MainActivity : ComponentActivity() {
         var listenTick by mutableStateOf(0)
         var relock by mutableStateOf(0)
         var pip by mutableStateOf(false)
+        var keyguardUp by mutableStateOf(false)
+        // בקשה שהועברה מחלונית העוזרת. בזיכרון ולא ב-Intent, כדי שאפליקציה אחרת לא תוכל להזריק בקשות.
+        var pendingAsk by mutableStateOf("")
     }
 
     private var stoppedAt = 0L
@@ -2373,17 +2399,7 @@ class MainActivity : ComponentActivity() {
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         applyLang(prefs)
-        MamiTheme.preset = prefs.getInt("theme", 0).coerceIn(0, MamiTheme.presets.size)
-        MamiTheme.compact = prefs.getBoolean("compact", false)
-        MamiTheme.light = prefs.getBoolean("theme_light", false)
-        MamiTheme.customHue = prefs.getFloat("theme_hue", 260f)
-        MamiTheme.customSat = prefs.getFloat("theme_sat", 0.75f)
-        MamiTheme.customLight = prefs.getFloat("theme_clight", 0.6f)
-        // עקיפות צבע בשליטת צ'אט (אם המשתמש שינה מראה דרך השיחה)
-        MamiTheme.accentOverride = if (prefs.contains("ov_accent")) Color(prefs.getInt("ov_accent", 0)) else null
-        MamiTheme.bgOverride = if (prefs.contains("ov_bg")) Color(prefs.getInt("ov_bg", 0)) else null
-        MamiTheme.bubbleOverride = if (prefs.contains("ov_bubble")) Color(prefs.getInt("ov_bubble", 0)) else null
-        MamiTheme.textOverride = if (prefs.contains("ov_text")) Color(prefs.getInt("ov_text", 0)) else null
+        MamiTheme.load(prefs)
         Direct.call = prefs.getBoolean("auto_call_direct", false)
         Direct.sms = prefs.getBoolean("auto_sms_direct", false)
         Direct.whatsapp = prefs.getBoolean("auto_whatsapp_direct", false)
@@ -2392,11 +2408,7 @@ class MainActivity : ComponentActivity() {
         // עבודה כשהמסך נעול: מאמי מוצגת מעל מסך הנעילה ומדליקה את המסך כשהיא נפתחת
         // (למשל ממילת ההשכמה). פעולות שלא דורשות מסך (פנס, שליחה, טיימר וכו') ממילא
         // רצות ברקע דרך שירות ההשכמה גם כשנעול.
-        if (Build.VERSION.SDK_INT >= 27) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
-        }
-        maybeDismissKeyguard()
+        applyLockState(intent)
         if (prefs.getBoolean("secure_screen", false)) {
             window.setFlags(
                 android.view.WindowManager.LayoutParams.FLAG_SECURE,
@@ -2429,11 +2441,32 @@ class MainActivity : ComponentActivity() {
                 )
             }
             // כל טקסט במאמי יורש את פונט Heebo אלא אם צוין אחרת.
-            MaterialTheme(colorScheme = scheme) {
-                CompositionLocalProvider(
-                    LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = MamiFontFamily)
-                ) {
-                    MamiScreen()
+            // אנדרואיד 15+ מצייר מתחת לשורת המצב: האייקונים שלה צריכים להתאים לרקע שלנו.
+            val lightBars = MamiTheme.light
+            SideEffect {
+                if (Build.VERSION.SDK_INT >= 35) {
+                    val f = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                        android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    window.insetsController?.setSystemBarsAppearance(if (lightBars) f else 0, f)
+                }
+            }
+            // הממשק כולו בעברית, ולכן הפריסה תמיד מימין לשמאל, גם בטלפון שמוגדר באנגלית.
+            CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+            ) {
+                MaterialTheme(colorScheme = scheme) {
+                    CompositionLocalProvider(
+                        LocalTextStyle provides LocalTextStyle.current.copy(
+                            fontFamily = MamiFontFamily,
+                            textDirection = androidx.compose.ui.text.style.TextDirection.ContentOrRtl
+                        )
+                    ) {
+                        // safeDrawing = שורת מצב, סרגל ניווט ומקלדת. לפני אנדרואיד 15 המערכת
+                        // כבר מפנה את המקום בעצמה והערך כאן אפס.
+                        Box(Modifier.fillMaxSize().background(BgColor).then(if (pip) Modifier else Modifier.safeDrawingPadding())) {
+                            if (keyguardUp) LockedCover { maybeDismissKeyguard() } else MamiScreen()
+                        }
+                    }
                 }
             }
         }
@@ -2443,7 +2476,29 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("listen", false)) listenTick++
+        applyLockState(intent)
+    }
+
+    // פרטיות: מאמי מופיעה מעל מסך נעול רק כשקראו לה מהקיצור הקולי, וגם אז מכוסה
+    // (keyguardUp) עד שהנעילה נפתחת - כך ששיחות וזיכרון לא נחשפים.
+    private fun applyLockState(i: Intent?) {
+        val over = isLocked(this) && i?.getBooleanExtra("listen", false) == true
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(over)
+            setTurnScreenOn(over)
+        }
+        keyguardUp = isLocked(this)
         maybeDismissKeyguard()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        keyguardUp = isLocked(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        keyguardUp = isLocked(this)
     }
 
     // כשמאמי נפתחת מעל מסך נעול (ממילת השכמה / התראה) - מבקשת להסיר את הנעילה כדי
@@ -2462,6 +2517,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(false)
         stoppedAt = System.currentTimeMillis()
     }
 
@@ -2483,5 +2539,23 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         try { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuPermListener) } catch (e: Throwable) {}
         super.onDestroy()
+    }
+}
+
+// מה שרואים כשמאמי נקראת מעל מסך נעול: בלי שיחות ובלי פרטים.
+@Composable
+fun LockedCover(onUnlock: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("הטלפון נעול", color = TextColor, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text("כדי להמשיך צריך לפתוח את הנעילה.", color = SubColor, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onUnlock, colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)) {
+            Text("פתיחת הנעילה")
+        }
     }
 }

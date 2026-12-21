@@ -38,6 +38,22 @@ export async function allowRate(
   return true;
 }
 
+// תקרה יומית כוללת לכל המשתמשים יחד. הטוקן של האפליקציה נמצא ב-APK ציבורי, ולכן
+// בלי תקרה כזו אפשר לשרוף את תקציב ה-AI ע"י החלפת מזהה מכשיר וכתובת IP.
+export async function allowTotal(env: Env): Promise<boolean> {
+  if (!env.MAMI_DB) return true;
+  const limit = parseInt(env.AI_DAILY_LIMIT || "", 10) || 3000;
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const r = await env.MAMI_DB.prepare(
+      "INSERT INTO usage_daily (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n=n+1 RETURNING n"
+    ).bind(day).first<{ n: number }>();
+    return !r || r.n <= limit;
+  } catch {
+    return true; // תקלה במונה לא משביתה את מאמי
+  }
+}
+
 // --- תזכורות/פעולות מתוזמנות שהשרת מריץ (גם כשהאפליקציה סגורה) ---
 export interface ScheduledItem {
   id: string;

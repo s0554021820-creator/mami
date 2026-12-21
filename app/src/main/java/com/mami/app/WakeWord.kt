@@ -178,6 +178,7 @@ class WakeWordService : Service() {
     private val watchdogRunnable = object : Runnable {
         override fun run() {
             if (!running) return
+            if (MicGate.busy) { mainHandler.postDelayed(this, 8000L); return }
             if (System.currentTimeMillis() - lastActivityAt > 15000L) {
                 listening = false
                 try { recognizer?.cancel() } catch (e: Exception) {}
@@ -191,6 +192,21 @@ class WakeWordService : Service() {
 
     // אם המערכת הורגת את השירות (למשל בלחץ זיכרון), שתחזיר אותו לחיים.
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    // החלונית או הצ'אט מקשיבים עכשיו: משחררים להם את המיקרופון.
+    fun pauseForForeground() {
+        mainHandler.removeCallbacks(restartRunnable)
+        listening = false
+        try { recognizer?.cancel() } catch (e: Exception) {}
+        try { porcupine?.stop() } catch (e: Exception) {}
+        try { tts?.stop() } catch (e: Exception) {}
+    }
+
+    fun resumeAfterForeground() {
+        consecutiveErrors = 0
+        lastActivityAt = System.currentTimeMillis()
+        resumeWake(700L)
+    }
 
     private fun scheduleRestart(delayMs: Long) {
         if (!running) return
@@ -217,6 +233,7 @@ class WakeWordService : Service() {
             startForeground(9099, notif)
         }
         running = true
+        MicGate.wakeService = this
         lastActivityAt = System.currentTimeMillis()
 
         // מנוע הדיבור (תשובות בקול). נטען פעם אחת; אם נכשל - פשוט לא מדברים בקול.
@@ -289,7 +306,7 @@ class WakeWordService : Service() {
         if (!running) return
         if (usePorcupine) {
             mainHandler.postDelayed({
-                if (running && usePorcupine) {
+                if (running && usePorcupine && !MicGate.busy) {
                     try { porcupine?.start() } catch (e: Exception) {}
                 }
             }, maxOf(delayMs, 300L))
@@ -305,13 +322,13 @@ class WakeWordService : Service() {
     }
 
     private fun startListenLoop() {
-        if (!running || listening) return
+        if (!running || listening || MicGate.busy) return
         mainHandler.removeCallbacks(restartRunnable)
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        if (!SpeechEngine.available(this)) {
             stopSelfWithMessage("זיהוי קולי לא זמין במכשיר הזה")
             return
         }
-        val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
+        val r = recognizer ?: SpeechEngine.create(this)?.also { recognizer = it } ?: return
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { lastActivityAt = System.currentTimeMillis() }
             override fun onBeginningOfSpeech() { lastActivityAt = System.currentTimeMillis() }
@@ -392,9 +409,9 @@ class WakeWordService : Service() {
     }
 
     private fun listenForCommand() {
-        if (!running) return
+        if (!running || MicGate.busy) return
         listening = false
-        val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
+        val r = recognizer ?: SpeechEngine.create(this)?.also { recognizer = it } ?: return
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { lastActivityAt = System.currentTimeMillis() }
             override fun onBeginningOfSpeech() { lastActivityAt = System.currentTimeMillis() }
@@ -607,6 +624,7 @@ class WakeWordService : Service() {
 
     override fun onDestroy() {
         running = false
+        if (MicGate.wakeService === this) MicGate.wakeService = null
         listening = false
         mainHandler.removeCallbacks(restartRunnable)
         mainHandler.removeCallbacks(watchdogRunnable)

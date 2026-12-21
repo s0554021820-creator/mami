@@ -321,9 +321,9 @@ class SpeedyService : Service() {
     private fun startHold() {
         if (holdOn) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+        if (!SpeechEngine.available(this)) return
+        val r = SpeechEngine.create(this) ?: return
         holdOn = true
-        val r = SpeechRecognizer.createSpeechRecognizer(this)
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}

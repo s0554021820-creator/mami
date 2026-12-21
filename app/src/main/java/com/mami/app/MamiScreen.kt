@@ -796,16 +796,13 @@ fun MamiScreen() {
     }
 
     val recognizer = remember {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        } else {
-            null
-        }
+        SpeechEngine.create(context)
     }
     DisposableEffect(Unit) {
         onDispose {
             recognizer?.destroy()
             tts?.shutdown()
+            MicGate.release("chat")
         }
     }
 
@@ -1590,14 +1587,13 @@ fun MamiScreen() {
                             kind == "price" && threshold <= 0 -> extras.add("לא קיבלתי מחיר-יעד תקין למעקב המחיר.")
                             (kind == "text" || kind == "gone") && keyword.isBlank() -> extras.add("לא קיבלתי את הטקסט שצריך לחפש/לעקוב אחריו בעמוד.")
                             else -> {
-                                val (ok, msg) = serverWatchAdd(url, tok, dev, target, kind, keyword, op, threshold, note)
+                                val (ok, msg, linked) = serverWatchAdd(url, tok, dev, target, kind, keyword, op, threshold, note)
                                 if (ok) {
                                     val desc = when (kind) {
                                         "price" -> "כשהמחיר יהיה " + (if (op == "gte") "לפחות " else "עד ") + threshold
                                         "text" -> "כשיופיע בעמוד \"" + keyword + "\""
                                         else -> "כשייעלם מהעמוד \"" + keyword + "\""
                                     }
-                                    val linked = (loadApiKey(prefs, "telegram_token").isNotBlank())
                                     extras.add(
                                         "פתחתי מעקב ✅ " + (note.ifBlank { target }) + " — " + desc + ". " +
                                         "אני אבדוק את זה כל כמה דקות בענן, גם כשהטלפון כבוי, " +
@@ -1656,6 +1652,7 @@ fun MamiScreen() {
                                     "needs_approval" -> "ממתינה לאישורך"
                                     "running", "queued" -> "רצה"
                                     "waiting" -> "ממתינה"
+                                    "handoff" -> "אושרה, נשאר לך להשלים"
                                     "completed" -> "הושלמה"
                                     "failed" -> "נכשלה"
                                     "cancelled" -> "בוטלה"
@@ -3290,6 +3287,8 @@ fun MamiScreen() {
         }.start()
     }
 
+    var speechAttempt by remember { mutableStateOf(0) }
+    val startListeningRef = remember { mutableStateOf<() -> Unit>({}) }
     fun startListening() {
         val r = recognizer
         if (r == null) {
@@ -3298,6 +3297,8 @@ fun MamiScreen() {
         }
         tts?.stop()
         heard = ""
+        val wakeWasOn = MicGate.acquire("chat")
+        val startedAt = System.currentTimeMillis()
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 status = "מקשיבה..."
@@ -3321,12 +3322,24 @@ fun MamiScreen() {
                     // בלייב: שקט/חוסר התאמה - פשוט ממשיכים להקשיב, בלי להפסיק את השיחה.
                     status = if (liveMicMuted) "המיקרופון מושתק" else "מקשיבה..."
                     mainHandler.postDelayed({ if (liveMode && !liveMicMuted) startListening() }, 700)
+                } else if (speechNext(error, speechAttempt, System.currentTimeMillis() - startedAt).let {
+                        it == SpeechNext.RETRY || it == SpeechNext.NEXT_ENGINE }) {
+                    // תקלה טכנית ולא שקט (למשל המיקרופון עוד תפוס) - מנסים שוב בשקט.
+                    speechAttempt++
+                    status = "מקשיבה..."
+                    try { r.cancel() } catch (e: Exception) {}
+                    mainHandler.postDelayed({ startListeningRef.value() }, 300L * speechAttempt)
                 } else {
-                    status = "לא הבנתי, נסה שוב"
+                    MicGate.release("chat")
+                    speechAttempt = 0
+                    status = if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) "לא נקלט דיבור"
+                        else "זיהוי הדיבור לא זמין כרגע. אפשר להקליד."
                 }
             }
             override fun onResults(results: Bundle?) {
                 listening = false
+                speechAttempt = 0
+                if (!liveMode) MicGate.release("chat")
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val text = list?.firstOrNull() ?: ""
                 heard = ""
@@ -3335,7 +3348,7 @@ fun MamiScreen() {
                         status = if (liveMicMuted) "המיקרופון מושתק" else "מקשיבה..."
                         mainHandler.postDelayed({ if (liveMode && !liveMicMuted) startListening() }, 500)
                     } else {
-                        status = "לא שמעתי כלום, נסה שוב"
+                        status = "לא נקלט דיבור"
                     }
                     return
                 }
@@ -3354,8 +3367,11 @@ fun MamiScreen() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
         }
-        r.startListening(intent)
+        mainHandler.postDelayed({
+            try { r.startListening(intent) } catch (e: Exception) { MicGate.release("chat"); status = "זיהוי הדיבור לא זמין כרגע. אפשר להקליד." }
+        }, if (wakeWasOn) 350L else 0L)
     }
+    startListeningRef.value = { startListening() }
 
     val micLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -3398,7 +3414,8 @@ fun MamiScreen() {
         listening = false
         status = ""
         heard = ""
-        try { recognizer?.stopListening() } catch (e: Exception) {}
+        try { recognizer?.cancel() } catch (e: Exception) {}
+        MicGate.release("chat")
         tts?.stop()
     }
     fun liveStart() {
@@ -3484,12 +3501,40 @@ fun MamiScreen() {
         if (r.resultCode == Activity.RESULT_OK) needAuth = false
     }
 
+    // הודעות סיום ("לא נקלט דיבור") נעלמות לבד; רק עבודה בתהליך ("...") נשארת.
+    LaunchedEffect(status, liveMode) {
+        if (!liveMode && status.isNotBlank() && !status.endsWith("...")) { delay(5000); status = "" }
+    }
+
+    // בקשה שהגיעה מחלונית העוזרת.
+    LaunchedEffect(MainActivity.pendingAsk) {
+        val q = MainActivity.pendingAsk
+        if (q.isNotBlank()) { MainActivity.pendingAsk = ""; showSettings = false; newChat(); sendUserText(q, false) }
+    }
+
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33 &&
+        // מעקבים שהופעלו ולא נמסרו בטלגרם - מציגים כאן פעם אחת, ומעדכנים את השרת.
+        while (true) {
+            val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+            val hits = withContext(Dispatchers.IO) { serverWatchHits(u, t, d) }
+            for (h in hits) {
+                addMsg(false, "מעקב הופעל: " + h.second + "\n" + h.third)
+                withContext(Dispatchers.IO) { serverWatchAck(u, t, d, h.first) }
+            }
+            delay(300_000)
+        }
+    }
+
+    // ההסבר במסך הפתיחה קודם, ורק אחריו בקשת ההרשאה.
+    LaunchedEffect(showOnboarding) {
+        if (!showOnboarding && Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    LaunchedEffect(Unit) {
         if (SpeedyStore.load(context).isNotEmpty()) Speedy.start(context)
         if (prefs.getBoolean("wake_enabled", false) &&
             context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -3751,7 +3796,7 @@ fun MamiScreen() {
                 }
             ) {
                 Column(modifier = Modifier.fillMaxSize().background(mamiBackgroundBrush())) {
-                    val orbMode = if (listening) 1 else if (status.isNotBlank()) 2 else 0
+                    val orbMode = if (listening) 1 else if (status.endsWith("...")) 2 else 0
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3769,12 +3814,12 @@ fun MamiScreen() {
                                 .size(38.dp)
                                 .clip(CircleShape)
                                 .background(OrbViolet)
-                                .springyTap { showSettings = true },
+                                .springyTap("הגדרות") { showSettings = true },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 (accountEmail.ifBlank { "מאמי" }).trim().take(1).uppercase(),
-                                color = Color.White,
+                                color = contentOn(OrbViolet),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -3795,14 +3840,14 @@ fun MamiScreen() {
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .springyTap { newChat() },
+                                .springyTap("שיחה חדשה") { newChat() },
                             contentAlignment = Alignment.Center
                         ) { PlusIcon(TextColor) }
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .springyTap { scope.launch { drawerState.open() } },
+                                .springyTap("תפריט והיסטוריה") { scope.launch { drawerState.open() } },
                             contentAlignment = Alignment.Center
                         ) { MenuIcon(TextColor) }
                     }
@@ -3819,7 +3864,8 @@ fun MamiScreen() {
                             delay(45_000)
                         }
                     }
-                    for (g in pendingApprovals) {
+                    // לכל היותר שני כרטיסים, כדי שהצ'אט ושורת ההקלדה תמיד יישארו על המסך.
+                    for (g in pendingApprovals.take(2)) {
                         val gid = g.optString("id")
                         Column(
                             modifier = Modifier
@@ -3841,8 +3887,12 @@ fun MamiScreen() {
                                         val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
                                         pendingApprovals = pendingApprovals.filter { it.optString("id") != gid }
                                         Thread {
-                                            serverGoalApprove(u, t, d, gid)
-                                            android.os.Handler(android.os.Looper.getMainLooper()).post { approvalRefresh++ }
+                                            val ok = serverGoalApprove(u, t, d, gid)
+                                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                addMsg(false, if (ok) "אישרת את המשימה \"" + g.optString("title") + "\". המצב המעודכן מופיע בהגדרות, תחת משימות."
+                                                    else "האישור לא נשלח. כדאי לבדוק את החיבור ולנסות שוב.")
+                                                approvalRefresh++
+                                            }
                                         }.start()
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
@@ -3852,12 +3902,19 @@ fun MamiScreen() {
                                     val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
                                     pendingApprovals = pendingApprovals.filter { it.optString("id") != gid }
                                     Thread {
-                                        serverGoalCancel(u, t, d, gid)
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post { approvalRefresh++ }
+                                        val ok = serverGoalCancel(u, t, d, gid)
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                            if (!ok) addMsg(false, "הביטול לא נשלח. המשימה עדיין ממתינה.")
+                                            approvalRefresh++
+                                        }
                                     }.start()
                                 }) { Text("בטל", color = SubColor) }
                             }
                         }
+                    }
+
+                    if (pendingApprovals.size > 2) TextButton(onClick = { showSettings = true }) {
+                        Text("ועוד " + (pendingApprovals.size - 2) + " משימות ממתינות בהגדרות", color = AccentColor, fontSize = 13.sp)
                     }
 
                     if (speedyTasks.isNotEmpty()) {
@@ -4024,25 +4081,6 @@ fun MamiScreen() {
                                 )
                             )
                             Text("מה עושים עכשיו?", color = SubColor, style = MamiType.body)
-                            Spacer(Modifier.height(14.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .glassSurface(SurfaceGlass, alpha = 0.9f, shape = RoundedCornerShape(20.dp), elevated = false)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text("שיחה", color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .border(1.dp, SubColor.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
-                                        .clickable { addMsg(false, "מצב \"משימה\" עדיין לא זמין במאמי") }
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text("משימה", color = SubColor, fontSize = 13.sp)
-                                }
-                            }
                             Spacer(Modifier.height(24.dp))
                             // הצעות בסגנון Gemini: שורות ברוחב מלא, טקסט לצד אחד
                             // וחץ עדין בקצה - נקי ובוגר, לא "בועות" ממורכזות.
@@ -4157,7 +4195,7 @@ fun MamiScreen() {
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                         ) {
                             // עיגול מסתובב כשמאמי חושבת/עובדת (לא כשרק מציגים מה שנשמע)
-                            if (!showingHeard) {
+                            if (!showingHeard && status.endsWith("...")) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
@@ -4235,7 +4273,7 @@ fun MamiScreen() {
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .springyTap { attachLauncher.launch("*/*") },
+                                .springyTap("צירוף קובץ") { attachLauncher.launch("*/*") },
                             contentAlignment = Alignment.Center
                         ) {
                             PlusIcon(SubColor)
@@ -4263,10 +4301,10 @@ fun MamiScreen() {
                                     .size(44.dp)
                                     .clip(CircleShape)
                                     .background(OrbViolet)
-                                    .springyTap { liveStart() },
+                                    .springyTap("שיחה קולית רציפה") { liveStart() },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("〜", fontSize = 20.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("〜", fontSize = 20.sp, color = contentOn(OrbViolet), fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.width(8.dp))
                             MicBox(listening = listening) { micStart() }
@@ -4276,14 +4314,14 @@ fun MamiScreen() {
                                     .size(44.dp)
                                     .clip(CircleShape)
                                     .background(OrbViolet)
-                                    .springyTap {
+                                    .springyTap("שליחה") {
                                         val t = input
                                         input = ""
                                         focusManager.clearFocus()
                                         sendUserText(t, false)
                                     },
                                 contentAlignment = Alignment.Center
-                            ) { SendIcon(Color.White) }
+                            ) { SendIcon(contentOn(OrbViolet)) }
                         }
                     }
                 }
@@ -4414,16 +4452,17 @@ fun MamiScreen() {
                     )
                     Spacer(Modifier.height(8.dp))
                     var watchItems by remember { mutableStateOf<List<Triple<String, String, String>>?>(null) }
+                    var watchFailed by remember { mutableStateOf(false) }
                     var watchesTick by remember { mutableStateOf(0) }
                     LaunchedEffect(watchesTick) {
                         val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
                         Thread {
-                            val items = serverWatchIds(u, t, d)
-                            android.os.Handler(android.os.Looper.getMainLooper()).post { watchItems = items }
+                            val items = serverWatchIdsOrNull(u, t, d)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { watchItems = items; watchFailed = items == null }
                         }.start()
                     }
                     when (val wi = watchItems) {
-                        null -> Text("טוען מעקבים...", color = SubColor, fontSize = 12.sp)
+                        null -> Text(if (watchFailed) "לא הצלחתי לטעון את המעקבים. כדאי לבדוק את החיבור." else "טוען מעקבים...", color = SubColor, fontSize = 12.sp)
                         else -> if (wi.isEmpty()) {
                             Text(
                                 "אין מעקבים פעילים. תגידי לי למשל: \"תעקבי אחרי הדף הזה, וכשהמחיר יורד ל-200 תודיעי לי\".",
@@ -4455,6 +4494,8 @@ fun MamiScreen() {
                     }
                     Spacer(Modifier.height(8.dp))
 
+                    TextButton(onClick = { watchItems = null; watchFailed = false; watchesTick++ }) { Text("רענון המעקבים") }
+
                     // ============ משימות (TaskEngine) ============
                     SectionTitle("משימות")
                     Text(
@@ -4464,16 +4505,17 @@ fun MamiScreen() {
                     )
                     Spacer(Modifier.height(8.dp))
                     var goalItems by remember { mutableStateOf<List<org.json.JSONObject>?>(null) }
+                    var goalsFailed by remember { mutableStateOf(false) }
                     var goalsTick by remember { mutableStateOf(0) }
                     LaunchedEffect(goalsTick) {
                         val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
                         Thread {
                             val items = serverGoalList(u, t, d)
-                            android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = items }
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = items; goalsFailed = items == null }
                         }.start()
                     }
                     when (val gi = goalItems) {
-                        null -> Text("טוען...", color = SubColor, fontSize = 12.sp)
+                        null -> Text(if (goalsFailed) "לא הצלחתי לטעון את המשימות. כדאי לבדוק את החיבור." else "טוען...", color = SubColor, fontSize = 12.sp)
                         else -> if (gi.isEmpty()) {
                             Text("אין משימות פעילות. תגידי לי משימה רב-שלבית ואני אתחיל.", color = SubColor, fontSize = 12.sp)
                         } else {
@@ -4484,6 +4526,7 @@ fun MamiScreen() {
                                     "needs_approval" -> "ממתינה לאישורך"
                                     "running", "queued" -> "רצה"
                                     "waiting" -> "ממתינה"
+                                    "handoff" -> "אושרה, נשאר לך להשלים"
                                     "completed" -> "הושלמה ✓"
                                     "failed" -> "נכשלה"
                                     "cancelled" -> "בוטלה"
@@ -4493,9 +4536,18 @@ fun MamiScreen() {
                                     Text(g.optString("title"), color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                     Text(statusHe, color = SubColor, fontSize = 11.sp)
                                     val approval = g.optString("approval")
-                                    if (status == "needs_approval" && approval.isNotBlank())
+                                    if ((status == "needs_approval" || status == "handoff") && approval.isNotBlank())
                                         Text(approval, color = AccentColor, fontSize = 12.sp)
                                     Row {
+                                        if (status == "handoff") {
+                                            TextButton(onClick = {
+                                                val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
+                                                Thread {
+                                                    serverGoalDone(u, t, d, id)
+                                                    android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = null; goalsTick++ }
+                                                }.start()
+                                            }) { Text("השלמתי", color = AccentColor, fontWeight = FontWeight.SemiBold) }
+                                        }
                                         if (status == "needs_approval") {
                                             TextButton(onClick = {
                                                 val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
@@ -4517,10 +4569,9 @@ fun MamiScreen() {
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(2.dp))
-                            TextButton(onClick = { goalItems = null; goalsTick++ }) { Text("רענן") }
                         }
                     }
+                    TextButton(onClick = { goalItems = null; goalsFailed = false; goalsTick++ }) { Text("רענון המשימות") }
                     Spacer(Modifier.height(8.dp))
 
                     // ============ שובל ביקורת: "מה מאמי עשתה בשבילי" ============
@@ -4532,16 +4583,17 @@ fun MamiScreen() {
                     )
                     Spacer(Modifier.height(8.dp))
                     var auditItems by remember { mutableStateOf<List<org.json.JSONObject>?>(null) }
+                    var auditFailed by remember { mutableStateOf(false) }
                     var auditTick by remember { mutableStateOf(0) }
                     LaunchedEffect(auditTick) {
                         val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
                         Thread {
                             val items = serverAuditList(u, t, d, 50)
-                            android.os.Handler(android.os.Looper.getMainLooper()).post { auditItems = items }
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { auditItems = items; auditFailed = items == null }
                         }.start()
                     }
                     when (val ai = auditItems) {
-                        null -> Text("טוען...", color = SubColor, fontSize = 12.sp)
+                        null -> Text(if (auditFailed) "לא הצלחתי לטעון את היומן. כדאי לבדוק את החיבור." else "טוען...", color = SubColor, fontSize = 12.sp)
                         else -> if (ai.isEmpty()) {
                             Text("אין עדיין פעולות ביומן.", color = SubColor, fontSize = 12.sp)
                         } else {
@@ -4559,7 +4611,7 @@ fun MamiScreen() {
                                 val mark = when (status) {
                                     "success" -> "✓"
                                     "failed" -> "✗"
-                                    "awaiting_approval" -> "⏳"
+                                    "awaiting_approval", "handoff" -> "⏳"
                                     "denied" -> "⛔"
                                     else -> "•"
                                 }
@@ -4573,7 +4625,6 @@ fun MamiScreen() {
                             }
                             Spacer(Modifier.height(4.dp))
                             Row {
-                                TextButton(onClick = { auditItems = null; auditTick++ }) { Text("רענן") }
                                 TextButton(onClick = {
                                     val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
                                     Thread {
@@ -4584,6 +4635,7 @@ fun MamiScreen() {
                             }
                         }
                     }
+                    TextButton(onClick = { auditItems = null; auditFailed = false; auditTick++ }) { Text("רענון היומן") }
                     Spacer(Modifier.height(8.dp))
 
                     SectionTitle("מחברים")
@@ -4751,7 +4803,7 @@ fun MamiScreen() {
 
                     SettingsFolder("שפה", settingsCat, { settingsCat = it }) {
 
-                    var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "").trim()) }
+                    var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "he").trim()) }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -5950,14 +6002,14 @@ fun MamiScreen() {
                     // סיום
                     Box(
                         modifier = Modifier.size(58.dp).clip(CircleShape).background(SurfaceColor)
-                            .springyTap { liveStop() },
+                            .springyTap("סיום השיחה") { liveStop() },
                         contentAlignment = Alignment.Center
                     ) { CloseIcon(TextColor) }
                     // מיקרופון (השתקה/הפעלה)
                     Box(
                         modifier = Modifier.size(58.dp).clip(CircleShape)
                             .background(if (liveMicMuted) Color(0xFFE5484D) else SurfaceColor)
-                            .springyTap {
+                            .springyTap(if (liveMicMuted) "הפעלת המיקרופון" else "השתקת המיקרופון") {
                                 liveMicMuted = !liveMicMuted
                                 if (liveMicMuted) {
                                     try { recognizer?.stopListening() } catch (e: Exception) {}
@@ -5980,7 +6032,7 @@ fun MamiScreen() {
                     Box {
                         Box(
                             modifier = Modifier.size(58.dp).clip(CircleShape).background(SurfaceColor)
-                                .springyTap { liveAddOpen = true },
+                                .springyTap("הוספת קובץ") { liveAddOpen = true },
                             contentAlignment = Alignment.Center
                         ) { PlusIcon(TextColor) }
                         DropdownMenu(expanded = liveAddOpen, onDismissRequest = { liveAddOpen = false }) {

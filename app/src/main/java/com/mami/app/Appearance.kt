@@ -88,9 +88,11 @@ fun applyAppearance(context: Context, command: String): String {
     }
 
     // ערכות נושא לפי שם
-    val presetNames = listOf("דיו", "ברונזה", "אבן", "אזוב")
-    presetNames.forEachIndexed { i, n ->
-        if (c.contains(n)) {
+    // האינדקס נלקח מהרשימה עצמה, כדי ששם הערכה תמיד יתאים לערכה שנבחרת.
+    MamiTheme.presets.forEachIndexed { i, p ->
+        val n = p.name
+        // "ירוק" הוא גם שם של צבע, ולכן נחשב ערכה רק כשאומרים "ערכה".
+        if (if (n == "ירוק") c.contains("ערכ") && c.contains(n) else Regex("(^|[\\sהב])$n($|[\\s,.])").containsMatchIn(c)) {
             MamiTheme.preset = i; MamiTheme.accentOverride = null
             ed.putInt("theme", i).remove("ov_accent"); changes.add("ערכת $n")
         }

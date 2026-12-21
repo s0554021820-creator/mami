@@ -43,7 +43,9 @@ async function withBrowser<T>(env: Env, fn: (page: any) => Promise<T>): Promise<
 function detectHandoff(url: string, text: string): BrowserResult["handoffReason"] | null {
   const u = url.toLowerCase();
   const t = text.toLowerCase();
-  if (u.includes("login") || u.includes("signin") || t.includes("sign in") || t.includes("התחבר")) return "login";
+  // כמעט בכל אתר יש קישור "התחברות" בכותרת - זה לא אומר שהדף חסום. רק דף קצר שכולו
+  // טופס כניסה (או כתובת כניסה) נחשב כדורש התחברות.
+  if (/\/(login|signin|sign-in)\b/.test(u) || (t.length < 1200 && (t.includes("sign in") || t.includes("התחבר")) && (t.includes("password") || t.includes("סיסמ")))) return "login";
   if (t.includes("captcha") || t.includes("אני לא רובוט") || t.includes("i'm not a robot")) return "captcha";
   if (u.includes("checkout") || u.includes("payment") || t.includes("פרטי אשראי") || t.includes("card number")) return "payment";
   return null;

@@ -84,6 +84,7 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/MamiAssistTheme"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
