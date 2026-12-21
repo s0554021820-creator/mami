@@ -23,6 +23,14 @@ database_name = "mami-db"
 database_id = "__D1_ID__"
 migrations_dir = "migrations"
 
+# דפדפן מרוחק (RemoteBrowserWorker) דרך Cloudflare Browser Rendering. דורש Workers
+# בתשלום + הפעלת Browser Rendering בחשבון. כל עוד זה בהערה, מאמי נופלת בחן ל-handoff
+# וכל השאר עובד. *** כדי להפעיל: ודא Workers בתשלום + Browser Rendering פעיל בחשבון,
+# הסר את ה-# משתי השורות הבאות, ופרוס שוב (דחיפה ל-main). *** אם ההערה תוסר בלי
+# שהשירות מופעל - הפריסה תיכשל. ראו docs/ARCHITECTURE_MUSE.md (שכבה 4).
+# [browser]
+# binding = "BROWSER"
+
 # הפעלה מתוזמנת ("מאמי יוזמת" - בוקר טוב/תזכורות). ברירת מחדל: כל 15 דקות.
 [triggers]
 crons = ["*/15 * * * *"]

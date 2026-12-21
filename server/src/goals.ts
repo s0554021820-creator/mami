@@ -3,6 +3,7 @@ import { hasDb } from "./db";
 import { notifyDevice } from "./telegram";
 import { logAudit, RiskLevel } from "./audit";
 import { fetchText, addWatch } from "./watch";
+import { browserRead } from "./browser";
 
 // ============================================================================
 // TaskEngine + GoalsQueue (שכבה 1 ב-docs/ARCHITECTURE_MUSE.md).
@@ -168,6 +169,14 @@ async function runStep(env: Env, g: Goal, step: TaskStep): Promise<{ ok: boolean
       let excerpt = txt.slice(0, 500);
       if (kw) { const i = txt.toLowerCase().indexOf(kw); if (i >= 0) excerpt = txt.slice(Math.max(0, i - 120), i + 200); }
       return { ok: true, output: excerpt };
+    }
+    case "browser.read":
+    case "browser.open": {
+      // דף דינמי: קוראים דרך הדפדפן המרוחק. אם הדף דורש אדם (login/תשלום) או
+      // שהדפדפן לא מופעל - מחזירים הודעת handoff ברורה (לא נכשל בשקט).
+      const r = await browserRead(env, step.args.url || "", step.args.keyword || "");
+      if (r.ok) return { ok: true, output: r.output };
+      return { ok: false, output: r.output + (r.handoff ? " — המשך כאן בעצמך: " + r.handoff : "") };
     }
     case "watch.register": {
       const w = await addWatch(env, g.device, {

@@ -10,6 +10,11 @@ export interface Env {
   // אופציונלי: בלי binding הכול עובד כמקודם (מול הזיכרון המקומי), רק בלי סנכרון ענן.
   MAMI_DB?: D1Database;
 
+  // דפדפן מרוחק (Cloudflare Browser Rendering) - RemoteBrowserWorker.
+  // אופציונלי: בלי Workers בתשלום + הפעלת Browser Rendering ה-binding לא קיים,
+  // ואז מאמי נופלת בחן ל-handoff. הטיפוס any כדי לא לחייב תלות בזמן טיפוסים.
+  BROWSER?: any;
+
   // משתנים לא-סודיים (מ-wrangler.toml)
   ALLOW_ORIGIN: string;
 
