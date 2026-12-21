@@ -711,7 +711,10 @@ fun buildSystemPrompt(facts: List<String>, device: String, skills: String): Stri
     }
     if (skills.isNotBlank()) p += "\nהוראות נוספות שהמשתמש הוסיף לנושא הזה: " + skills
     if (facts.isNotEmpty()) {
-        p += "\nמה שאת זוכרת על המשתמש: " + facts.joinToString("; ") + "."
+        val profile = Memory.groupedProfile(facts)
+        p += if (profile.isNotBlank())
+            "\nהפרופיל שאת מכירה על המשתמש (השתמשי בו כדי להתאים את עצמך אליו):\n" + profile
+        else "\nמה שאת זוכרת על המשתמש: " + facts.joinToString("; ") + "."
     }
     return p
 }

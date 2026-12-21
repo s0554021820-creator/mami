@@ -1,0 +1,124 @@
+package com.mami.app
+
+import org.json.JSONArray
+
+// ============================================================
+// זיכרון עמוק: במקום רשימת עובדות שטוחה שרק הולכת וגדלה (עם כפילויות וסתירות),
+// מאמי מאחדת מדי פעם את מה שהיא יודעת לפרופיל נקי ומסודר לפי קטגוריות - מאחדת
+// כפילויות, מעדכנת מה שהשתנה (שומרת את החדש), זורקת דברים חד-פעמיים, ושומרת על
+// משהו קצר וממוקד. ככה היא "לומדת" את הבן אדם לעומק לאורך זמן במקום לצבור רעש.
+// הכל נשאר רשימת מחרוזות (תאימות מלאה + גיבוי לענן) - פשוט כל שורה מתויגת בקטגוריה
+// בסוגריים מרובעים, למשל "[אישי] גר בחיפה".
+// ============================================================
+object Memory {
+
+    // הקטגוריות (התגית בסוגריים = גם התווית שמוצגת). הסדר קובע את סדר ההצגה.
+    val CATEGORIES = listOf(
+        "אישי",            // שם, גיל, מקום מגורים, עיסוק
+        "משפחה ואנשים",    // בני משפחה ואנשי קשר חשובים ומי הם
+        "העדפות",          // אוהב/לא אוהב, טעמים, בחירות קבועות
+        "סגנון ותקשורת",   // איך הוא אוהב שמאמי תדבר/תציע
+        "שגרה ולוז",       // הרגלים, שעות, סדר יום חוזר
+        "מטרות ופרויקטים", // מה הוא עובד עליו / שואף אליו
+        "בריאות ומגבלות",  // אלרגיות, מגבלות, דברים להימנע מהם
+        "אחר"
+    )
+
+    // כמה עובדות מצטברות לפני שמפעילים איחוד אוטומטי, וכל כמה תוספות אחר כך.
+    const val AUTO_THRESHOLD = 18
+    const val AUTO_STEP = 8
+
+    // מחלץ את תגית הקטגוריה משורת-עובדה. מחזיר (קטגוריה, טקסט נקי).
+    fun splitTag(fact: String): Pair<String, String> {
+        val m = Regex("^\\s*\\[([^\\]]{1,30})\\]\\s*(.*)$").find(fact)
+        if (m != null) {
+            val tag = m.groupValues[1].trim()
+            val body = m.groupValues[2].trim()
+            val cat = CATEGORIES.firstOrNull { it == tag }
+                ?: CATEGORIES.firstOrNull { tag.contains(it) || it.contains(tag) }
+                ?: "אחר"
+            return cat to body
+        }
+        return "אחר" to fact.trim()
+    }
+
+    // בונה את בלוק הפרופיל שמוזרק להנחיית המערכת - מקובץ לפי קטגוריה כדי שה-AI
+    // יקרא פרופיל אמיתי ולא רשימה אחת ארוכה.
+    fun groupedProfile(facts: List<String>): String {
+        if (facts.isEmpty()) return ""
+        val byCat = LinkedHashMap<String, MutableList<String>>()
+        for (f in facts) {
+            if (f.isBlank()) continue
+            val (cat, body) = splitTag(f)
+            if (body.isBlank()) continue
+            byCat.getOrPut(cat) { ArrayList() }.add(body)
+        }
+        val sb = StringBuilder()
+        for (cat in CATEGORIES) {
+            val items = byCat[cat] ?: continue
+            if (items.isEmpty()) continue
+            sb.append("• ").append(cat).append(": ").append(items.joinToString("; ")).append("\n")
+        }
+        return sb.toString().trimEnd()
+    }
+
+    // הנחיה ל-AI לאחד את הזיכרון: מקבל את העובדות הקיימות (והקשר שיחה אחרון
+    // אופציונלי) ומחזיר פרופיל נקי ומתויג כמערך JSON של מחרוזות.
+    fun consolidationInstruction(existing: List<String>, recentContext: String): String {
+        val cats = CATEGORIES.joinToString(", ") { "[$it]" }
+        val sb = StringBuilder()
+        sb.append("זהו תהליך פנימי של ארגון זיכרון - לא שיחה עם המשתמש.\n")
+        sb.append("לפניך מה שמאמי זוכרת על המשתמש כרגע (כל שורה עובדה):\n\n")
+        for ((i, f) in existing.withIndex()) sb.append(i + 1).append(". ").append(f).append("\n")
+        if (recentContext.isNotBlank()) {
+            sb.append("\nהקשר נוסף מהשיחה האחרונה (לחלץ ממנו רק עובדות קבועות, להתעלם מדברים חד-פעמיים):\n")
+            sb.append(recentContext.take(2500)).append("\n")
+        }
+        sb.append("\nהמשימה: כתוב מחדש את הזיכרון כפרופיל נקי, מדויק ומסודר של המשתמש.\n")
+        sb.append("כללים:\n")
+        sb.append("- אחד כפילויות ועובדות דומות לשורה אחת ברורה.\n")
+        sb.append("- אם שתי עובדות סותרות (למשל שני מקומות מגורים) - שמור את המאוחרת/העדכנית וזרוק את הישנה.\n")
+        sb.append("- זרוק דברים חד-פעמיים, זמניים או לא חשובים (מה אכל היום, בדיחה, שאלה חולפת).\n")
+        sb.append("- שמור עובדות קבועות שחשובות להכיר את המשתמש: מי הוא, אנשים קרובים, העדפות, סגנון שהוא אוהב, שגרה, מטרות, מגבלות.\n")
+        sb.append("- כל שורה קצרה ועובדתית, ומתחילה בתגית קטגוריה אחת בדיוק מתוך: ").append(cats).append(".\n")
+        sb.append("- עד 45 שורות. אל תמציא דברים שלא נאמרו.\n")
+        sb.append("- החזר אך ורק מערך JSON של מחרוזות, בלי טקסט נוסף. לדוגמה:\n")
+        sb.append("[\"[אישי] גר בחיפה\", \"[העדפות] אוהב תשובות קצרות וישירות\", \"[משפחה ואנשים] הודיה - בת הזוג\"]")
+        return sb.toString()
+    }
+
+    // מפענח את מערך ה-JSON שה-AI החזיר לרשימת עובדות. עמיד לטקסט עוטף.
+    fun parseConsolidated(raw: String): List<String> {
+        val s = raw.trim()
+        val start = s.indexOf('[')
+        val end = s.lastIndexOf(']')
+        val out = ArrayList<String>()
+        if (start in 0 until end) {
+            try {
+                val arr = JSONArray(s.substring(start, end + 1))
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i, "").trim()
+                    if (v.isNotBlank()) out.add(v)
+                }
+                if (out.isNotEmpty()) return dedupe(out)
+            } catch (e: Exception) {}
+        }
+        // גיבוי: פיצול לפי שורות אם ה-JSON לא נפרס
+        for (line in s.lines()) {
+            val t = line.trim().trim('-', '•', '"', ',').trim()
+            if (t.length in 2..200 && !t.startsWith("[")) continue
+            if (t.startsWith("[")) out.add(t.trim('"', ',').trim())
+        }
+        return dedupe(out)
+    }
+
+    private fun dedupe(list: List<String>): List<String> {
+        val seen = HashSet<String>()
+        val out = ArrayList<String>()
+        for (f in list) {
+            val key = splitTag(f).second.lowercase().replace(Regex("\\s+"), " ").trim()
+            if (key.isNotBlank() && seen.add(key)) out.add(f)
+        }
+        return out.take(60)
+    }
+}

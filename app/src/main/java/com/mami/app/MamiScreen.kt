@@ -639,6 +639,38 @@ fun MamiScreen() {
         }.start()
     }
 
+    // זיכרון עמוק: מאחד את הזיכרון לפרופיל נקי ומתויג (מאחד כפילויות, מעדכן סתירות,
+    // זורק רעש). רץ ברקע מול השרת (המפתחות נשארים בצד השרת). manual=true מצרף גם
+    // הקשר מהשיחה האחרונה כדי לחלץ ממנה עובדות קבועות שעדיין לא נשמרו.
+    fun consolidateMemory(manual: Boolean, onDone: (Boolean, Int) -> Unit) {
+        val current = facts
+        val url = effectiveServerUrl(prefs)
+        val token = effectiveServerToken(prefs)
+        val dev = stableDeviceId(prefs)
+        if (current.size < 3 || url.isBlank()) { onDone(false, current.size); return }
+        val recent = if (manual) messages.takeLast(30).joinToString(" | ") {
+            (if (it.fromUser) "משתמש: " else "מאמי: ") + it.text.replace("\n", " ").take(120)
+        }.take(2500) else ""
+        Thread {
+            val msgs = org.json.JSONArray()
+                .put(org.json.JSONObject().put("role", "system")
+                    .put("content", Memory.consolidationInstruction(current, recent)))
+                .put(org.json.JSONObject().put("role", "user")
+                    .put("content", "אחֵד ומסד את הזיכרון עכשיו לפי הכללים. החזר רק את מערך ה-JSON."))
+            val raw = serverChat(url, token, msgs, 2048, dev)
+            val newList = if (raw != null) Memory.parseConsolidated(raw) else emptyList()
+            mainHandler.post {
+                if (newList.size >= 3) {
+                    facts = newList
+                    saveFacts(dataPrefs, facts)
+                    dataPrefs.edit().putInt("mem_consolidated_at", facts.size).apply()
+                    syncFactsToCloud(facts)
+                    onDone(true, facts.size)
+                } else onDone(false, current.size)
+            }
+        }.start()
+    }
+
     fun addFacts(newFacts: List<String>) {
         var list = facts
         for (f in newFacts) {
@@ -647,6 +679,12 @@ fun MamiScreen() {
         facts = list.takeLast(200)
         saveFacts(dataPrefs, facts)
         syncFactsToCloud(facts)
+        // איחוד אוטומטי כשהזיכרון גדל מספיק - ככה מאמי לומדת ומסדרת את עצמה לאורך זמן
+        val lastAt = dataPrefs.getInt("mem_consolidated_at", 0)
+        if (facts.size >= Memory.AUTO_THRESHOLD && facts.size - lastAt >= Memory.AUTO_STEP) {
+            dataPrefs.edit().putInt("mem_consolidated_at", facts.size).apply()
+            consolidateMemory(false) { _, _ -> }
+        }
     }
 
     // קובעת תזכורת מיקום: מתרגמת שם מקום לקואורדינטות, שומרת, ורושמת התראת קרבה.
@@ -5048,6 +5086,22 @@ fun MamiScreen() {
                             factInput = ""
                         }
                     }) { Text("הוסף לזיכרון") }
+
+                    if (facts.size >= 3) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "זיכרון עמוק: מאמי תארגן את הכל לפרופיל נקי — תאחד כפילויות, תעדכן סתירות ותסדר לפי קטגוריות. זה קורה גם לבד כשהזיכרון גדל, ותמיד אפשר להריץ ידנית.",
+                            color = SubColor, fontSize = 11.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(onClick = {
+                            memStatus = "מארגנת ולומדת את הזיכרון…"
+                            consolidateMemory(true) { ok, n ->
+                                memStatus = if (ok) "סידרתי את הזיכרון — עכשיו $n פריטים מסודרים לפי קטגוריות ✓"
+                                    else "לא הצלחתי לארגן כרגע (צריך חיבור לשרת). הזיכרון לא שונה."
+                            }
+                        }) { Text("ארגן ולמד מחדש") }
+                    }
 
                     Spacer(Modifier.height(14.dp))
                     Text("גיבוי וייצוא של הזיכרון", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
