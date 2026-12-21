@@ -499,6 +499,7 @@ fun MamiScreen() {
     var nvidiaModelInput by remember { mutableStateOf(prefs.getString("nvidia_model", NVIDIA_DEFAULT_MODEL) ?: NVIDIA_DEFAULT_MODEL) }
     var engineOrder by remember { mutableStateOf(prefs.getString("engine_order", "groq,claude,nvidia") ?: "groq,claude,nvidia") }
     var factInput by remember { mutableStateOf("") }
+    var importDraft by remember { mutableStateOf("") }
     var factSearch by remember { mutableStateOf("") }
     var editingFact by remember { mutableStateOf<String?>(null) }
     var editFactDraft by remember { mutableStateOf("") }
@@ -657,6 +658,35 @@ fun MamiScreen() {
                     .put("content", Memory.consolidationInstruction(current, recent)))
                 .put(org.json.JSONObject().put("role", "user")
                     .put("content", "אחֵד ומסד את הזיכרון עכשיו לפי הכללים. החזר רק את מערך ה-JSON."))
+            val raw = serverChat(url, token, msgs, 2048, dev)
+            val newList = if (raw != null) Memory.parseConsolidated(raw) else emptyList()
+            mainHandler.post {
+                if (newList.size >= 3) {
+                    facts = newList
+                    saveFacts(dataPrefs, facts)
+                    dataPrefs.edit().putInt("mem_consolidated_at", facts.size).apply()
+                    syncFactsToCloud(facts)
+                    onDone(true, facts.size)
+                } else onDone(false, current.size)
+            }
+        }.start()
+    }
+
+    // ייבוא זיכרון: קולט טקסט שהודבק (ייצוא מעוזר אחר / תיאור של המשתמש), מחלץ
+    // ממנו עובדות וממזג לפרופיל העמוק. גרסה אסינכרונית לכפתור בהגדרות.
+    fun importMemory(pasted: String, onDone: (Boolean, Int) -> Unit) {
+        val text = pasted.trim()
+        val url = effectiveServerUrl(prefs)
+        val token = effectiveServerToken(prefs)
+        val dev = stableDeviceId(prefs)
+        if (text.length < 10 || url.isBlank()) { onDone(false, facts.size); return }
+        val current = facts
+        Thread {
+            val msgs = org.json.JSONArray()
+                .put(org.json.JSONObject().put("role", "system")
+                    .put("content", Memory.importInstruction(current, text)))
+                .put(org.json.JSONObject().put("role", "user")
+                    .put("content", "ייבא ומזג את הזיכרון עכשיו. החזר רק את מערך ה-JSON."))
             val raw = serverChat(url, token, msgs, 2048, dev)
             val newList = if (raw != null) Memory.parseConsolidated(raw) else emptyList()
             mainHandler.post {
@@ -1509,6 +1539,35 @@ fun MamiScreen() {
                                     else "חלונות פנויים ל-$day (לפחות $durationMin דק'):\n" + gaps.joinToString("\n") { "• $it" } +
                                         "\nאם המשתמש בוחר זמן, אפשר לקבוע פגישה עם calendar_add."
                                 )
+                            }
+                        }
+                    }
+                    "import_memory" -> {
+                        val text = act.text.ifBlank { act.query }.trim()
+                        val url = effectiveServerUrl(prefs)
+                        val tok = effectiveServerToken(prefs)
+                        val dev = stableDeviceId(prefs)
+                        when {
+                            text.length < 10 -> extras.add("לא קיבלתי טקסט לייבא לזיכרון.")
+                            url.isBlank() -> extras.add("צריך חיבור לשרת כדי לייבא זיכרון.")
+                            else -> {
+                                val current = facts
+                                val msgs = org.json.JSONArray()
+                                    .put(org.json.JSONObject().put("role", "system")
+                                        .put("content", Memory.importInstruction(current, text)))
+                                    .put(org.json.JSONObject().put("role", "user")
+                                        .put("content", "ייבא ומזג את הזיכרון עכשיו. החזר רק את מערך ה-JSON."))
+                                val raw = serverChat(url, tok, msgs, 2048, dev)
+                                val newList = if (raw != null) Memory.parseConsolidated(raw) else emptyList()
+                                if (newList.size >= 3) {
+                                    mainHandler.post {
+                                        facts = newList
+                                        saveFacts(dataPrefs, facts)
+                                        dataPrefs.edit().putInt("mem_consolidated_at", facts.size).apply()
+                                        syncFactsToCloud(facts)
+                                    }
+                                    extras.add("קלטתי את הזיכרון שהדבקת — הפרופיל כולל עכשיו " + newList.size + " פריטים מסודרים.")
+                                } else extras.add("לא הצלחתי לחלץ עובדות מהטקסט שהדבקת.")
                             }
                         }
                     }
@@ -5159,6 +5218,32 @@ fun MamiScreen() {
                             }
                         }) { Text("ארגן ולמד מחדש") }
                     }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text("ייבוא זיכרון בפרומפט אחד", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "עברת מעוזר אחר? הדבק כאן פסקה שמתארת אותך (או ייצוא זיכרון מ-ChatGPT/מיוז) ומאמי תקלוט את הכל לפרופיל העמוק.",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = importDraft,
+                        onValueChange = { importDraft = it },
+                        label = { Text("הדבק כאן טקסט לייבוא") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = false
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = {
+                        if (importDraft.trim().length >= 10) {
+                            memStatus = "קולטת את הזיכרון שהדבקת…"
+                            importMemory(importDraft) { ok, n ->
+                                memStatus = if (ok) "קלטתי את הזיכרון — הפרופיל כולל עכשיו $n פריטים ✓"
+                                    else "לא הצלחתי לייבא (צריך חיבור לשרת, או שלא נמצאו עובדות)."
+                                if (ok) importDraft = ""
+                            }
+                        } else memStatus = "הדבק קצת יותר טקסט כדי שאוכל לקלוט ממנו."
+                    }) { Text("ייבא לזיכרון") }
 
                     Spacer(Modifier.height(14.dp))
                     Text("גיבוי וייצוא של הזיכרון", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
