@@ -325,7 +325,7 @@ class MamiAccessibilityService : AccessibilityService() {
             steps.add("הקלדת ההודעה" to { setTextInViewId(entryIds, message) || typeText(message) })
         }
 
-        runSteps(steps, delay = 1000L, triesPer = 9, firstDelay = 1600L) { ok, failedStep ->
+        runSteps(steps, delay = 1000L, triesPer = 12, firstDelay = 1800L) { ok, failedStep ->
             when {
                 !ok -> onResult("STUCK:$failedStep")
                 message.isBlank() -> onResult("OPENED")
@@ -392,27 +392,62 @@ class MamiAccessibilityService : AccessibilityService() {
         return false
     }
 
-    // לוחץ על תוצאת החיפוש הראשונה. מעדיף שורה שהשם בה תואם את מה שחיפשנו,
-    // אחרת לוקח את שורת-איש-הקשר הראשונה ברשימת התוצאות.
+    // מנקה שם להשוואה: מוריד ניקוד עברי, מאחד רישיות, זורק סימני פיסוק ורווחים כפולים.
+    private fun normalizeName(s: String): String =
+        s.replace(Regex("[\\u0591-\\u05C7]"), "")
+            .lowercase()
+            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    // ציון התאמה בין השם שביקשו לבין טקסט של שורת-תוצאה. גבוה = התאמה טובה יותר.
+    // תומך במצב שבו ביקשו רק שם פרטי ("הודיה") ואיש הקשר שמור בשם מלא ("הודיה כהן"),
+    // וגם להפך. 0 = לא תואם.
+    private fun nameMatchScore(wanted: String, wantedTokens: List<String>, candidate: String): Int {
+        if (candidate.isBlank() || wanted.isBlank()) return 0
+        if (candidate == wanted) return 100
+        val candTokens = candidate.split(" ").filter { it.isNotBlank() }
+        if (wantedTokens.isNotEmpty() && wantedTokens.all { wt -> candTokens.any { it == wt } }) return 80
+        if (candidate.startsWith(wanted) || wanted.startsWith(candidate)) return 70
+        val shared = wantedTokens.count { wt -> candTokens.any { it == wt || it.startsWith(wt) || wt.startsWith(it) } }
+        if (shared > 0) return 40 + shared
+        if (candidate.contains(wanted) || wanted.contains(candidate)) return 30
+        return 0
+    }
+
+    // לוחץ על תוצאת החיפוש הנכונה. מעדיף שורות שם-איש-קשר אמיתיות (לפי מזהה-תצוגה)
+    // ובתוכן את ההתאמה הטובה ביותר לשם שביקשו, כדי לא ללחוץ בטעות על תצוגה-מקדימה
+    // של הודעה שמכילה את השם. אם אין התאמה חזקה - לוקח את השורה הראשונה (וואטסאפ כבר
+    // סינן לפי מה שהוקלד). רק אם אין שורות בכלל נופלים לסריקה כללית.
     private fun tapFirstContactResult(name: String, rowNameIds: List<String>): Boolean {
         val root = rootInActiveWindow ?: return false
-        // 1) שורת תוצאה לחיצה שהטקסט בה מכיל את השם שחיפשנו
-        var match: AccessibilityNodeInfo? = null
-        collect(root) { n ->
-            if (match == null) {
-                val t = n.text?.toString() ?: ""
-                if (t.isNotBlank() && t.contains(name, ignoreCase = true) &&
-                    (n.isClickable || n.parent?.isClickable == true)) {
-                    match = n
-                }
-            }
-        }
-        if (match != null && tapNode(match!!)) return true
-        // 2) שורת-איש-קשר ראשונה לפי מזהה-תצוגה
+        val wanted = normalizeName(name)
+        val wantedTokens = wanted.split(" ").filter { it.isNotBlank() }
+
+        // 1) שורות שם-איש-קשר לפי מזהה-תצוגה - נבחר את ההתאמה הטובה ביותר
+        val rows = ArrayList<AccessibilityNodeInfo>()
         for (id in rowNameIds) {
-            val row = root.findAccessibilityNodeInfosByViewId(id)?.firstOrNull()
-            if (row != null && tapNode(row)) return true
+            root.findAccessibilityNodeInfosByViewId(id)?.let { rows.addAll(it) }
         }
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = 0
+        for (n in rows) {
+            val score = nameMatchScore(wanted, wantedTokens, normalizeName(n.text?.toString() ?: ""))
+            if (score > bestScore) { bestScore = score; best = n }
+        }
+        if (best != null && bestScore >= 40 && tapNode(best!!)) return true
+        if (rows.isNotEmpty() && tapNode(rows.first())) return true
+
+        // 2) גיבוי: צומת לחיץ עם ההתאמה הכי טובה לשם
+        var fbBest: AccessibilityNodeInfo? = null
+        var fbScore = 0
+        collect(root) { n ->
+            val clickable = n.isClickable || n.parent?.isClickable == true
+            if (!clickable) return@collect
+            val score = nameMatchScore(wanted, wantedTokens, normalizeName(n.text?.toString() ?: ""))
+            if (score > fbScore) { fbScore = score; fbBest = n }
+        }
+        if (fbBest != null && fbScore >= 40 && tapNode(fbBest!!)) return true
         return false
     }
 

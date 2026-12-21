@@ -1814,7 +1814,11 @@ fun runAction(context: Context, a: MamiAction): String {
                             res == "SENT" -> "שלחתי בוואטסאפ ל${a.contact} ✅"
                             res == "READY" -> "מצאתי את ${a.contact} והכנתי את ההודעה — צריך רק ללחוץ שליחה"
                             res == "OPENED" -> "פתחתי צ'אט בוואטסאפ עם ${a.contact}"
-                            res.startsWith("STUCK:") -> "פתחתי את וואטסאפ אבל נתקעתי בשלב \"${res.removePrefix("STUCK:")}\" — אפשר להמשיך ידנית"
+                            res.startsWith("STUCK:") -> {
+                                val step = res.removePrefix("STUCK:")
+                                if (step.contains("בחירת")) "פתחתי את וואטסאפ אבל לא מצאתי איש קשר בשם \"${a.contact}\" בחיפוש — נסה שם מדויק יותר כמו שהוא מופיע בוואטסאפ, או המשך ידנית"
+                                else "פתחתי את וואטסאפ אבל נתקעתי בשלב \"$step\" — אפשר להמשיך ידנית"
+                            }
                             else -> "ניסיתי לפתוח צ'אט בוואטסאפ עם ${a.contact}"
                         }
                         try { android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) {}
