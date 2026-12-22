@@ -2353,32 +2353,39 @@ class MainActivity : ComponentActivity() {
         var listenTick by mutableStateOf(0)
         var relock by mutableStateOf(0)
         var pip by mutableStateOf(false)
-        // שיתוף תמונה אל מאמי מאפליקציה אחרת: הנתיב המקומי של התמונה שהועתקה, ו-tick
-        // שמעיר את המסך לצרף אותה בפועל (במקום שרק שם הקובץ יגיע כטקסט).
-        var sharedAttachPath by mutableStateOf<String?>(null)
-        var sharedAttachName by mutableStateOf("")
+        // שיתוף תמונה/תמונות אל מאמי מאפליקציה אחרת: נתיבי הקבצים שהועתקו ושמותיהם, ו-tick
+        // שמעיר את המסך לצרף אותם בפועל (במקום שרק שם הקובץ יגיע כטקסט).
+        var sharedAttachPaths by mutableStateOf<List<String>>(emptyList())
+        var sharedAttachNames by mutableStateOf<List<String>>(emptyList())
         var sharedAttachTick by mutableStateOf(0)
     }
 
-    // קולט ACTION_SEND/SEND_MULTIPLE של תמונה, מעתיק אותה לקאש, ומפנה למסך לצירוף.
+    // קולט ACTION_SEND/SEND_MULTIPLE של תמונה אחת או יותר, מעתיק לקאש, ומפנה למסך לצירוף.
     private fun handleSharedImage(intent: Intent?) {
         if (intent == null) return
         val action = intent.action ?: return
         if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
         val type = intent.type ?: ""
         if (!type.startsWith("image/")) return
-        val uri: Uri? = if (action == Intent.ACTION_SEND) {
+        val uris: List<Uri> = if (action == Intent.ACTION_SEND) {
             @Suppress("DEPRECATION")
-            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
         } else {
             @Suppress("DEPRECATION")
-            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.firstOrNull()
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) ?: emptyList()
         }
-        if (uri == null) return
-        val name = queryDisplayName(uri) ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "image.jpg")
-        val f = copyUriToCache(this, uri, name) ?: return
-        sharedAttachPath = f.absolutePath
-        sharedAttachName = name
+        if (uris.isEmpty()) return
+        val paths = ArrayList<String>()
+        val names = ArrayList<String>()
+        for (uri in uris) {
+            val name = queryDisplayName(uri) ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "image.jpg")
+            val f = copyUriToCache(this, uri, name) ?: continue
+            paths.add(f.absolutePath)
+            names.add(name)
+        }
+        if (paths.isEmpty()) return
+        sharedAttachPaths = paths
+        sharedAttachNames = names
         sharedAttachTick++
     }
 
