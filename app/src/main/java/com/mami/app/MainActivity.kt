@@ -2379,7 +2379,48 @@ class MainActivity : ComponentActivity() {
         var keyguardUp by mutableStateOf(false)
         // בקשה שהועברה מחלונית העוזרת. בזיכרון ולא ב-Intent, כדי שאפליקציה אחרת לא תוכל להזריק בקשות.
         var pendingAsk by mutableStateOf("")
+        // שיתוף תמונה/תמונות אל מאמי מאפליקציה אחרת: נתיבי הקבצים שהועתקו ושמותיהם, ו-tick
+        // שמעיר את המסך לצרף אותם בפועל (במקום שרק שם הקובץ יגיע כטקסט).
+        var sharedAttachPaths by mutableStateOf<List<String>>(emptyList())
+        var sharedAttachNames by mutableStateOf<List<String>>(emptyList())
+        var sharedAttachTick by mutableStateOf(0)
     }
+
+    // קולט ACTION_SEND/SEND_MULTIPLE של תמונה אחת או יותר, מעתיק לקאש, ומפנה למסך לצירוף.
+    private fun handleSharedImage(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+        val type = intent.type ?: ""
+        if (!type.startsWith("image/")) return
+        val uris: List<Uri> = if (action == Intent.ACTION_SEND) {
+            @Suppress("DEPRECATION")
+            listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) ?: emptyList()
+        }
+        if (uris.isEmpty()) return
+        val paths = ArrayList<String>()
+        val names = ArrayList<String>()
+        for (uri in uris) {
+            val name = queryDisplayName(uri) ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "image.jpg")
+            val f = copyUriToCache(this, uri, name) ?: continue
+            paths.add(f.absolutePath)
+            names.add(name)
+        }
+        if (paths.isEmpty()) return
+        sharedAttachPaths = paths
+        sharedAttachNames = names
+        sharedAttachTick++
+    }
+
+    private fun queryDisplayName(uri: Uri): String? = try {
+        contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null
+        }
+    } catch (e: Exception) { null }
 
     private var stoppedAt = 0L
 
@@ -2416,6 +2457,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (intent?.getBooleanExtra("listen", false) == true) listenTick++
+        handleSharedImage(intent)
         // בדיקת עדכון אוטומטית (ברקע, פעם ב-6 שעות): אם יצאה גרסה חדשה, מאמי
         // מציעה לעדכן, מורידה לבד, ופותחת את המתקין - בלי לחפש ולהוריד ידנית.
         try { Updater.checkInBackground(this) } catch (e: Exception) {}
@@ -2476,6 +2518,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("listen", false)) listenTick++
+        handleSharedImage(intent)
         applyLockState(intent)
     }
 

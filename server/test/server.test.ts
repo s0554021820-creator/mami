@@ -130,3 +130,28 @@ test("total daily AI budget, token check", async () => {
   assert.equal((await s.call("/ai/chat", b)).status, 429); assert.equal(aiCalls, 2);
   assert.equal((await s.call("/goal/list", undefined, "bad")).status, 401);
 });
+
+test("load: 300 parallel requests and a busy cron stay consistent", async () => {
+  const s = setup();
+  page = "<p>המכירה פתוחה עכשיו לכולם באתר</p>";
+  const jobs: Promise<any>[] = [];
+  for (let i = 0; i < 100; i++) {
+    jobs.push(s.call("/goal/add", { title: "g" + i, steps: [{ op: "notify", risk: "local", args: { text: "x" } }] }));
+    jobs.push(s.call("/ai/chat", { messages: [{ role: "user", content: "hi" + i }] }));
+    jobs.push(i < 20 ? s.call("/watch/add", { url: "https://a.b/" + i, kind: "text", keyword: "המכירה פתוחה" }) : s.call("/watch/list"));
+  }
+  const res = await Promise.all(jobs);
+  assert.ok(res.every((r) => r.status < 500), "no server errors");
+  assert.equal(res.filter((r) => r.status === 400).length, 0);
+  await Promise.all([s.cron(), s.cron(), s.cron()]);
+  const goals = (await s.call("/goal/list")).goals;
+  assert.equal(goals.length, 50, "list is capped at 50");
+  assert.ok(goals.every((g: any) => g.status === "completed"));
+  const w = (await s.call("/watch/list")).watches;
+  assert.equal(w.length, 20); assert.ok(w.every((x: any) => x.status === "hit"));
+  assert.equal(new Set(tg).size >= 1, true);
+  // מתקפת קלט: גופים חריגים לא מפילים את השרת
+  for (const b of [null, [], "x", { title: "t", steps: "no" }, { title: "t".repeat(9999), steps: Array(50).fill({}) }, { url: "javascript:alert(1)", kind: "text", keyword: "a" }])
+    for (const p of ["/goal/add", "/watch/add", "/db/lists", "/db/reminders", "/sync/save"])
+      assert.ok((await s.call(p, b)).status < 500, p + " " + JSON.stringify(b).slice(0, 30));
+});

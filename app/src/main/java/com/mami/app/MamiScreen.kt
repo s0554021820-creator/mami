@@ -280,6 +280,9 @@ fun queryDisplayName(context: Context, uri: Uri): String? {
     }
 }
 
+// קובץ מצורף יחיד בתוך רשימת הצירופים (תומך בריבוי תמונות/קבצים).
+class Attached(val file: File, val name: String)
+
 fun copyUriToCache(context: Context, uri: Uri, suggestedName: String): File? {
     return try {
         val dir = File(context.cacheDir, "attach").also { it.mkdirs() }
@@ -294,6 +297,24 @@ fun copyUriToCache(context: Context, uri: Uri, suggestedName: String): File? {
     }
 }
 
+// פענוח תמונה חסין: תמונות גדולות (מגלריה / משיתוף) יכולות להחזיר null מ-decodeFile
+// עקב מחסור בזיכרון, ואז מאמי "רואה" רק את שם הקובץ. מורידים רזולוציה לפי inSampleSize
+// כדי שכל תמונה סבירה תיפתח. maxDim גדול מספיק כדי לשמר קריאוּת טקסט ל-OCR.
+fun decodeBitmapSafe(file: File, maxDim: Int = 2048): Bitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        while (longest / sample > maxDim) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeFile(file.absolutePath, opts)
+    } catch (e: Throwable) {
+        try { BitmapFactory.decodeFile(file.absolutePath) } catch (e2: Throwable) { null }
+    }
+}
+
 // Builds Hebrew-language text describing the content of an attached file (image description/OCR
 // for pictures, extracted text for documents), to be folded into the user's question before
 // it's sent to askAI. Returns null if nothing useful could be read.
@@ -301,7 +322,7 @@ fun attachmentContext(context: Context, file: File, keyNow: String): String? {
     val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: ""
     return try {
         if (mime.startsWith("image/")) {
-            val bmp = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+            val bmp = decodeBitmapSafe(file) ?: return null
             val desc = describeImage(keyNow, bmp)
             val ocr = extractTextFromImage(keyNow, bmp)
             val parts = ArrayList<String>()
@@ -588,8 +609,7 @@ fun MamiScreen() {
     var proactiveSuggestions by remember { mutableStateOf(Proactive.cached(prefs)) }
     var agentMode by remember { mutableStateOf(prefs.getBoolean("agent_mode", true)) }
     var permQueue by remember { mutableStateOf(listOf<MamiAction>()) }
-    var attachedFile by remember { mutableStateOf<File?>(null) }
-    var attachedName by remember { mutableStateOf("") }
+    var attachedItems by remember { mutableStateOf<List<Attached>>(emptyList()) }
     var attachBusy by remember { mutableStateOf(false) }
     val autoState = remember {
         mutableStateMapOf<String, Boolean>().also { m ->
@@ -1136,22 +1156,23 @@ fun MamiScreen() {
 
     fun sendUserText(text: String, speak: Boolean, voiceHint: String = "") {
         val clean = text.trim()
-        val attFile = attachedFile
-        val attName = attachedName
-        if (clean.isEmpty() && attFile == null) return
+        val attItems = attachedItems
+        if (clean.isEmpty() && attItems.isEmpty()) return
         val macro = buttons.firstOrNull {
             it.trigger.isNotBlank() && clean.contains(it.trigger.trim(), ignoreCase = true)
         }
-        val ask = macro?.command ?: clean.ifBlank { "מה יש בקובץ הזה?" }
-        val displayText = if (attFile != null) {
-            (if (clean.isBlank()) "📎 $attName" else "$clean\n📎 $attName")
+        val ask = macro?.command ?: clean.ifBlank { if (attItems.size > 1) "מה יש בקבצים האלה?" else "מה יש בקובץ הזה?" }
+        val displayText = if (attItems.isNotEmpty()) {
+            val tags = attItems.joinToString("\n") { "📎 " + it.name }
+            if (clean.isBlank()) tags else "$clean\n$tags"
         } else clean
         val hist = messages.takeLast(20)
         addMsg(true, displayText)
-        attachedFile = null
-        attachedName = ""
+        attachedItems = emptyList()
         pending = emptyList()
-        status = if (attFile != null) "קוראת את הקובץ המצורף..." else "חושבת..."
+        status = if (attItems.isNotEmpty()) {
+            if (attItems.size > 1) "קוראת את הקבצים המצורפים..." else "קוראת את הקובץ המצורף..."
+        } else "חושבת..."
         val keyNow = savedKey
         val ghTokenNow = loadApiKey(prefs, "github_token")
         val tgTokenNow = loadApiKey(prefs, "telegram_token")
@@ -1188,13 +1209,23 @@ fun MamiScreen() {
         val expensesNow = expenses
         val waMessagesNow = loadWaMessages(prefs) // נטען מחדש כאן (לא מה-state) כי ה-listener כותב ברקע
         Thread {
-            val askForAI = if (attFile != null) {
-                val ctx = attachmentContext(context, attFile, keyNow)
-                if (ctx != null) {
-                    "המשתמש צירף קובץ בשם \"$attName\". זה תוכן הקובץ:\n$ctx\n\nבקשת המשתמש לגבי הקובץ: $ask"
-                } else {
-                    "$ask\n(לתשומת לבך: לא הצלחתי לקרוא את תוכן הקובץ המצורף \"$attName\")"
+            val askForAI = if (attItems.isNotEmpty()) {
+                val blocks = ArrayList<String>()
+                val failed = ArrayList<String>()
+                attItems.forEachIndexed { i, it ->
+                    val ctx = attachmentContext(context, it.file, keyNow)
+                    if (ctx != null) {
+                        val label = if (attItems.size > 1) "קובץ ${i + 1} (\"${it.name}\")" else "הקובץ \"${it.name}\""
+                        blocks.add("תוכן $label:\n$ctx")
+                    } else failed.add(it.name)
                 }
+                val sb = StringBuilder()
+                if (attItems.size > 1) sb.append("המשתמש צירף ${attItems.size} קבצים.\n\n")
+                else sb.append("המשתמש צירף קובץ בשם \"${attItems[0].name}\".\n\n")
+                if (blocks.isNotEmpty()) sb.append(blocks.joinToString("\n\n")).append("\n\n")
+                if (failed.isNotEmpty()) sb.append("(לתשומת לבך: לא הצלחתי לקרוא: ${failed.joinToString(", ")})\n\n")
+                sb.append("בקשת המשתמש: $ask")
+                sb.toString()
             } else ask
             // רמז על איך המשתמש דיבר (עוצמה/קצב) - להקשר בלבד, לא מוצג כבועת המשתמש
             val askWithMood = if (voiceHint.isNotBlank()) "$voiceHint $askForAI" else askForAI
@@ -3454,20 +3485,23 @@ fun MamiScreen() {
     ) { }
 
     val attachLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri != null) {
+        ActivityResultContracts.GetMultipleContents()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
             attachBusy = true
-            val name = queryDisplayName(context, uri) ?: uri.lastPathSegment ?: "קובץ מצורף"
             Thread {
-                val f = copyUriToCache(context, uri, name)
+                val added = ArrayList<Attached>()
+                for (uri in uris) {
+                    val name = queryDisplayName(context, uri) ?: uri.lastPathSegment ?: "קובץ מצורף"
+                    val f = copyUriToCache(context, uri, name)
+                    if (f != null) added.add(Attached(f, name))
+                }
                 mainHandler.post {
                     attachBusy = false
-                    if (f != null) {
-                        attachedFile = f
-                        attachedName = name
+                    if (added.isNotEmpty()) {
+                        attachedItems = attachedItems + added
                     } else {
-                        status = "לא הצלחתי לצרף את הקובץ"
+                        status = "לא הצלחתי לצרף את הקבצים"
                     }
                 }
             }.start()
@@ -3562,6 +3596,23 @@ fun MamiScreen() {
         if (MainActivity.listenTick > 0) {
             delay(500)
             micStart()
+        }
+    }
+
+    // תמונה ששותפה אל מאמי מאפליקציה אחרת: מצרפים אותה כקובץ (כמו בלחצן האטב),
+    // כך שמאמי תראה את התוכן עצמו ולא רק את שם הקובץ.
+    LaunchedEffect(MainActivity.sharedAttachTick) {
+        if (MainActivity.sharedAttachTick > 0) {
+            val paths = MainActivity.sharedAttachPaths
+            val names = MainActivity.sharedAttachNames
+            val added = ArrayList<Attached>()
+            paths.forEachIndexed { i, p ->
+                val f = File(p)
+                if (f.exists()) added.add(Attached(f, names.getOrNull(i)?.ifBlank { f.name } ?: f.name))
+            }
+            if (added.isNotEmpty()) attachedItems = attachedItems + added
+            MainActivity.sharedAttachPaths = emptyList()
+            MainActivity.sharedAttachNames = emptyList()
         }
     }
 
@@ -4081,25 +4132,6 @@ fun MamiScreen() {
                                 )
                             )
                             Text("מה עושים עכשיו?", color = SubColor, style = MamiType.body)
-                            Spacer(Modifier.height(24.dp))
-                            // הצעות בסגנון Gemini: שורות ברוחב מלא, טקסט לצד אחד
-                            // וחץ עדין בקצה - נקי ובוגר, לא "בועות" ממורכזות.
-                            for (s2 in suggestions) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 5.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .glassSurface(SurfaceGlass, alpha = 0.9f, shape = RoundedCornerShape(18.dp), elevated = false)
-                                        .clickable { sendUserText(s2, false) }
-                                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(s2, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
-                                    Spacer(Modifier.width(10.dp))
-                                    ArrowUpRightIcon(SubColor.copy(alpha = 0.7f))
-                                }
-                            }
                         }
                     } else {
                         LazyColumn(
@@ -4162,9 +4194,6 @@ fun MamiScreen() {
                                             }
                                         }
                                     )
-                                    if (m.chips.isNotEmpty()) {
-                                        ChipsRow(m.chips) { c -> sendUserText(c, false) }
-                                    }
                                 }
                             }
                             val p = pending
@@ -4228,34 +4257,65 @@ fun MamiScreen() {
                         }
                     )
 
-                    if (attachBusy || attachedFile != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(SurfaceColor)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AttachIcon(SubColor)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (attachBusy) "טוען קובץ..." else attachedName,
-                                color = TextColor,
-                                fontSize = 13.sp,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (!attachBusy) {
+                    if (attachBusy || attachedItems.isNotEmpty()) {
+                        if (attachedItems.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "${attachedItems.size} קבצים מצורפים",
+                                    color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "נקה הכל",
+                                    color = AccentColor, fontSize = 12.sp,
+                                    modifier = Modifier.clickable { attachedItems = emptyList() }
+                                )
+                            }
+                        }
+                        for (item in attachedItems) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(SurfaceColor)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AttachIcon(SubColor)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    item.name,
+                                    color = TextColor,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 CloseIcon(
                                     color = SubColor,
                                     modifier = Modifier
                                         .padding(6.dp)
-                                        .clickable {
-                                            attachedFile = null
-                                            attachedName = ""
-                                        }
+                                        .clickable { attachedItems = attachedItems.filter { it !== item } }
                                 )
+                            }
+                        }
+                        if (attachBusy) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(SurfaceColor)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AttachIcon(SubColor)
+                                Spacer(Modifier.width(8.dp))
+                                Text("טוען קבצים...", color = TextColor, fontSize = 13.sp)
                             }
                         }
                         Spacer(Modifier.height(4.dp))
@@ -4294,7 +4354,7 @@ fun MamiScreen() {
                                 disabledIndicatorColor = Color.Transparent
                             )
                         )
-                        if (input.isBlank() && attachedFile == null) {
+                        if (input.isBlank() && attachedItems.isEmpty()) {
                             // כפתור לייב (שיחה קולית רציפה) + מיקרופון רגיל
                             Box(
                                 modifier = Modifier
