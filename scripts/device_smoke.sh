@@ -23,7 +23,7 @@ adb install -r -t app-debug.apk || exit 1
 adb logcat -c
 adb shell am start -W -n $P/.MainActivity; sleep 6
 shot onboarding; has "ברוכים הבאים" "onboarding first, no permission popup over it"
-adb shell input swipe 500 1800 500 400 300; sleep 1; shot onboarding-end; tap "יאללה, בוא נתחיל"; sleep 3
+tap "מתחילים"; sleep 3
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
 adb shell pm grant $P android.permission.RECORD_AUDIO
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 5
