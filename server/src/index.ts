@@ -2,18 +2,18 @@ import { Env } from "./env";
 import { json, text, cors, readJson } from "./http";
 import { checkAppToken, checkQueryToken, deviceId } from "./auth";
 import { chat, selfTest, ChatRequest } from "./ai";
-import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, allowRate } from "./store";
+import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, allowRate, allowTotal, chatForDevice } from "./store";
 import {
   hasDb, memoryList, memorySet, memoryDelete,
   listsAll, listCreate, listRename, listDelete,
   itemAdd, itemToggle, itemDelete, itemsClearDone,
   remindersAll, reminderAdd, reminderDone, reminderDelete, remindersDue,
 } from "./db";
-import { handleTelegramWebhook, setTelegramWebhook } from "./telegram";
+import { handleTelegramWebhook, setTelegramWebhook, notifyDevice } from "./telegram";
 import { weather, news } from "./tools";
-import { watchesForDevice, addWatch, removeWatch, runWatches, Watch } from "./watch";
+import { watchesForDevice, addWatch, removeWatch, ackWatch, runWatches, Watch } from "./watch";
 import { auditList, auditClear } from "./audit";
-import { goalsForDevice, addGoal, approveGoal, cancelGoal, tickGoal, getGoal, runGoals } from "./goals";
+import { goalsForDevice, addGoal, approveGoal, cancelGoal, finishHandoff, tickGoal, getGoal, runGoals } from "./goals";
 
 // ========================================================================
 // ה-Worker הראשי של מאמי. נקודות קצה:
@@ -80,6 +80,9 @@ export default {
       if (!devOk || !ipOk) {
         return json(env, { ok: false, error: "rate_limited", say: "הגעת למכסת הבקשות להיום. נסה שוב מחר 🙏" }, 429);
       }
+      if (!(await allowTotal(env))) {
+        return json(env, { ok: false, error: "daily_budget", say: "הגענו למכסה היומית של השירות. אפשר לנסות שוב מחר." }, 429);
+      }
       const res = await chat(env, body);
       return json(env, res, res.ok ? 200 : 502);
     }
@@ -127,7 +130,12 @@ export default {
         if (!b || !b.url) return json(env, { ok: false, error: "need url" }, 400);
         const w = await addWatch(env, dev, b);
         if (!w) return json(env, { ok: false, error: "rejected", say: "לא הצלחתי להוסיף את המעקב (כתובת לא תקינה או שהגעת למקסימום מעקבים)." }, 400);
-        return json(env, { ok: true, watch: w });
+        return json(env, { ok: true, watch: w, linked: !!(await chatForDevice(env, dev)) });
+      }
+      if (path === "/watch/ack" && req.method === "POST") {
+        const b = await readJson<{ id?: string }>(req);
+        if (!b || !b.id) return json(env, { ok: false, error: "need id" }, 400);
+        return json(env, { ok: await ackWatch(env, dev, b.id) });
       }
       if (path === "/watch/remove" && req.method === "POST") {
         const b = await readJson<{ id?: string }>(req);
@@ -161,6 +169,11 @@ export default {
         if (!b || !b.id) return json(env, { ok: false, error: "need id" }, 400);
         const ok = await approveGoal(env, dev, b.id);
         return json(env, { ok, goal: ok ? await getGoal(env, dev, b.id) : null });
+      }
+      if (path === "/goal/done" && req.method === "POST") {
+        const b = await readJson<{ id?: string }>(req);
+        if (!b || !b.id) return json(env, { ok: false, error: "need id" }, 400);
+        return json(env, { ok: await finishHandoff(env, dev, b.id) });
       }
       if (path === "/goal/cancel" && req.method === "POST") {
         const b = await readJson<{ id?: string }>(req);
@@ -300,13 +313,14 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
     const now = Date.now();
 
-    // תזכורות מתוך מסד הנתונים (D1) שהגיע זמנן. זה היסוד לשלב ה-push: השרת כבר
-    // יודע מה ומתי, גם כשהטלפון כבוי. השליחה בפועל (FCM) תתווסף בשלב הבא.
+    // תזכורות מתוך מסד הנתונים (D1) שהגיע זמנן - נשלחות בטלגרם, ונסגרות רק אחרי מסירה.
     if (hasDb(env)) {
       try {
         const due = await remindersDue(env, now);
         for (const r of due) {
-          // TODO (שלב push): לשלוח התראת FCM עם r.text למכשיר r.device.
+          const sent = await notifyDevice(env, r.device, "תזכורת: " + r.text);
+          // לא נמסר (אין טלגרם מחובר)? משאירים פתוח ומנסים שוב, עד יממה.
+          if (!sent && now - r.due_at < 24 * 60 * 60 * 1000) continue;
           if (r.repeat_daily) {
             // תזכורת יומית - נדחף ליום הבא במקום להיסגר.
             await env.MAMI_DB!.prepare("UPDATE reminders SET due_at=? WHERE id=?")

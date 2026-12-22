@@ -39,3 +39,5 @@ crons = ["*/15 * * * *"]
 # "wrangler secret put" ולא נכתבים בקובץ הזה. ראו README.
 [vars]
 ALLOW_ORIGIN = "*"
+# תקרת בקשות AI ביממה לכל המשתמשים יחד (הגנה על התקציב).
+AI_DAILY_LIMIT = "3000"

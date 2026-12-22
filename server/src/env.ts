@@ -17,6 +17,7 @@ export interface Env {
 
   // משתנים לא-סודיים (מ-wrangler.toml)
   ALLOW_ORIGIN: string;
+  AI_DAILY_LIMIT?: string; // תקרת בקשות AI ביום, לכל המשתמשים יחד
 
   // --- סודות (wrangler secret put) ---
   // מפתח אפליקציה משותף: האפליקציה שולחת אותו בכותרת כדי שהשרת לא יהיה פתוח לכולם

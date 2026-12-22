@@ -1,6 +1,7 @@
 import { Env } from "./env";
 import { hasDb } from "./db";
 import { notifyDevice } from "./telegram";
+import { extractPrice, isBlockedPage } from "./price";
 import { logAudit } from "./audit";
 
 // ============================================================================
@@ -27,6 +28,7 @@ export interface Watch {
   checked_at: number;
   hit_at: number;
   created_at: number;
+  notified: number;  // 0 = הופעל אבל ההודעה עוד לא נמסרה
 }
 
 const MAX_PER_DEVICE = 20;        // תקרה לכל משתמש
@@ -56,6 +58,8 @@ export async function addWatch(env: Env, device: string, w: Partial<Watch>): Pro
   if (!/^https?:\/\//i.test(url)) return null;
   const kind = w.kind === "price" || w.kind === "text" || w.kind === "gone" ? w.kind : "text";
   const op = w.op === "gte" ? "gte" : "lte";
+  if (kind !== "price" && !(w.keyword || "").trim()) return null;   // אין מה לחפש
+  if (kind === "price" && !(Number(w.threshold) > 0)) return null;   // אין יעד
   const id = rid();
   await env.MAMI_DB!.prepare(
     "INSERT INTO watches (id, device, kind, url, keyword, op, threshold, note, status) VALUES (?,?,?,?,?,?,?,?, 'active')"
@@ -83,6 +87,7 @@ export async function removeWatch(env: Env, device: string, id: string): Promise
 
 function stripHtml(html: string): string {
   return html
+    .replace(/<(del|s|strike)\b[\s\S]*?<\/\1>/gi, " ")   // מחיר ישן מחוק
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
@@ -92,36 +97,12 @@ function stripHtml(html: string): string {
     .trim();
 }
 
-// מוצא מחירים (מספרים עם/בלי מפריד אלפים ונקודה עשרונית). אם יש keyword, מעדיף
-// מחיר שקרוב אליו בטקסט; אחרת לוקח את המחיר הנמוך הסביר (לרוב מחיר המכירה).
-function extractPrice(text: string, keyword: string): number | null {
-  const re = /(?:₪|\$|€|ILS|NIS)?\s?(\d{1,3}(?:[,\u00A0]\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s?(?:₪|\$|€|ILS|NIS|שקל|שח)?/gi;
-  const prices: { v: number; at: number }[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    const raw = m[1].replace(/[,\u00A0]/g, "");
-    const v = parseFloat(raw);
-    if (!isNaN(v) && v >= 1 && v < 1_000_000) prices.push({ v, at: m.index });
-    if (prices.length > 2000) break;
-  }
-  if (prices.length === 0) return null;
-  const kw = keyword.trim().toLowerCase();
-  if (kw) {
-    const idx = text.toLowerCase().indexOf(kw);
-    if (idx >= 0) {
-      let best: { v: number; d: number } | null = null;
-      for (const p of prices) {
-        const d = Math.abs(p.at - idx);
-        if (best === null || d < best.d) best = { v: p.v, d };
-      }
-      if (best) return best.v;
-    }
-  }
-  // בלי עוגן: המחיר הנמוך הסביר (לרוב מחיר הפריט ולא סכומים גדולים אקראיים).
-  return prices.reduce((min, p) => (p.v < min ? p.v : min), prices[0].v);
+export async function fetchText(url: string): Promise<string | null> {
+  const html = await fetchHtml(url);
+  return html === null ? null : stripHtml(html);
 }
 
-export async function fetchText(url: string): Promise<string | null> {
+async function fetchHtml(url: string): Promise<string | null> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -132,7 +113,7 @@ export async function fetchText(url: string): Promise<string | null> {
     });
     if (!res.ok) return null;
     const reader = res.body?.getReader();
-    if (!reader) return stripHtml(await res.text());
+    if (!reader) return await res.text();
     const chunks: Uint8Array[] = [];
     let total = 0;
     while (true) {
@@ -143,7 +124,7 @@ export async function fetchText(url: string): Promise<string | null> {
     const buf = new Uint8Array(total);
     let off = 0;
     for (const c of chunks) { buf.set(c, off); off += c.length; }
-    return stripHtml(new TextDecoder().decode(buf));
+    return new TextDecoder().decode(buf);
   } catch {
     return null;
   } finally {
@@ -152,10 +133,12 @@ export async function fetchText(url: string): Promise<string | null> {
 }
 
 // בודק מעקב בודד. מחזיר {hit, detail, value} או null בשגיאת-רשת (לא נחשב שינוי).
-function evaluate(w: Watch, pageText: string): { hit: boolean; detail: string; value: string } | null {
+export function evaluate(w: Watch, html: string): { hit: boolean; detail: string; value: string } | null {
+  const pageText = stripHtml(html);
+  if (isBlockedPage(pageText)) return null;
   if (w.kind === "price") {
-    const price = extractPrice(pageText, w.keyword);
-    if (price === null) return { hit: false, detail: "", value: "" };
+    const price = extractPrice(html, pageText, w.keyword);
+    if (price === null) return { hit: false, detail: "", value: "no_price" };
     const hit = w.op === "gte" ? price >= w.threshold : price <= w.threshold;
     const sign = w.op === "gte" ? "≥" : "≤";
     return { hit, detail: `המחיר עכשיו ${price} (היעד ${sign} ${w.threshold})`, value: String(price) };
@@ -168,14 +151,36 @@ function evaluate(w: Watch, pageText: string): { hit: boolean; detail: string; v
   if (w.kind === "gone") {
     const kw = w.keyword.trim().toLowerCase();
     const present = kw.length > 0 && pageText.toLowerCase().includes(kw);
-    return { hit: !present, detail: !present ? `נעלם מהעמוד: "${w.keyword}"` : "", value: present ? "present" : "gone" };
+    if (present) return { hit: false, detail: "", value: "present" };
+    // "נעלם" נחשב רק אם ראינו את הטקסט בעבר. אחרת ייתכן שהוא מעולם לא היה בדף.
+    if (w.last_value !== "present") return { hit: false, detail: "", value: "never_seen" };
+    return { hit: true, detail: `נעלם מהעמוד: "${w.keyword}"`, value: "gone" };
   }
   return { hit: false, detail: "", value: "" };
+}
+
+// שולח את ההודעה על מעקב שהופעל, ומסמן "נמסר" רק אם היא באמת נשלחה.
+async function deliverHit(env: Env, w: Watch, detail: string): Promise<void> {
+  const sent = await notifyDevice(env, w.device,
+    "מעקב הופעל\n\n" + (w.note.trim() || w.url) + (detail ? "\n" + detail : "") + "\n\n" + w.url +
+    "\n\nהקנייה או הפעולה עצמה נשארת בידיים שלך.");
+  if (sent) await env.MAMI_DB!.prepare("UPDATE watches SET notified=1 WHERE id=?").bind(w.id).run();
+}
+
+// האפליקציה הציגה את ההתראה בעצמה (למי שלא חיבר טלגרם).
+export async function ackWatch(env: Env, device: string, id: string): Promise<boolean> {
+  const r = await env.MAMI_DB!.prepare("UPDATE watches SET notified=1 WHERE id=? AND device=?").bind(id, device).run();
+  return (r.meta?.changes || 0) > 0;
 }
 
 // רץ מתוך ה-cron: עובר על המעקבים הפעילים, בודק, ומודיע בטלגרם על כל הפעלה.
 export async function runWatches(env: Env): Promise<void> {
   if (!hasDb(env)) return;
+  // הפעלות שההודעה עליהן לא נמסרה (למשל הטלגרם חובר רק אחר כך) - מנסים שוב, עד שבוע.
+  const undelivered = await env.MAMI_DB!.prepare(
+    "SELECT * FROM watches WHERE status='hit' AND notified=0 AND hit_at>? ORDER BY hit_at DESC LIMIT 20"
+  ).bind(Date.now() - 7 * 24 * 3600_000).all();
+  for (const w of (undelivered.results as unknown as Watch[]) || []) await deliverHit(env, w, "");
   const r = await env.MAMI_DB!.prepare(
     "SELECT * FROM watches WHERE status='active' ORDER BY checked_at ASC LIMIT ?"
   ).bind(MAX_WATCHES_PER_RUN).all();
@@ -189,25 +194,19 @@ export async function runWatches(env: Env): Promise<void> {
 async function checkOne(env: Env, w: Watch): Promise<void> {
   const now = Date.now();
   try {
-    const pageText = await fetchText(w.url);
-    if (pageText === null) {
-      // שגיאת רשת זמנית - מעדכנים רק מונה/זמן, לא משנים סטטוס.
+    const html = await fetchHtml(w.url);
+    const ev = html === null ? null : evaluate(w, html);
+    if (!ev) {
+      // שגיאת רשת או דף חסימה - מעדכנים רק מונה/זמן, לא מסיקים כלום.
       await env.MAMI_DB!.prepare("UPDATE watches SET checks=checks+1, checked_at=? WHERE id=?")
         .bind(now, w.id).run();
       return;
     }
-    const ev = evaluate(w, pageText);
-    if (!ev) return;
     if (ev.hit) {
-      await env.MAMI_DB!.prepare("UPDATE watches SET status='hit', last_value=?, checks=checks+1, checked_at=?, hit_at=? WHERE id=?")
+      await env.MAMI_DB!.prepare("UPDATE watches SET status='hit', notified=0, last_value=?, checks=checks+1, checked_at=?, hit_at=? WHERE id=?")
         .bind(ev.value, now, now, w.id).run();
       const title = w.note.trim() || w.url;
-      const msg =
-        "🔔 מאמי — מעקב הופעל\n\n" +
-        title + "\n" + ev.detail + "\n\n" +
-        w.url + "\n\n" +
-        "תפסתי את הרגע. פתחי את מאמי כדי שאכין את הצעד הבא (הקנייה/הפעולה תמיד באישור שלך).";
-      await notifyDevice(env, w.device, msg);
+      await deliverHit(env, w, ev.detail);
       await logAudit(env, w.device, {
         connector: "watch", op: "watch.hit", risk: "public_read",
         decision: "allow", status: "success", ran_on: "cloud",

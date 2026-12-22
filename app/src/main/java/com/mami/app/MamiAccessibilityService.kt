@@ -130,7 +130,7 @@ class MamiAccessibilityService : AccessibilityService() {
                             val hw = android.graphics.Bitmap.wrapHardwareBuffer(buffer, cs)
                             buffer.close()
                             if (hw == null) { onResult(null); return }
-                            val b64 = encodeDownscaledJpeg(hw)
+                            val b64 = ScreenGrab.encodeJpeg(hw)
                             try { hw.recycle() } catch (e: Exception) {}
                             onResult(b64)
                         } catch (e: Exception) { onResult(null) }
@@ -139,22 +139,6 @@ class MamiAccessibilityService : AccessibilityService() {
                 }
             )
         } catch (e: Exception) { onResult(null) }
-    }
-
-    private fun encodeDownscaledJpeg(src: android.graphics.Bitmap): String {
-        // עותק תוכנה (hardware bitmap לא ניתן לדחיסה ישירה)
-        val soft = if (src.config == android.graphics.Bitmap.Config.HARDWARE)
-            src.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else src
-        val maxDim = 1024
-        val w = soft.width
-        val h = soft.height
-        val scale = minOf(1f, maxDim.toFloat() / maxOf(w, h).toFloat())
-        val scaled = if (scale < 1f)
-            android.graphics.Bitmap.createScaledBitmap(soft, (w * scale).toInt(), (h * scale).toInt(), true)
-        else soft
-        val out = java.io.ByteArrayOutputStream()
-        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, out)
-        return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
     }
 
     // מצייר עיגול + חץ על הכפתור/טקסט המבוקש, כדי להראות למשתמש איפה ללחוץ.

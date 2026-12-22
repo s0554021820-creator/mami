@@ -13,15 +13,16 @@ const TG_SYSTEM_BASE =
   "את זוכרת את השיחה ומתייחסת להקשר. אם שואלים שאלת ידע - עני לגופה. אל תמציאי מידע שאינך בטוחה בו. " +
   "שימי לב: בטלגרם את יכולה לשוחח, לייעץ ולהסביר, אבל לא לשלוט בטלפון של המשתמש (זה רק באפליקציה).";
 
-async function tgSend(env: Env, chatId: number | string, text: string): Promise<void> {
+async function tgSend(env: Env, chatId: number | string, text: string): Promise<boolean> {
   const token = env.TELEGRAM_BOT_TOKEN;
-  if (!token) return;
+  if (!token) return false;
   const url = `https://api.telegram.org/bot${token}/sendMessage`;
-  await fetch(url, {
+  const r = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, text }),
   });
+  return r.ok;
 }
 
 // שליחת התראה יזומה למכשיר דרך טלגרם (אם המשתמש קישר את חשבונו). זה ערוץ ה-push
@@ -30,8 +31,7 @@ export async function notifyDevice(env: Env, device: string, msg: string): Promi
   try {
     const chatId = await chatForDevice(env, device);
     if (!chatId) return false;
-    await tgSend(env, chatId, msg);
-    return true;
+    return await tgSend(env, chatId, msg);
   } catch {
     return false;
   }

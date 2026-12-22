@@ -17,7 +17,8 @@ import { browserRead } from "./browser";
 
 export type GoalStatus =
   | "queued" | "running" | "needs_approval" | "waiting"
-  | "completed" | "failed" | "cancelled";
+  | "completed" | "failed" | "cancelled"
+  | "handoff"; // אושר, אבל את הפעולה עצמה המשתמש משלים בעצמו
 
 export interface TaskStep {
   id: string;
@@ -69,7 +70,8 @@ function isForbidden(op: string): boolean {
 
 function policyEvaluate(step: TaskStep): Decision {
   if (isForbidden(step.op)) return "deny";
-  if (step.risk === "financial") return "ask_user";
+  // כספי תמיד שואל, בכל צעד מחדש. אישור מפורש של הצעד הזה (approveGoal) הוא התשובה.
+  if (step.risk === "financial") return step.approved ? "allow" : "ask_user";
   if (step.risk === "external_write") return step.approved ? "allow" : "ask_user";
   if (step.risk === "public_read") return "allow";
   if (step.risk === "local") return "allow";
@@ -157,8 +159,24 @@ export async function approveGoal(env: Env, device: string, id: string): Promise
   return true;
 }
 
+// המשתמש השלים בעצמו את הפעולה החיצונית: סוגרים את הצעד וממשיכים לבאים אחריו.
+export async function finishHandoff(env: Env, device: string, id: string): Promise<boolean> {
+  const g = await getGoal(env, device, id);
+  if (!g || g.status !== "handoff") return false;
+  const step = g.steps[g.cursor];
+  if (step) {
+    step.status = "completed"; step.result = "הושלם על ידי המשתמש";
+    await logAudit(env, device, { goal_id: id, connector: step.connector, op: step.op, risk: step.risk, decision: "allow", status: "success", detail: step.result });
+  }
+  g.cursor++;
+  g.status = "running";
+  g.approval = "";
+  await tickGoal(env, g);
+  return true;
+}
+
 // -------- מריץ צעד בודד (connector dispatch). מחזיר {ok, output}. --------
-async function runStep(env: Env, g: Goal, step: TaskStep): Promise<{ ok: boolean; output: string }> {
+async function runStep(env: Env, g: Goal, step: TaskStep): Promise<{ ok: boolean; output: string; handoff?: boolean }> {
   switch (step.op) {
     case "web.read": {
       const url = step.args.url || "";
@@ -187,14 +205,14 @@ async function runStep(env: Env, g: Goal, step: TaskStep): Promise<{ ok: boolean
     }
     case "notify": {
       const msg = step.args.text || g.title;
-      await notifyDevice(env, g.device, "🔔 מאמי: " + msg);
+      await notifyDevice(env, g.device, "מאמי: " + msg);
       return { ok: true, output: "נשלחה התראה" };
     }
     default:
       // פעולות כתיבה חיצונית/כספיות שאושרו: אין עדיין ביצוע חיצוני בשרת -
       // מסומנות כ-handoff (הביצוע עצמו באפליקציה/דפדפן מרוחק, בשלב הבא).
       if (step.risk === "external_write" || step.risk === "financial") {
-        return { ok: true, output: "הוכן לביצוע — ממתין להשלמה שלך (handoff)" };
+        return { ok: true, handoff: true, output: "אושר. את הפעולה עצמה צריך להשלים ידנית" };
       }
       return { ok: false, output: "פעולה לא נתמכת בשרת: " + step.op };
   }
@@ -202,7 +220,7 @@ async function runStep(env: Env, g: Goal, step: TaskStep): Promise<{ ok: boolean
 
 // -------- מכונת המצבים: מריץ את המשימה עד ALLOW→הצלחה / ASK_USER / שגיאה. --------
 export async function tickGoal(env: Env, g: Goal): Promise<void> {
-  if (["completed", "failed", "cancelled"].includes(g.status)) return;
+  if (["completed", "failed", "cancelled", "handoff"].includes(g.status)) return;
   const now = Date.now();
   let budget = MAX_STEPS_PER_TICK;
 
@@ -221,7 +239,7 @@ export async function tickGoal(env: Env, g: Goal): Promise<void> {
       g.status = "needs_approval";
       g.approval = approvalPromptFor(g, step);
       await logAudit(env, g.device, { goal_id: g.id, connector: step.connector, op: step.op, risk: step.risk, decision: "ask_user", status: "awaiting_approval", detail: g.approval.slice(0, 120) });
-      await notifyDevice(env, g.device, "🔔 מאמי: " + g.title + "\n" + g.approval + "\n\nפתחי את מאמי כדי לאשר.");
+      await notifyDevice(env, g.device, "מאמי: " + g.title + "\n" + g.approval + "\n\nפתחי את מאמי כדי לאשר.");
       break;
     }
 
@@ -229,6 +247,14 @@ export async function tickGoal(env: Env, g: Goal): Promise<void> {
     if (step.nextEarliestAt > now) { g.status = "waiting"; break; } // cooldown עדיין פעיל
     step.status = "running";
     const res = await runStep(env, g, step);
+    if (res.handoff) {
+      // לא מסמנים הצלחה על משהו שלא קרה: עוצרים עד שהמשתמש מאשר שהשלים.
+      step.status = "handoff"; step.result = res.output;
+      g.status = "handoff";
+      g.approval = res.output + ": " + (step.args.text || step.args.url || step.op);
+      await logAudit(env, g.device, { goal_id: g.id, connector: step.connector, op: step.op, risk: step.risk, decision: "allow", status: "handoff", detail: res.output });
+      break;
+    }
     if (res.ok) {
       step.status = "completed"; step.result = res.output;
       await logAudit(env, g.device, { goal_id: g.id, connector: step.connector, op: step.op, risk: step.risk, decision: "allow", status: "success", detail: res.output.slice(0, 120) });
@@ -248,7 +274,7 @@ export async function tickGoal(env: Env, g: Goal): Promise<void> {
     }
   }
 
-  if (g.cursor >= g.steps.length && !["failed", "cancelled", "needs_approval"].includes(g.status)) {
+  if (g.cursor >= g.steps.length && !["failed", "cancelled", "needs_approval", "handoff"].includes(g.status)) {
     g.status = "completed";
     await logAudit(env, g.device, { goal_id: g.id, connector: "engine", op: "goal.complete", risk: "local", status: "success", detail: g.title.slice(0, 80) });
   }

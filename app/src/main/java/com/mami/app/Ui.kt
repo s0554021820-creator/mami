@@ -64,6 +64,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
@@ -494,8 +498,8 @@ fun MailIcon(color: Color) {
 
 // X לסגירה בקו אחד.
 @Composable
-fun CloseIcon(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+fun CloseIcon(color: Color, modifier: Modifier = Modifier, label: String = "סגירה") {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp)).semantics { contentDescription = label }) {
         val w = size.width; val h = size.height; val sw = 2.dp.toPx()
         drawLine(color, Offset(w * 0.28f, h * 0.28f), Offset(w * 0.72f, h * 0.72f), sw, cap = StrokeCap.Round)
         drawLine(color, Offset(w * 0.72f, h * 0.28f), Offset(w * 0.28f, h * 0.72f), sw, cap = StrokeCap.Round)
@@ -1049,7 +1053,8 @@ fun MicBox(listening: Boolean, onClick: () -> Unit) {
             .size(48.dp)
             .clip(CircleShape)
             .background(AccentColor)
-            .clickable { onClick() },
+            .clickable { onClick() }
+            .semantics { contentDescription = "דיבור"; role = Role.Button },
         contentAlignment = Alignment.Center
     ) {
         if (listening) {
@@ -1061,7 +1066,7 @@ fun MicBox(listening: Boolean, onClick: () -> Unit) {
                     .background(AccentColor.copy(alpha = 0.30f))
             )
         }
-        MicIcon(Color.White)
+        MicIcon(OnAccent)
     }
 }
 

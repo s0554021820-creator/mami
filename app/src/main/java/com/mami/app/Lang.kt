@@ -42,7 +42,9 @@ val MAMI_LANGS: List<LangOption> = listOf(
 
 // קוד השפה בפועל: ההגדרה של המשתמש, או שפת המכשיר אם לא נבחר דבר.
 fun effectiveLangCode(prefs: SharedPreferences): String {
-    val saved = (prefs.getString("mami_lang", null) ?: "").trim()
+    // לא נבחרה שפה מעולם: עברית, כי מאמי עברית גם בטלפון שהממשק שלו באנגלית. אחרת
+    // זיהוי הדיבור מחפש מילים באנגלית ולא מבין כלום. "אוטומטי" (ריק) נשאר שפת המכשיר.
+    val saved = (prefs.getString("mami_lang", null) ?: "he").trim()
     if (saved.isNotBlank()) return saved
     return Locale.getDefault().language.ifBlank { "he" }
 }
