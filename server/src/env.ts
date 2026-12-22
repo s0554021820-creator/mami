@@ -32,6 +32,13 @@ export interface Env {
   // טלגרם (שלב webhook)
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  TELEGRAM_OWNER_CHAT?: string; // chat של הבעלים - גיבוי לדיווחים (סוד, לא בלקוח)
+
+  // דיווחים/משוב מהמשתמשים → לבעלים בלבד. כתובת + מפתח נשמרים כסודות שרת,
+  // לעולם לא בקוד הלקוח ולא ב-APK.
+  FEEDBACK_EMAIL?: string;   // כתובת היעד (הבעלים)
+  FEEDBACK_FROM?: string;    // כתובת/שם השולח (ברירת מחדל: onboarding@resend.dev)
+  RESEND_API_KEY?: string;   // מפתח Resend לשליחת מייל
 
   // התראות push (FCM, שלב "מאמי יוזמת")
   FCM_PROJECT_ID?: string;

@@ -464,6 +464,47 @@ fun serverAuditClear(serverUrl: String, appToken: String, deviceId: String): Boo
     }
 }
 
+// שליחת דיווח/משוב לבעל האפליקציה דרך השרת. התמונות/סרטונים מועברים כ-base64.
+// החזרה: Pair(הצליח?, הודעה ידידותית למשתמש). היעד (מייל הבעלים) לעולם לא נשלח
+// ולא נחשף ללקוח - הוא סוד שרת בלבד.
+fun serverFeedback(
+    serverUrl: String,
+    appToken: String,
+    deviceId: String,
+    kind: String,           // "bug" | "idea" | "comment"
+    text: String,
+    attachments: JSONArray, // [{name, mime, b64}]
+    appVersion: String = ""
+): Pair<Boolean, String> {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return false to "אין חיבור לשרת כרגע. נסה/י שוב מאוחר יותר."
+    return try {
+        val conn = URL("$base/feedback").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        val body = JSONObject()
+            .put("kind", kind)
+            .put("text", text)
+            .put("attachments", attachments)
+            .put("appVersion", appVersion)
+        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val respBody = try {
+            (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        } catch (e: Exception) { "" }
+        val say = try { JSONObject(respBody).optString("say", "") } catch (e: Exception) { "" }
+        if (code in 200..299) true to say.ifBlank { "הדיווח נשלח, תודה! 🙏" }
+        else false to say.ifBlank { "הדיווח לא נשלח (קוד $code). נסה/י שוב מאוחר יותר." }
+    } catch (e: Exception) {
+        false to ("לא הצלחתי לשלוח (" + (e.message ?: "שגיאה") + "). בדוק/י חיבור לאינטרנט.")
+    }
+}
+
 // בדיקת חיבור לשרת. מחזיר true אם /health עונה תקין.
 fun serverHealth(serverUrl: String): Boolean {
     val base = normBase(serverUrl)

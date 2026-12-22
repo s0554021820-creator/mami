@@ -14,6 +14,7 @@ import { weather, news } from "./tools";
 import { watchesForDevice, addWatch, removeWatch, ackWatch, runWatches, Watch } from "./watch";
 import { auditList, auditClear } from "./audit";
 import { goalsForDevice, addGoal, approveGoal, cancelGoal, finishHandoff, tickGoal, getGoal, runGoals } from "./goals";
+import { sendFeedback, FeedbackInput } from "./feedback";
 
 // ========================================================================
 // ה-Worker הראשי של מאמי. נקודות קצה:
@@ -296,6 +297,22 @@ export default {
       }
 
       return json(env, { ok: false, error: "not found" }, 404);
+    }
+
+    // ================= דיווחים ומשוב → לבעלים בלבד =================
+    // המשתמש שולח באג/הצעה/תגובה (+תמונות/סרטונים). השרת שולח לבעלים במייל
+    // (כתובת = סוד שרת). רייט-לימיט למניעת ספאם. אף פרט על הבעלים לא חוזר ללקוח.
+    if (path === "/feedback" && req.method === "POST") {
+      const dev = deviceId(req) || "anon";
+      const okRate = await allowRate(env, "fb:" + dev, 30, ctx);
+      if (!okRate) return json(env, { ok: false, error: "rate_limited", say: "שלחת הרבה דיווחים היום, נסה שוב מחר 🙏" }, 429);
+      const b = await readJson<FeedbackInput>(req);
+      if (!b || (!(b.text || "").trim() && !(b.attachments && b.attachments.length))) {
+        return json(env, { ok: false, error: "empty", say: "אין מה לשלוח - כתוב משהו או צרף קובץ." }, 400);
+      }
+      const res = await sendFeedback(env, dev, b);
+      if (res.ok) return json(env, { ok: true, say: "הדיווח נשלח, תודה! 🙏" });
+      return json(env, { ok: false, error: res.error || "failed", say: "הדיווח לא נשלח כרגע. נסה שוב מאוחר יותר." }, 502);
     }
 
     // --- כלים מובנים (בלי מפתח מהמשתמש) ---

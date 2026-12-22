@@ -1154,6 +1154,60 @@ fun MamiScreen() {
         }
     }
 
+    // ===== דיווח ומשוב מהמשתמש (מגיע לבעלים דרך השרת; היעד סודי בשרת) =====
+    var feedbackKind by remember { mutableStateOf("bug") }
+    var feedbackText by remember { mutableStateOf("") }
+    var feedbackUris by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
+    var feedbackBusy by remember { mutableStateOf(false) }
+    val feedbackLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetMultipleContents()
+    ) { uris -> if (!uris.isNullOrEmpty()) feedbackUris = (feedbackUris + uris).take(8) }
+
+    fun feedbackFileName(uri: android.net.Uri, fallback: String): String = try {
+        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (i >= 0 && c.moveToFirst()) c.getString(i) ?: fallback else fallback
+        } ?: fallback
+    } catch (e: Exception) { fallback }
+
+    fun sendFeedbackNow() {
+        if (feedbackBusy) return
+        if (feedbackText.isBlank() && feedbackUris.isEmpty()) {
+            addMsg(false, "אין מה לשלוח — כתוב/י משהו או צרף/י קובץ."); return
+        }
+        feedbackBusy = true
+        val kind = feedbackKind; val txt = feedbackText; val uris = feedbackUris
+        val url = effectiveServerUrl(prefs); val tok = effectiveServerToken(prefs); val dev = stableDeviceId(prefs)
+        val ver = try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val arr = org.json.JSONArray()
+                var totalKb = 0
+                var skipped = 0
+                for ((idx, u) in uris.withIndex()) {
+                    try {
+                        val bytes = context.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: continue
+                        val kb = bytes.size / 1024
+                        // תקרה: 8MB לקובץ, ~18MB סה"כ (מגבלת מייל). קובץ/סרטון גדול מדי מדולג בכנות.
+                        if (kb > 8192 || totalKb + kb > 18432) { skipped++; continue }
+                        totalKb += kb
+                        val mime = context.contentResolver.getType(u) ?: "application/octet-stream"
+                        val ext = when { mime.startsWith("video/") -> "mp4"; mime.startsWith("image/") -> mime.substringAfter("/"); else -> "bin" }
+                        arr.put(org.json.JSONObject()
+                            .put("name", feedbackFileName(u, "attach_${idx + 1}.$ext"))
+                            .put("mime", mime)
+                            .put("b64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)))
+                    } catch (e: Exception) { skipped++ }
+                }
+                val note = if (skipped > 0) "\n\n(הערה: $skipped קבצים דולגו כי היו גדולים מדי לשליחה)" else ""
+                serverFeedback(url, tok, dev, kind, txt + note, arr, ver)
+            }
+            feedbackBusy = false
+            if (result.first) { feedbackText = ""; feedbackUris = emptyList() }
+            addMsg(false, result.second)
+        }
+    }
+
     fun sendUserText(text: String, speak: Boolean, voiceHint: String = "") {
         val clean = text.trim()
         val attItems = attachedItems
@@ -5652,6 +5706,50 @@ fun MamiScreen() {
 
                     SectionTitle("מדיניות פרטיות")
                     Text("הנתונים שלך (שיחות, זיכרון, הגדרות) נשמרים על הטלפון, ובגיבוי - בתיקייה פרטית ונסתרת בגוגל דרייב של החשבון שלך בלבד, לא בשרת שלנו. בקשות ה-AI עוברות דרך שרת מאמי כדי לקבל תשובה, בלי שמירת תוכן השיחות. מאמי לא מוכרת ולא משתפת את המידע שלך עם אף אחד. אפשר למחוק את כל הזיכרון בכל רגע, למטה.", color = TextColor, fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+
+                    SectionTitle("דיווח ומשוב")
+                    Text(
+                        "מצאת באג? יש לך הצעה או סתם מילה טובה? כתוב/י כאן, אפשר גם לצרף תמונות וסרטונים. זה מגיע ישירות לצוות מאמי.",
+                        color = SubColor, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((k, lbl) in listOf("bug" to "באג", "idea" to "הצעה", "comment" to "תגובה")) {
+                            if (feedbackKind == k) {
+                                Button(onClick = { feedbackKind = k }) { Text(lbl) }
+                            } else {
+                                OutlinedButton(onClick = { feedbackKind = k }) { Text(lbl) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = feedbackText,
+                        onValueChange = { feedbackText = it },
+                        label = { Text("מה תרצה לספר לנו?") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = { feedbackLauncher.launch("*/*") }) {
+                        Text(if (feedbackUris.isEmpty()) "צרף תמונות / סרטונים" else "צרף עוד (" + feedbackUris.size + ")")
+                    }
+                    if (feedbackUris.isNotEmpty()) {
+                        for (u in feedbackUris) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                            ) {
+                                Text("📎 " + feedbackFileName(u, "קובץ"), color = TextColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                Text("✕", color = SubColor, fontSize = 16.sp, modifier = Modifier.clickable { feedbackUris = feedbackUris.filter { it != u } })
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Button(onClick = { sendFeedbackNow() }, enabled = !feedbackBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (feedbackBusy) "שולח…" else "שלח דיווח")
+                    }
                     Spacer(Modifier.height(12.dp))
 
                     SectionTitle("יומן פעולות")

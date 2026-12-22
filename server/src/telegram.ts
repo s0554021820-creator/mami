@@ -37,6 +37,18 @@ export async function notifyDevice(env: Env, device: string, msg: string): Promi
   }
 }
 
+// שליחת הודעה לבעלים של האפליקציה (לא למשתמש) - לגיבוי דיווחים. ה-chat נשמר
+// כסוד שרת (TELEGRAM_OWNER_CHAT), לא נחשף ללקוח. מחזיר true אם נשלח.
+export async function notifyOwner(env: Env, msg: string): Promise<boolean> {
+  try {
+    const chat = (env.TELEGRAM_OWNER_CHAT || "").trim();
+    if (!chat) return false;
+    return await tgSend(env, chat, msg);
+  } catch {
+    return false;
+  }
+}
+
 // מקבל עדכון של טלגרם ומטפל בהודעת טקסט. מחזיר true אם טופל.
 export async function handleTelegramWebhook(req: Request, env: Env): Promise<Response> {
   // אימות: טלגרם שולח את הסוד שהגדרנו בכותרת. אם הגדרנו סוד - בודקים.
