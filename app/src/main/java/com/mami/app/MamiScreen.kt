@@ -3778,7 +3778,7 @@ fun MamiScreen() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OrbDot(30.dp)
                                 Spacer(Modifier.width(10.dp))
-                                Text("מאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Text(mamiNameFor(activeLangCode()), color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.height(16.dp))
                             Row(
@@ -3889,7 +3889,7 @@ fun MamiScreen() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("מאמי", color = TextColor, style = MamiType.title)
+                                Text(mamiNameFor(activeLangCode()), color = TextColor, style = MamiType.title)
                                 Text(" ▾", color = SubColor, fontSize = 12.sp)
                             }
                             if (accountEmail.isNotBlank()) {
