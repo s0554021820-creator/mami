@@ -510,6 +510,7 @@ watch_list: מציגה את כל המעקבים הפעילים. השתמשי כ�
 watch_remove: מסירה מעקב. text = תיאור/שם לזיהוי המעקב, או "הכל" כדי להסיר את כולם. השתמשי כשמבקשים "תפסיקי לעקוב אחרי X", "תמחקי את המעקבים".
 goal_create: פותחת משימה רב-שלבית שמאמי מבצעת עד תוצאה בענן (גם כשהטלפון כבוי), ועוצרת לאישור לפני פעולה כספית/חיצונית. query = כותרת קצרה למשימה. text = מערך JSON של צעדים לפי הסדר, כל צעד: {"connector":"remote_browser|official_api|local_safe","op":"...","args":{...},"risk":"local|public_read|external_write|financial"}. אופים נתמכים כרגע: "web.read" (args.url, args.keyword) לקריאת דף סטטי; "browser.read" (args.url, args.keyword) לקריאת דף דינמי שדורש JavaScript (דרך דפדפן מרוחק); "watch.register" (args.url, kind, op, threshold, keyword, note) לפתיחת מעקב; "notify" (args.text) להתראה. פעולה עם risk חיצוני/כספי תיעצר אוטומטית לאישור המשתמש לפני ביצוע. השתמשי כשיש בקשה מרובת-שלבים שאפשר להתחיל בה צעדי קריאה/מעקב/התראה (למשל "תעקבי אחרי הדף, וכשיירד המחיר תודיעי לי ותכיני קנייה"). דוגמה ל-text: [{"connector":"remote_browser","op":"watch.register","args":{"url":"https://...","kind":"price","op":"lte","threshold":"200","note":"כיסא"},"risk":"public_read"},{"connector":"local_safe","op":"notify","args":{"text":"המחיר ירד!"},"risk":"local"}]. אל תכללי צעד תשלום/קנייה אוטומטי - זה תמיד נשאר ללחיצה של המשתמש.
 goal_list: מציגה את המשימות הפעילות ומצבן. השתמשי כשמבקשים "מה המשימות שלי", "על מה את עובדת".
+wa_find: חיפוש רב-שכבתי בהיסטוריית ההודעות/התמונות שנקלטו (וואטסאפ/טלגרם/מסנג'ר) - לפי טקסט ישן, תמונה שנשלחה, או תמונת פרופיל מאונדקסת. query = מה לחפש בשפה חופשית. דוגמאות: "מי כתב לי סורי", "מי שלח לי תמונה של קוף", "מי שבתמונת הפרופיל שלו יש אקדח". מחזירה כרטיס מועמדים (שולח, תאריך, מספר מנורמל, קטע/תגית, רמת ביטחון, טון) - או הסבר קצר והכוונה אם האינדקס ריק, בלי להשאיר מסך חיפוש ריק ובלי להמציא התאמות. היא רק מאתרת; השליחה בפועל נשארת דרך whatsapp עם אישור.
 אם המשתמש מבקשת אחת מהפעולות האלה (drive/calendar/gmail) ולא מחוברת לגוגל, אל תמציאי תשובה - הפעולה עצמה תחזיר הודעה מתאימה.
 אל תמציאי מספרי טלפון או מידע עדכני."""
 
@@ -1222,7 +1223,10 @@ fun describe(a: MamiAction): String = when (a.type) {
     "screen_timeout" -> "לשנות את זמן כיבוי המסך"
     "font_scale" -> "לשנות את גודל הטקסט"
     "sms" -> "לשלוח SMS ל${a.contact}: \"${a.text}\""
-    "whatsapp" -> "לשלוח בוואטסאפ ל${a.contact}: \"${a.text}\""
+    "whatsapp" -> {
+        val tgt = if (WaPhone.looksLikeNumber(a.contact)) WaPhone.display(a.contact) + " ⚠️ מספר — ודא/י שהוא נכון" else a.contact
+        "לשלוח בוואטסאפ ל$tgt: \"${a.text}\""
+    }
     "whatsapp_reply" -> "להשיב בוואטסאפ ל${a.contact} (בשקט, בלי לפתוח את האפליקציה): \"${a.text}\""
     "whatsapp_open" -> "לפתוח צ'אט בוואטסאפ" + (if (a.contact.isNotBlank()) " עם ${a.contact}" else "")
     "social_profile" -> "לפתוח פרופיל של ${a.query.ifBlank { a.contact }} ב-${a.app}"

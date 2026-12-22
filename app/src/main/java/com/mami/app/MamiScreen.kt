@@ -1696,6 +1696,24 @@ fun MamiScreen() {
                             })
                         }
                     }
+                    // עוזר וואטסאפ: חיפוש רב-שכבתי (טקסט ישן / תמונה שנשלחה / תמונת פרופיל)
+                    // דרך DiscoveryIndex. מחזיר כרטיס מועמדים או הסבר+הכוונה — אף פעם מסך ריק.
+                    "wa_find" -> {
+                        val q = act.query.ifBlank { act.text }.trim()
+                        if (q.isBlank()) extras.add("מה לחפש? (למשל \"מי כתב לי סורי\", \"מי שלח תמונה של קוף\")")
+                        else {
+                            val res = DiscoveryIndex.search(context, q)
+                            if (res.candidates.isEmpty()) {
+                                extras.add(res.guidance)
+                            } else {
+                                extras.add(
+                                    "מצאתי " + res.candidates.size + " התאמות עבור \"" + q + "\":\n" +
+                                        DiscoveryIndex.formatResult(res) +
+                                        "\n\nאפשר: להכין טיוטה, להעתיק מספר, או לפתוח שיחה — תגיד/י לי עם מי."
+                                )
+                            }
+                        }
+                    }
                     "contacts_search_google" -> {
                         val acc = googleSignedInAccount(context)
                         if (acc == null) {

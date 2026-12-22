@@ -5,11 +5,13 @@ import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 // ============================================================
 // "האזנה" להתראות וואטסאפ ברקע + יכולת להשיב להן בלי לפתוח את וואטסאפ בכלל -
@@ -114,6 +116,9 @@ class MamiNotificationListener : NotificationListenerService() {
         // בדיסק, כי PendingIntent לא ניתן לשמירה) - ולכן עובד רק כל עוד ההתראה חיה (חשש 3).
         @Volatile private var replyActions: Map<String, Pair<PendingIntent, Array<RemoteInput>>> = emptyMap()
 
+        // מניעת אינדוקס כפול של אותה תמונה (שולח+דקה). בזיכרון בלבד.
+        private val indexedKeys = HashSet<String>()
+
         fun waReplyTo(sender: String, message: String): Boolean {
             val key = replyActions.keys.firstOrNull { it.equals(sender, ignoreCase = true) }
                 ?: replyActions.keys.firstOrNull { it.contains(sender, ignoreCase = true) || sender.contains(it, ignoreCase = true) }
@@ -162,10 +167,45 @@ class MamiNotificationListener : NotificationListenerService() {
             }
         }
 
+        // Tier 1 — קליטה פסיבית של תמונה שנשלחה (SENT_MEDIA) לאינדקס הוויזואלי, ברקע.
+        // best-effort: אם אין תמונה/מפתח ראייה/הרשאה — פשוט מדלג בשקט, בלי קריסה.
+        tryIndexSentImage(applicationContext, sbn, sender, appNameFor(pkg))
+
         // סוכן וואטסאפ האוטונומי: אם מופעל ואיש הקשר מורשה, מאמי מנסחת ושולחת תשובה
         // בשמך. פעולת ה"השב" כבר נרשמה למעלה, כך שהתשובה (שרצה על thread נפרד עם
         // קריאת AI) תוכל להישלח. בטוח לקרוא תמיד - הסוכן מסנן בעצמו.
         WaAgent.onIncoming(applicationContext, prefs, sender, text, appNameFor(pkg))
+    }
+
+    // Tier 1: אם ההתראה כוללת תמונה גדולה (EXTRA_PICTURE — תמונה שנשלחה), שומר אותה
+    // לקאש ומאנדקס אותה כ-SENT_MEDIA עם תגיות ראייה, משויכת לשולח. ברקע ו-best-effort:
+    // אין תמונה / אין מפתח ראייה / שגיאה → מדלג בשקט. מצמצם כפילויות לפי שולח+דקה.
+    private fun tryIndexSentImage(context: Context, sbn: StatusBarNotification, sender: String, appName: String) {
+        try {
+            val extras = sbn.notification.extras ?: return
+            val pic = (extras.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)) ?: return
+            val minute = System.currentTimeMillis() / 60000L
+            val dedupeKey = sender + "@" + minute
+            synchronized(indexedKeys) {
+                if (indexedKeys.contains(dedupeKey)) return
+                indexedKeys.add(dedupeKey)
+                if (indexedKeys.size > 200) indexedKeys.clear()
+            }
+            Thread {
+                try {
+                    val dir = File(context.cacheDir, "wa_media").also { it.mkdirs() }
+                    val f = File(dir, "sent_" + System.currentTimeMillis() + ".jpg")
+                    f.outputStream().use { pic.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                    val phone = if (WaPhone.looksLikeNumber(sender)) sender else ""
+                    // visionKey="" → describeImage נופל ל-BuildConfig.GROQ_API_KEY; אם אין — יחזיר null וידלג.
+                    WaIndex.indexImage(context, f, WaImageSource.SENT_MEDIA, sender, phone, "")
+                } catch (e: Throwable) {
+                    MamiLog.e(context, "wa.indexSentImage", e)
+                }
+            }.start()
+        } catch (e: Throwable) {
+            // התראה בלי extras תקינים / תמונה פגומה — לא נוגעים בזרימה הראשית.
+        }
     }
 
     // לוכד כל התראה (מכל אפליקציה) לפיד הכללי. מסנן רעש: ההתראות של מאמי עצמה,
