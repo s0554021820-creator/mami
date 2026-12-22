@@ -98,3 +98,44 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'stress-${{ matrix.api }}-${{ matrix.seed }}', path: out, retention-days: 7 }
+
+  personas:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: anna-small,     profile: 'Nexus 5',    api: 30, locale: en-GB, font: '1.3',  theme: light, extra: '' }
+          - { name: malik-dark,     profile: pixel_7,      api: 34, locale: en-US, font: '1.0',  theme: dark,  extra: '' }
+          - { name: grace-200pct,   profile: pixel_7,      api: 34, locale: he-IL, font: '2.0',  theme: light, extra: contrast }
+          - { name: lucia-tablet,   profile: pixel_tablet, api: 34, locale: he-IL, font: '1.0',  theme: light, extra: '' }
+          - { name: ravi-android10, profile: 'Nexus 5X',   api: 29, locale: he-IL, font: '1.15', theme: light, extra: '' }
+          - { name: kenji-offline,  profile: pixel_4,      api: 30, locale: en-US, font: '1.0',  theme: dark,  extra: flaky }
+          - { name: felipe-colors,  profile: pixel_3a,     api: 31, locale: he-IL, font: '1.15', theme: light, extra: daltonize }
+          - { name: mehmet-a15,     profile: pixel_8,      api: 35, locale: he-IL, font: '1.0',  theme: dark,  extra: '' }
+          - { name: oldest-a8,      profile: 'Nexus 5X',   api: 26, locale: he-IL, font: '1.0',  theme: light, extra: '' }
+          - { name: newest-a16,     profile: pixel_9,      api: 36, locale: he-IL, font: '1.0',  theme: dark,  extra: '' }
+          - { name: fold,           profile: pixel_fold,   api: 34, locale: he-IL, font: '1.0',  theme: light, extra: '' }
+          - { name: chrome-web,     profile: pixel_7,      api: 34, locale: he-IL, font: '1.0',  theme: light, extra: '', target: google_apis_playstore }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: check-apk }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target || 'google_apis' }}
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/persona.sh ${{ matrix.name }} ${{ matrix.locale }} ${{ matrix.font }} ${{ matrix.theme }} ${{ matrix.extra }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'persona-${{ matrix.name }}', path: out, retention-days: 7 }

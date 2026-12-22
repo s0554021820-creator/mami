@@ -2,7 +2,7 @@ import { Env } from "./env";
 import { json, text, cors, readJson } from "./http";
 import { checkAppToken, checkQueryToken, deviceId } from "./auth";
 import { chat, selfTest, ChatRequest } from "./ai";
-import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, allowRate, allowTotal, chatForDevice } from "./store";
+import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, checkQuotas, housekeeping, chatForDevice } from "./store";
 import {
   hasDb, memoryList, memorySet, memoryDelete,
   listsAll, listCreate, listRename, listDelete,
@@ -73,14 +73,11 @@ export default {
       const dev = deviceId(req);
       // שתי הבדיקות במקביל, והכתיבה שלהן מחוץ למסלול התגובה (ctx.waitUntil),
       // כדי לא להוסיף זמן המתנה לכל בקשת צ'אט.
-      const [devOk, ipOk] = await Promise.all([
-        dev ? allowRate(env, "dev:" + dev, 800, ctx) : Promise.resolve(true),
-        allowRate(env, "ip:" + ip, 2000, ctx),
-      ]);
-      if (!devOk || !ipOk) {
-        return json(env, { ok: false, error: "rate_limited", say: "הגעת למכסת הבקשות להיום. נסה שוב מחר 🙏" }, 429);
+      const q = await checkQuotas(env, dev || "", ip, ctx);
+      if (q === "device" || q === "ip") {
+        return json(env, { ok: false, error: "rate_limited", say: "הגעת למכסת הבקשות להיום. אפשר לנסות שוב מחר." }, 429);
       }
-      if (!(await allowTotal(env))) {
+      if (q === "total") {
         return json(env, { ok: false, error: "daily_budget", say: "הגענו למכסה היומית של השירות. אפשר לנסות שוב מחר." }, 429);
       }
       const res = await chat(env, body);
@@ -340,6 +337,8 @@ export default {
     } catch {
       // כשל במעקבים לא שובר את שאר ה-cron.
     }
+
+    await housekeeping(env);
 
     // מנוע המשימות: מקדם משימות רב-שלביות פעילות (עוצר ל-needs_approval כשצריך).
     try {

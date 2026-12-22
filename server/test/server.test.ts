@@ -21,7 +21,8 @@ function setup(linked = true, extra: any = {}) {
   const D1 = { prepare(q: string) { let a: any[] = []; const o: any = {
     bind(...x: any[]) { a = x; return o; }, async all() { return { results: db.prepare(q).all(...a) }; },
     async first() { return db.prepare(q).get(...a) ?? null; },
-    async run() { return { meta: { changes: Number(db.prepare(q).run(...a).changes) } }; } }; return o; } };
+    async run() { return { meta: { changes: Number(db.prepare(q).run(...a).changes) } }; } }; return o; },
+    async batch(st: any[]) { return Promise.all(st.map((x) => x.all())); } };
   const kv = new Map<string, string>(linked ? [["tgdev:" + dev, "9"]] : []);
   const env: any = { MAMI_DB: D1, APP_TOKEN: "t", ALLOW_ORIGIN: "*", TELEGRAM_BOT_TOKEN: "x", GROQ_API_KEY: "g", ...extra,
     MAMI_KV: { async get(k: string) { return kv.get(k) ?? null; }, async put(k: string, v: string) { kv.set(k, v); }, async delete(k: string) { kv.delete(k); } } };
@@ -154,4 +155,12 @@ test("load: 300 parallel requests and a busy cron stay consistent", async () => 
   for (const b of [null, [], "x", { title: "t", steps: "no" }, { title: "t".repeat(9999), steps: Array(50).fill({}) }, { url: "javascript:alert(1)", kind: "text", keyword: "a" }])
     for (const p of ["/goal/add", "/watch/add", "/db/lists", "/db/reminders", "/sync/save"])
       assert.ok((await s.call(p, b)).status < 500, p + " " + JSON.stringify(b).slice(0, 30));
+});
+
+test("quota is atomic under a burst from one device", async () => {
+  const s = setup();
+  const b = { messages: [{ role: "user", content: "hi" }] };
+  const r = await Promise.all(Array.from({ length: 900 }, () => s.call("/ai/chat", b)));
+  assert.equal(r.filter((x) => x.status === 429).length, 100);
+  assert.equal(aiCalls, 800);
 });
