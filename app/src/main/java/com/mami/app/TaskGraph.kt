@@ -72,14 +72,28 @@ object TaskGraph {
         }
     }
 
-    // תווית מצב חד-משמעית לתצוגה כ-chip.
+    // תווית מצב חד-משמעית לתצוגה כ-chip. בצורת נקבה כי "משימה" נקבה.
     fun stateLabelHe(s: TaskState): String = when (s) {
         TaskState.DRAFT -> "טיוטה"
-        TaskState.AWAITING_APPROVAL -> "ממתין לאישור"
-        TaskState.RUNNING -> "פועל"
-        TaskState.PAUSED -> "מושהה"
-        TaskState.COMPLETED -> "הושלם"
-        TaskState.FAILED -> "נכשל"
-        TaskState.CANCELLED -> "בוטל"
+        TaskState.AWAITING_APPROVAL -> "ממתינה לאישור"
+        TaskState.RUNNING -> "פועלת"
+        TaskState.PAUSED -> "מושהית"
+        TaskState.COMPLETED -> "הושלמה"
+        TaskState.FAILED -> "נכשלה"
+        TaskState.CANCELLED -> "בוטלה"
+    }
+
+    // מיפוי סטטוס גולמי מהשרת לתווית האחידה — מקור אמת יחיד למילון המונחים.
+    // "handoff" (אושרה אך נשאר למשתמש להשלים) אין לו מצב בגרף, ולכן תווית משלו.
+    fun serverStatusLabelHe(status: String): String = when (status.lowercase().trim()) {
+        "needs_approval", "awaiting_approval" -> stateLabelHe(TaskState.AWAITING_APPROVAL)
+        "running", "queued" -> stateLabelHe(TaskState.RUNNING)
+        "waiting", "paused" -> stateLabelHe(TaskState.PAUSED)
+        "handoff" -> "אושרה — נשאר לך להשלים"
+        "completed", "done" -> stateLabelHe(TaskState.COMPLETED)
+        "failed", "error" -> stateLabelHe(TaskState.FAILED)
+        "cancelled", "canceled" -> stateLabelHe(TaskState.CANCELLED)
+        "draft" -> stateLabelHe(TaskState.DRAFT)
+        else -> status
     }
 }

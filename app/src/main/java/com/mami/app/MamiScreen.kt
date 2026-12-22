@@ -1679,17 +1679,8 @@ fun MamiScreen() {
                             goals == null -> extras.add("לא הצלחתי לטעון את המשימות מהשרת.")
                             goals.isEmpty() -> extras.add("אין משימות פעילות כרגע.")
                             else -> extras.add("המשימות שלך:\n" + goals.joinToString("\n") {
-                                val st = when (it.optString("status")) {
-                                    "needs_approval" -> "ממתינה לאישורך"
-                                    "running", "queued" -> "רצה"
-                                    "waiting" -> "ממתינה"
-                                    "handoff" -> "אושרה, נשאר לך להשלים"
-                                    "completed" -> "הושלמה"
-                                    "failed" -> "נכשלה"
-                                    "cancelled" -> "בוטלה"
-                                    else -> it.optString("status")
-                                }
-                                "• " + it.optString("title") + " — " + st
+                                // מקור אמת יחיד למילון הסטטוסים (TaskGraph) — אפס דו-משמעות.
+                                "• " + it.optString("title") + " — " + TaskGraph.serverStatusLabelHe(it.optString("status"))
                             })
                         }
                     }

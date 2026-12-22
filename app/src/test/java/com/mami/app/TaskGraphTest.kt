@@ -53,4 +53,15 @@ class TaskGraphTest {
         val task = Task(id = "1", title = "x", state = TaskState.RUNNING, steps = emptyList())
         assertEquals(TaskState.COMPLETED, TaskGraph.advance(task).state)
     }
+
+    @Test
+    fun server_status_maps_to_unified_feminine_labels() {
+        assertEquals("ממתינה לאישור", TaskGraph.serverStatusLabelHe("needs_approval"))
+        assertEquals("פועלת", TaskGraph.serverStatusLabelHe("queued"))
+        assertEquals("מושהית", TaskGraph.serverStatusLabelHe("waiting"))
+        assertEquals("הושלמה", TaskGraph.serverStatusLabelHe("completed"))
+        assertEquals("אושרה — נשאר לך להשלים", TaskGraph.serverStatusLabelHe("handoff"))
+        // לא מוכר — מוחזר כמות שהוא (בלי להמציא).
+        assertEquals("משהו", TaskGraph.serverStatusLabelHe("משהו"))
+    }
 }
