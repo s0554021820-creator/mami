@@ -25,6 +25,14 @@ data class ConfirmedFact(
     val approved: Boolean     // האם המשתמש אישר במפורש
 )
 
+// פרופיל זיכרון מצרפי — Dual Memory: "Fact" (facts, מאומת) מול "Vibe" (style, העדפות).
+// שכבת working זמנית לשיחה. זו נקודת הכניסה האחת ל"מידע ופרטיות".
+data class MemoryProfile(
+    val working: WorkingMemory = WorkingMemory(),
+    val facts: List<ConfirmedFact> = emptyList(),
+    val style: StyleProfile = StyleProfile()
+)
+
 enum class AnswerLength { SHORT, MEDIUM, LONG }
 enum class Tone { WARM, NEUTRAL, TECHNICAL }
 
