@@ -294,6 +294,24 @@ fun copyUriToCache(context: Context, uri: Uri, suggestedName: String): File? {
     }
 }
 
+// פענוח תמונה חסין: תמונות גדולות (מגלריה / משיתוף) יכולות להחזיר null מ-decodeFile
+// עקב מחסור בזיכרון, ואז מאמי "רואה" רק את שם הקובץ. מורידים רזולוציה לפי inSampleSize
+// כדי שכל תמונה סבירה תיפתח. maxDim גדול מספיק כדי לשמר קריאוּת טקסט ל-OCR.
+fun decodeBitmapSafe(file: File, maxDim: Int = 2048): Bitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        while (longest / sample > maxDim) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeFile(file.absolutePath, opts)
+    } catch (e: Throwable) {
+        try { BitmapFactory.decodeFile(file.absolutePath) } catch (e2: Throwable) { null }
+    }
+}
+
 // Builds Hebrew-language text describing the content of an attached file (image description/OCR
 // for pictures, extracted text for documents), to be folded into the user's question before
 // it's sent to askAI. Returns null if nothing useful could be read.
@@ -301,7 +319,7 @@ fun attachmentContext(context: Context, file: File, keyNow: String): String? {
     val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: ""
     return try {
         if (mime.startsWith("image/")) {
-            val bmp = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+            val bmp = decodeBitmapSafe(file) ?: return null
             val desc = describeImage(keyNow, bmp)
             val ocr = extractTextFromImage(keyNow, bmp)
             val parts = ArrayList<String>()
@@ -3520,6 +3538,22 @@ fun MamiScreen() {
         }
     }
 
+    // תמונה ששותפה אל מאמי מאפליקציה אחרת: מצרפים אותה כקובץ (כמו בלחצן האטב),
+    // כך שמאמי תראה את התוכן עצמו ולא רק את שם הקובץ.
+    LaunchedEffect(MainActivity.sharedAttachTick) {
+        if (MainActivity.sharedAttachTick > 0) {
+            val path = MainActivity.sharedAttachPath
+            if (path != null) {
+                val f = File(path)
+                if (f.exists()) {
+                    attachedFile = f
+                    attachedName = MainActivity.sharedAttachName.ifBlank { f.name }
+                }
+            }
+            MainActivity.sharedAttachPath = null
+        }
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
             delay(3000)
@@ -4043,25 +4077,6 @@ fun MamiScreen() {
                                     Text("משימה", color = SubColor, fontSize = 13.sp)
                                 }
                             }
-                            Spacer(Modifier.height(24.dp))
-                            // הצעות בסגנון Gemini: שורות ברוחב מלא, טקסט לצד אחד
-                            // וחץ עדין בקצה - נקי ובוגר, לא "בועות" ממורכזות.
-                            for (s2 in suggestions) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 5.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .glassSurface(SurfaceGlass, alpha = 0.9f, shape = RoundedCornerShape(18.dp), elevated = false)
-                                        .clickable { sendUserText(s2, false) }
-                                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(s2, color = TextColor, style = MamiType.body, modifier = Modifier.weight(1f))
-                                    Spacer(Modifier.width(10.dp))
-                                    ArrowUpRightIcon(SubColor.copy(alpha = 0.7f))
-                                }
-                            }
                         }
                     } else {
                         LazyColumn(
@@ -4124,9 +4139,6 @@ fun MamiScreen() {
                                             }
                                         }
                                     )
-                                    if (m.chips.isNotEmpty()) {
-                                        ChipsRow(m.chips) { c -> sendUserText(c, false) }
-                                    }
                                 }
                             }
                             val p = pending
