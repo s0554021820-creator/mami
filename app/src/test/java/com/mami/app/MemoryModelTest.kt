@@ -20,10 +20,11 @@ class MemoryModelTest {
 
     @Test
     fun upsert_dedupes_and_keeps_stronger() {
-        val base = MemoryModel.upsert(emptyList(), fact("גר בחיפה", FactConfidence.MEDIUM))
+        // base ביטחון גבוה (נשמר), ואז גרסה מאושרת מחליפה אותה בלי להוסיף שורה.
+        val base = MemoryModel.upsert(emptyList(), fact("גר בחיפה", FactConfidence.HIGH))
         assertEquals(1, base.size)
         // כפילות (נרמול רווחים/אותיות) לא מוסיפה שורה; גרסה מאושרת מחליפה.
-        val after = MemoryModel.upsert(base, fact("  גר   בחיפה ", FactConfidence.MEDIUM, approved = true))
+        val after = MemoryModel.upsert(base, fact("  גר   בחיפה ", FactConfidence.HIGH, approved = true))
         assertEquals(1, after.size)
         assertTrue(after[0].approved)
     }
