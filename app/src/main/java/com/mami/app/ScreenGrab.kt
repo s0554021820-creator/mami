@@ -44,7 +44,8 @@ object ScreenGrab {
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
-    fun readStructure(st: AssistStructure, limit: Int = 12000): String {
+    // דפי אינטרנט מוסרים את כל הכתבה, לא רק את מה שגלוי. 40 אלף תווים מספיקים לכתבה ארוכה.
+    fun readStructure(st: AssistStructure, limit: Int = 40000): String {
         val lines = ArrayList<String>()
         var total = 0
         fun visit(n: AssistStructure.ViewNode, depth: Int) {
