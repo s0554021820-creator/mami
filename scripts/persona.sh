@@ -33,8 +33,7 @@ tap() { read -r X Y < <(python3 scripts/find.py "$F.xml" "$1"); if [ -n "${X:-}"
 T=0; for i in 1 2 3; do adb shell am force-stop $P; v=$(adb shell am start -W -n $P/.MainActivity | grep TotalTime | grep -o '[0-9]*'); T=$((T+${v:-0})); done
 echo "M cold_start_ms=$((T/3))"; sleep 4
 shot onboarding
-adb shell input swipe 500 1500 500 300 300; shot onboarding-end
-tap "יאללה, בוא נתחיל" || adb shell input keyevent BACK; sleep 3
+tap "מתחילים" && echo "PASS [$NAME] start button reachable without scrolling" || adb shell input keyevent BACK; sleep 3
 shot home
 adb shell dumpsys meminfo $P | grep -m1 "TOTAL" | awk '{print "M memory_pss_mb=" int($2/1024)}'
 tap "שאל את מאמי" && { adb shell input text "Lorem%sipsum%sdolor%ssit%samet%sconsectetur%sadipiscing%selit%ssed%sdo%seiusmod%stempor%sincididunt%sut%slabore%set%sdolore%smagna%saliqua%sUt%senim%sad%sminim%sveniam"; shot typing-long; grep -q 'content-desc="שליחה"' "$F.xml" && echo "PASS [$NAME] send reachable with keyboard" || { echo "FAIL [$NAME] send hidden by keyboard"; FAIL=1; }; }
@@ -45,11 +44,12 @@ if [ "$EXTRA" = flaky ]; then
 fi
 adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 2; shot home2
-tap "תפריט והיסטוריה" && { shot drawer; adb shell input keyevent BACK; sleep 1; }
+tap "תפריט והיסטוריה" && { shot drawer; adb shell input keyevent BACK; sleep 1.5; shot after-drawer-back; grep -q 'package="com.mami.app"' "$F.xml" && echo "PASS [$NAME] back closes the menu, stays in Mami" || { echo "FAIL [$NAME] back from menu left Mami"; FAIL=1; adb shell am start -n $P/.MainActivity >/dev/null; sleep 2; }; }
 shot home3; tap "הגדרות" && { shot settings-1; for k in 2 3 4; do adb shell input swipe 500 1600 500 400 400; shot settings-$k; done; adb shell input keyevent BACK; sleep 1; }
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot landscape; adb shell settings put system user_rotation 0; sleep 2
 
 # ---- העוזרת הדיגיטלית: כמה מהמסך היא רואה ----
+if [ "$API" -lt 29 ]; then adb shell settings put secure voice_interaction_service $P/.MamiInteractionService; adb shell settings put secure assistant $P/.MamiInteractionService; fi
 for i in 1 2 3; do adb shell cmd role add-role-holder android.app.role.ASSISTANT $P >/dev/null 2>&1; sleep 2; adb shell settings get secure voice_interaction_service | grep -q mami && break; done
 adb shell settings put secure assist_structure_enabled 1; adb shell settings put secure assist_screenshot_enabled 1
 check_screen() { # $1 name, then the page must already be open
@@ -57,11 +57,14 @@ check_screen() { # $1 name, then the page must already be open
   adb logcat -c; adb shell input keyevent KEYCODE_ASSIST; sleep 4; shot "assist-$1"
   adb logcat -d -s MAMI_QA:I MAMI_QA_TEXT:I > out/qa-$1.txt
   python3 scripts/coverage.py out/truth-$1.xml out/qa-$1.txt "$NAME/$1"
-  adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
+  adb shell input keyevent BACK; sleep 2; shot "after-back-$1"
+  if grep -q 'package="com.mami.app"' "$F.xml"; then echo "FAIL [$NAME] back did not close the assistant sheet"; FAIL=1; adb shell input keyevent BACK; sleep 1; else echo "PASS [$NAME] back closes the sheet"; fi
 }
 adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 3; check_screen settings
 adb shell am start -W -a android.settings.DEVICE_INFO_SETTINGS >/dev/null; sleep 3; check_screen long-page
 if adb shell pm list packages | grep -q com.android.chrome; then
+  adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+  adb shell am set-debug-app --persistent com.android.chrome; adb shell am force-stop com.android.chrome
   adb shell am start -W -a android.intent.action.VIEW -d "https://en.wikipedia.org/wiki/Israel" com.android.chrome >/dev/null; sleep 12; check_screen web
 else echo "M no chrome on this image"; fi
 
