@@ -22,7 +22,7 @@ val serverToken: String = System.getenv("MAMI_SERVER_TOKEN") ?: (System.getenv("
 
 // מספר בנייה עולה (מ-GitHub Actions). משמש לעדכון אוטומטי: האפליקציה משווה אותו
 // למספר הבנייה שב-Release האחרון, וכך יודעת אם יצאה גרסה חדשה. 0 בבנייה מקומית.
-val buildNumber: Int = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toIntOrNull() ?: 0
+val buildNumber: Int = (System.getenv("MAMI_BUILD_NUMBER") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "0").toIntOrNull() ?: 0
 
 android {
     namespace = "com.mami.app"

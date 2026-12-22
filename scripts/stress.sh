@@ -2,7 +2,7 @@
 # בדיקת לחץ: אלפי פעולות אקראיות, סיבובים, טקסט ענק, הריגת תהליך, מחסור בזיכרון,
 # ופתיחה/סגירה רצופה של חלונית העוזרת. בסוף: כל קריסה או "לא מגיב" של מאמי.
 set -uo pipefail
-P=com.mami.app; SEED=${1:-1}; mkdir -p out
+P=com.mami.app; SEED=${1:-1}; EVENTS=${2:-6000}; mkdir -p out
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
 adb shell settings put global hide_error_dialogs 1; sleep 20
 adb install -r -t app-debug.apk || exit 1
@@ -16,9 +16,9 @@ step "launch x15 (cold + warm)"
 for i in $(seq 1 15); do [ $((i%3)) = 0 ] && adb shell am force-stop $P; start; sleep 0.7; adb shell input keyevent HOME; done
 start; sleep 3; adb shell input tap 540 2200; sleep 1   # מסך הפתיחה
 
-step "monkey 6000 events (seed $SEED)"
+step "monkey $EVENTS events (seed $SEED)"
 adb shell monkey -p $P -s $SEED --throttle 60 --pct-syskeys 0 --pct-anyevent 0 \
-  --ignore-security-exceptions --kill-process-after-error -v 6000 > out/monkey-1.txt 2>&1
+  --ignore-security-exceptions --kill-process-after-error -v $EVENTS > out/monkey-1.txt 2>&1
 tail -3 out/monkey-1.txt
 
 step "rotation x30 while typing"
