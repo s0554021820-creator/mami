@@ -70,6 +70,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
@@ -3790,6 +3791,8 @@ fun MamiScreen() {
         }
     }
 
+    // "חזור" כשהתפריט פתוח סוגר את התפריט, ולא יוצא מהאפליקציה.
+    BackHandler(enabled = drawerState.isOpen && !showSettings) { scope.launch { drawerState.close() } }
     BackHandler(enabled = showSettings) { if (settingsCat != null) settingsCat = null else showSettings = false }
 
     // מאגר דוגמאות מגוון שמראה את היכולות של מאמי. בכל כניסה למסך הבית נבחרות
@@ -3952,7 +3955,7 @@ fun MamiScreen() {
                         }
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .springyTap("שיחה חדשה") { newChat() },
                             contentAlignment = Alignment.Center
@@ -4452,40 +4455,49 @@ fun MamiScreen() {
         }
 
         if (showOnboarding && !inPip) {
+            // הכפתור נשאר תמיד בתחתית המסך, גם בטקסט מוגדל ובמסך קטן; רק ההסבר נגלל.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(BgColor)
                     .clickable(enabled = false) { }
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(Modifier.height(24.dp))
-                MamiOrb(84.dp, 0)
-                Spacer(Modifier.height(16.dp))
-                Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                Text("העוזרת החכמה שלך לאנדרואיד", color = SubColor, fontSize = 15.sp)
-                Spacer(Modifier.height(22.dp))
-                OnboardRow({ ChatIcon(AccentColor) }, "שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")
-                OnboardRow({ PhoneLineIcon(AccentColor) }, "אני גם עושה דברים בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות, תזכורות ועוד.")
-                OnboardRow({ MicIcon(AccentColor) }, "דברי אליי", "לחיצה על המיקרופון, או מילת ההפעלה \"מאמי\". אפשר גם להקליד.")
-                OnboardRow({ LockIcon(AccentColor) }, "הפרטיות שלך", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח - לא נשמרות על המכשיר בגלוי.")
-                OnboardRow({ SettingsIcon(AccentColor) }, "הרשאות לפי צורך", "חלק מהיכולות (כמו \"לראות\" ולפעול במסך) מבקשות הרשאת נגישות. תמיד תבחרי - שום דבר לא קורה בלי אישור.")
-                Spacer(Modifier.height(26.dp))
-                Box(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(AccentColor)
-                        .clickable {
-                            prefs.edit().putBoolean("onboarded", true).apply()
-                            showOnboarding = false
-                        }
-                        .padding(vertical = 15.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text("יאללה, בוא נתחיל", color = OnAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
-                Spacer(Modifier.height(10.dp))
-                Text("אפשר לשנות הכל אחר כך בהגדרות", color = SubColor, fontSize = 12.sp)
-                Spacer(Modifier.height(24.dp))
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(Modifier.height(24.dp))
+                    MamiOrb(84.dp, 0)
+                    Spacer(Modifier.height(16.dp))
+                    Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    Text("העוזרת החכמה שלך לאנדרואיד", color = SubColor, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(22.dp))
+                    OnboardRow({ ChatIcon(AccentColor) }, "אפשר לשאול אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")
+                    OnboardRow({ PhoneLineIcon(AccentColor) }, "אני גם עושה דברים בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות, תזכורות ועוד.")
+                    OnboardRow({ MicIcon(AccentColor) }, "דיבור במקום הקלדה", "לחיצה על המיקרופון, או מילת ההפעלה \"מאמי\". אפשר גם להקליד.")
+                    OnboardRow({ LockIcon(AccentColor) }, "הפרטיות שלך", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח - לא נשמרות על המכשיר בגלוי.")
+                    OnboardRow({ SettingsIcon(AccentColor) }, "הרשאות לפי צורך", "חלק מהיכולות (כמו \"לראות\" ולפעול במסך) מבקשות הרשאת נגישות. תמיד תבחרי - שום דבר לא קורה בלי אישור.")
+                    Spacer(Modifier.height(16.dp))
+                }
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
+                            .background(AccentColor)
+                            .clickable(role = Role.Button) {
+                                prefs.edit().putBoolean("onboarded", true).apply()
+                                showOnboarding = false
+                            }
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text("מתחילים", color = OnAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                    Spacer(Modifier.height(6.dp))
+                    Text("אפשר לשנות הכול אחר כך בהגדרות", color = SubColor, fontSize = 12.sp)
+                }
             }
         }
 

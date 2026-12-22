@@ -38,6 +38,52 @@ export async function allowRate(
   return true;
 }
 
+// מגבלות יומיות אטומיות ב-D1: הגדלה ובדיקה בפקודה אחת, כך שגם 1,500 בקשות במקביל
+// לא עוברות מכסה של 800 (ב-KV הקריאה והכתיבה נפרדות, ולכן כולן עברו). בלי D1 נופלים
+// חזרה ל-KV. מחזיר: "ok" | "device" | "ip" | "total".
+export async function checkQuotas(env: Env, dev: string, ip: string, ctx?: { waitUntil: (p: Promise<unknown>) => void }):
+    Promise<"ok" | "device" | "ip" | "total"> {
+  if (!env.MAMI_DB) {
+    const [d, i] = await Promise.all([dev ? allowRate(env, "dev:" + dev, 800, ctx) : true, allowRate(env, "ip:" + ip, 3000, ctx)]);
+    return !d ? "device" : !i ? "ip" : "ok";
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  const total = parseInt(env.AI_DAILY_LIMIT || "", 10) || 3000;
+  const shard = Math.floor(Math.random() * 16);
+  const up = "INSERT INTO usage_counter (k, n, day) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n";
+  try {
+    const db = env.MAMI_DB;
+    const res = await db.batch([
+      db.prepare(up).bind(`dev:${day}:${dev || "none"}`, day),
+      // IP משותף לאלפי לקוחות אצל ספקי סלולר (CGNAT), ולכן התקרה לפי IP גבוהה: היא רק בלם להחלפת מזהי מכשיר.
+      db.prepare(up).bind(`ip:${day}:${ip}`, day),
+      db.prepare(up).bind(`total:${day}:${shard}`, day),
+      db.prepare("SELECT COALESCE(SUM(n),0) AS n FROM usage_counter WHERE k >= ? AND k < ?").bind(`total:${day}:`, `total:${day}:~`),
+    ]);
+    const n = (i: number) => Number((res[i].results?.[0] as { n?: number } | undefined)?.n ?? 0);
+    if (dev && n(0) > 800) return "device";
+    if (n(1) > 5000) return "ip";
+    if (n(3) > total) return "total";
+    return "ok";
+  } catch {
+    return "ok"; // תקלה במונה לא משביתה את מאמי
+  }
+}
+
+// ניקוי שגרתי: מונים של אתמול ולפני, יומן פעולות מעל 90 יום, משימות שהסתיימו מעל 30 יום.
+export async function housekeeping(env: Env): Promise<void> {
+  if (!env.MAMI_DB) return;
+  const now = Date.now();
+  const today = new Date(now).toISOString().slice(0, 10);
+  try {
+    await env.MAMI_DB.batch([
+      env.MAMI_DB.prepare("DELETE FROM usage_counter WHERE day < ?").bind(today),
+      env.MAMI_DB.prepare("DELETE FROM audit_log WHERE ts < ?").bind(now - 90 * 86400_000),
+      env.MAMI_DB.prepare("DELETE FROM goals WHERE status IN ('completed','failed','cancelled') AND updated_at < ?").bind(now - 30 * 86400_000),
+    ]);
+  } catch {}
+}
+
 // תקרה יומית כוללת לכל המשתמשים יחד. הטוקן של האפליקציה נמצא ב-APK ציבורי, ולכן
 // בלי תקרה כזו אפשר לשרוף את תקציב ה-AI ע"י החלפת מזהה מכשיר וכתובת IP.
 export async function allowTotal(env: Env): Promise<boolean> {

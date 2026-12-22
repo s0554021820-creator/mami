@@ -70,6 +70,12 @@ class MamiSession(private val ctx: android.content.Context) : VoiceInteractionSe
         }.start()
     }
 
+    // "חזור" בזמן שחלון העוזרת של המערכת עדיין פתוח: סוגרים הכול.
+    override fun onBackPressed() {
+        try { hide() } catch (e: Exception) {}
+        AssistActivity.closeRequested = true
+    }
+
     private fun finishIfReady() {
         if (launched && !waitText && !waitImage) { main.removeCallbacks(hideRunnable); hideRunnable.run() }
     }

@@ -20,9 +20,20 @@ object ScreenGrab {
 
     fun clear() { text = ""; imageB64 = null }
 
-    fun setText(s: String) { text = s }
+    fun setText(s: String) { text = s; qa("text chars=${s.length} lines=${s.lines().size}", s) }
 
-    fun setImage(b: Bitmap) { imageB64 = try { encodeJpeg(b) } catch (e: Throwable) { null } }
+    fun setImage(b: Bitmap) {
+        imageB64 = try { encodeJpeg(b) } catch (e: Throwable) { null }
+        qa("image ${b.width}x${b.height} encoded=${imageB64?.length ?: 0}", "")
+    }
+
+    // רק בבנייה של הבדיקות האוטומטיות (מספר בנייה 0): כותב ליומן כמה מהמסך נקלט, כדי
+    // שהבדיקה תשווה למה שבאמת היה על המסך. בגרסה שמותקנת אצל משתמשים זה לא קורה.
+    private fun qa(summary: String, body: String) {
+        if (BuildConfig.BUILD_NUMBER != 0) return
+        android.util.Log.i("MAMI_QA", summary)
+        body.lines().take(400).forEach { android.util.Log.i("MAMI_QA_TEXT", it) }
+    }
 
     fun encodeJpeg(src: Bitmap, maxDim: Int = 1400): String {
         val soft = if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
@@ -33,7 +44,8 @@ object ScreenGrab {
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
-    fun readStructure(st: AssistStructure, limit: Int = 12000): String {
+    // דפי אינטרנט מוסרים את כל הכתבה, לא רק את מה שגלוי. 40 אלף תווים מספיקים לכתבה ארוכה.
+    fun readStructure(st: AssistStructure, limit: Int = 40000): String {
         val lines = ArrayList<String>()
         var total = 0
         fun visit(n: AssistStructure.ViewNode, depth: Int) {
