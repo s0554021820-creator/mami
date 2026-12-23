@@ -536,8 +536,6 @@ fun MamiScreen() {
     // הקטגוריה שנבחרה במסך ההגדרות (null = מסך רשימת הקטגוריות). כל קטגוריה נפתחת כ"דף".
     var settingsCat by remember { mutableStateOf<String?>(null) }
     val showAllApprovals = remember { mutableStateOf(false) }
-    // הסכמה חד-פעמית לפני השימוש הראשון בכלי רגיש (הקלטה / שליחה בשמך / שליטה במסך)
-    val consentPlan = remember { mutableStateOf<List<MamiAction>?>(null) }
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var showLog by remember { mutableStateOf(false) }
@@ -4287,7 +4285,7 @@ fun MamiScreen() {
                                         onYes = {
                                             val l = pending
                                             pending = emptyList()
-                                            if (ConsentKind.missing(prefs, l).isNotEmpty()) consentPlan.value = l
+                                            if (ConsentKind.missing(prefs, l).isNotEmpty()) ConsentUi.plan.value = l
                                             else execute(l)
                                         },
                                         onNo = {
@@ -4602,36 +4600,7 @@ fun MamiScreen() {
         )
     }
 
-    consentPlan.value?.let { plan ->
-        val kinds = ConsentKind.missing(prefs, plan)
-        AlertDialog(
-            containerColor = SurfaceColor,
-            titleContentColor = TextColor,
-            textContentColor = TextColor,
-            onDismissRequest = { consentPlan.value = null; addMsg(false, "בסדר, לא ביצעתי") },
-            confirmButton = {
-                TextButton(onClick = {
-                    ConsentKind.grant(prefs, kinds)
-                    consentPlan.value = null
-                    execute(plan)
-                }) { Text("מסכימה ומבצעת") }
-            },
-            dismissButton = {
-                TextButton(onClick = { consentPlan.value = null; addMsg(false, "בסדר, לא ביצעתי") }) { Text("ביטול") }
-            },
-            title = { Text(kinds.firstOrNull()?.title ?: "אישור") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    for (k in kinds) {
-                        if (kinds.size > 1) Text(k.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text(k.body, fontSize = 14.sp)
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Text("פרטים מלאים: מדיניות הפרטיות, בהגדרות.", fontSize = 12.sp, color = SubColor)
-                }
-            }
-        )
-    }
+    ConsentDialog(prefs, onAccept = { execute(it) }, onCancel = { addMsg(false, "בסדר, לא ביצעתי") })
 
     if (showSpeedy) {
         AlertDialog(

@@ -1,6 +1,20 @@
 package com.mami.app
 
 import android.content.SharedPreferences
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 // ============================================================================
 // Human-in-the-Loop: גבול קשיח, מעל כל מתג "בלי לשאול" ומעל אישור-מראש בפקודה.
@@ -77,4 +91,34 @@ enum class ConsentKind(val key: String, val title: String, val body: String) {
             val e = p.edit(); values().forEach { e.remove(it.key) }; e.apply()
         }
     }
+}
+
+// מצב הדיאלוג מחוץ ל-MamiScreen: הפונקציה שם ענקית, וכל משתנה נוסף בתוכה מפיל את
+// ה-verifier של אנדרואיד (VerifyError בפתיחה). לכן המצב והתצוגה יושבים כאן.
+object ConsentUi { val plan = mutableStateOf<List<MamiAction>?>(null) }
+
+@Composable
+fun ConsentDialog(prefs: SharedPreferences, onAccept: (List<MamiAction>) -> Unit, onCancel: () -> Unit) {
+    val plan = ConsentUi.plan.value ?: return
+    val kinds = ConsentKind.missing(prefs, plan)
+    val close = { ConsentUi.plan.value = null }
+    AlertDialog(
+        containerColor = SurfaceColor,
+        titleContentColor = TextColor,
+        textContentColor = TextColor,
+        onDismissRequest = { close(); onCancel() },
+        confirmButton = { TextButton(onClick = { ConsentKind.grant(prefs, kinds); close(); onAccept(plan) }) { Text("מסכימה ומבצעת") } },
+        dismissButton = { TextButton(onClick = { close(); onCancel() }) { Text("ביטול") } },
+        title = { Text(kinds.firstOrNull()?.title ?: "אישור") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (k in kinds) {
+                    if (kinds.size > 1) Text(k.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(k.body, fontSize = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                }
+                Text("פרטים מלאים: מדיניות הפרטיות, בהגדרות.", fontSize = 12.sp, color = SubColor)
+            }
+        }
+    )
 }
