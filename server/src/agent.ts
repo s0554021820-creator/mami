@@ -170,7 +170,9 @@ export async function agentChat(env: Env, req: AgentRequest, dev: string, origin
       if (c.url && !sources.some((x) => x.endsWith(c.url)) && sources.length < 3) sources.push(`${(c.title || "").slice(0, 60)} ${c.url}`.trim());
     }
     if (!text) return { ok: false, code: "empty_reply", error: "Claude החזיר תשובה ריקה (" + data.stop_reason + ")", tools: used, notices, diag };
-    return { ok: true, text: attachCards(text, ctx.cards, notices, sources), cards: ctx.cards, tools: used, notices, diag };
+    // אם המודל בנה שוב (תיקן מידות), התשובה מתארת את הגרסה האחרונה: מציגים רק אותה מכל סוג.
+    const shown = ctx.cards.filter((c, i) => !ctx.cards.slice(i + 1).some((d) => d.kind === c.kind));
+    return { ok: true, text: attachCards(text, shown, notices, sources), cards: shown, tools: used, notices, diag };
   }
   return { ok: false, code: "too_many_steps", error: "הסוכן עצר אחרי 10 סבבי כלים בלי תשובה", tools: used, notices, diag };
 }
