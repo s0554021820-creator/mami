@@ -619,7 +619,7 @@ class AssistActivity : ComponentActivity() {
                 if (!alive || ticket != requestTicket) return@post
                 mode = Mode.IDLE
                 if (out.isNullOrBlank()) {
-                    notice = "לא הצלחתי לקבל תשובה (קוד: " + lastServerError.ifBlank { "server_unavailable" } + ")"
+                    notice = "לא הצלחתי לקבל תשובה. " + lastServerError.ifBlank { "(קוד: server_unavailable)" }
                 } else {
                     answer = out.trim()
                     // בהמשך השיחה מאמי זוכרת על איזה מסך דיברנו, בלי לשמור את כל התוכן.

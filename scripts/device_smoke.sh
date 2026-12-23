@@ -2,8 +2,13 @@
 # הרצה אמיתית על אמולטור: מסך פתיחה, צ'אט, מקלדת, הגדרות, חלונית העוזרת ומסך נעול.
 set -uo pipefail
 P=com.mami.app; mkdir -p out; FAIL=0; N=0
-shot() { N=$((N+1)); F=$(printf 'out/%02d-%s' "$N" "$1"); adb exec-out screencap -p > "$F.png"
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$F.xml" 2>/dev/null; }
+dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$F.xml" 2>/dev/null; }
+shot() { N=$((N+1)); F=$(printf 'out/%02d-%s' "$N" "$1"); dump
+  # חלון "X isn't responding" של המערכת (לא של מאמי) מסתיר את המסך: לוחצים Wait ומצלמים שוב.
+  for _ in 1 2 3; do grep -q "isn't responding" "$F.xml" || break
+    read -r X Y < <(python3 -c "import re,sys;s=open(sys.argv[1],encoding='utf8',errors='ignore').read();n=[x for x in re.findall(r'<node[^>]*>',s) if 'text=\"Wait\"' in x];a=list(map(int,re.findall(r'\d+',re.search(r'bounds=\"([^\"]*)\"',n[0])[1]))) if n else [0,0,0,0];print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$F.xml")
+    echo "NOTE system ANR dialog dismissed"; adb shell input tap "$X" "$Y"; sleep 3; dump; done
+  adb exec-out screencap -p > "$F.png"; }
 has() { if grep -q "$1" "$F.xml"; then echo "PASS $2"; else echo "FAIL $2"; FAIL=1; fi; }
 hasnt() { if grep -q "$1" "$F.xml"; then echo "FAIL $2"; FAIL=1; else echo "PASS $2"; fi; }
 tap() { # מקיש על רכיב לפי טקסט או תיאור

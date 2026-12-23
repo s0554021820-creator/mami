@@ -304,3 +304,11 @@ test("delete all my data on the server", async () => {
   assert.equal(s.kv.has("tgdev:" + dev), false, "telegram link removed");
   assert.equal((await s.call("/watch/list")).watches.length, 0);
 });
+
+test("agent: prose after web search is returned as JSON, with sources", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k" });
+  claudeReply = () => msg([{ type: "text", text: "גובה המגדל 330 מטר.", citations: [{ type: "web_search_result_location", url: "https://ex.test/a", title: "Ex" }] }], "end_turn");
+  const r = await s.call("/agent/chat", agentBody("כמה גבוה?"));
+  const o = JSON.parse(r.text);
+  assert.match(o.say, /330/); assert.match(o.say, /מקורות:\nEx https:\/\/ex\.test\/a/); assert.deepEqual(o.actions, []);
+});

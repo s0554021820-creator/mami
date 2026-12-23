@@ -162,29 +162,33 @@ export async function agentChat(env: Env, req: AgentRequest, dev: string, origin
       messages.push({ role: "user", content: results });
       continue;
     }
-    const text = content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    const textBlocks = content.filter((b) => b.type === "text");
+    const text = textBlocks.map((b) => b.text).join("").trim();
+    // מקורות מהחיפוש (ציטוטים שהמודל הצמיד לטקסט), עד 3, בלי כפילויות
+    const sources: string[] = [];
+    for (const b of textBlocks) for (const c of b.citations || []) {
+      if (c.url && !sources.some((x) => x.endsWith(c.url)) && sources.length < 3) sources.push(`${(c.title || "").slice(0, 60)} ${c.url}`.trim());
+    }
     if (!text) return { ok: false, code: "empty_reply", error: "Claude החזיר תשובה ריקה (" + data.stop_reason + ")", tools: used, notices, diag };
-    return { ok: true, text: attachCards(text, ctx.cards, notices), cards: ctx.cards, tools: used, notices, diag };
+    return { ok: true, text: attachCards(text, ctx.cards, notices, sources), cards: ctx.cards, tools: used, notices, diag };
   }
   return { ok: false, code: "too_many_steps", error: "הסוכן עצר אחרי 10 סבבי כלים בלי תשובה", tools: used, notices, diag };
 }
 
-// מצרף את הקישורים לדפים/קבצים ואת הסטטוסים לשדה say, כדי שיופיעו בצ'אט כמו שהם.
-export function attachCards(text: string, cards: Card[], notices: string[]): string {
+// התשובה תמיד חוזרת כ-JSON תקין {say, remember, actions}: אחרי חיפוש המודל עונה לפעמים בפרוזה.
+// מצרף ל-say את המקורות, הקישורים לדפים/קבצים והסטטוסים, כדי שיופיעו בצ'אט כמו שהם.
+export function attachCards(text: string, cards: Card[], notices: string[], sources: string[] = []): string {
+  let o: any = null;
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try { const p = JSON.parse(text.slice(start, end + 1)); if (p && typeof p === "object" && typeof p.say === "string") o = p; } catch {}
+  }
+  if (!o) o = { say: text, remember: [], actions: [] };
   const extra = [
+    ...(sources.length ? ["מקורות:\n" + sources.join("\n")] : []),
     ...cards.map((c) => `${c.kind === "file" ? "קובץ" : "דף"}: ${c.title}${c.detail ? " (" + c.detail + ")" : ""}\n${c.url}`),
     ...notices.map((n) => "סטטוס: " + n),
   ].join("\n\n");
-  if (!extra) return text;
-  const start = text.indexOf("{"), end = text.lastIndexOf("}");
-  if (start >= 0 && end > start) {
-    try {
-      const o = JSON.parse(text.slice(start, end + 1));
-      if (o && typeof o === "object") {
-        o.say = ((o.say || "") + "\n\n" + extra).trim();
-        return JSON.stringify(o);
-      }
-    } catch {}
-  }
-  return JSON.stringify({ say: (text + "\n\n" + extra).trim(), remember: [], actions: [] });
+  if (extra) o.say = ((o.say || "") + "\n\n" + extra).trim();
+  return JSON.stringify(o);
 }
