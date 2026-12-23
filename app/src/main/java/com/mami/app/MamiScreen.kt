@@ -535,6 +535,7 @@ fun MamiScreen() {
     var showSettings by remember { mutableStateOf(false) }
     // הקטגוריה שנבחרה במסך ההגדרות (null = מסך רשימת הקטגוריות). כל קטגוריה נפתחת כ"דף".
     var settingsCat by remember { mutableStateOf<String?>(null) }
+    val showAllApprovals = remember { mutableStateOf(false) }
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var showLog by remember { mutableStateOf(false) }
@@ -3982,8 +3983,7 @@ fun MamiScreen() {
                         }
                     }
                     // לכל היותר שני כרטיסים, כדי שהצ'אט ושורת ההקלדה תמיד יישארו על המסך.
-                    var showAllApprovals by remember { mutableStateOf(false) }
-                    for (g in if (showAllApprovals) pendingApprovals else pendingApprovals.take(2)) {
+                    for (g in if (showAllApprovals.value) pendingApprovals else pendingApprovals.take(2)) {
                         val handoff = g.optString("status") == "handoff"
                         val gid = g.optString("id")
                         Column(
@@ -4032,7 +4032,7 @@ fun MamiScreen() {
                         }
                     }
 
-                    if (pendingApprovals.size > 2 && !showAllApprovals) TextButton(onClick = { showAllApprovals = true }) {
+                    if (pendingApprovals.size > 2 && !showAllApprovals.value) TextButton(onClick = { showAllApprovals.value = true }) {
                         Text("ועוד " + (pendingApprovals.size - 2), color = AccentColor, fontSize = 13.sp)
                     }
 
