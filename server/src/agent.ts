@@ -25,7 +25,8 @@ export interface AgentResult {
   text?: string;
   cards?: Card[];
   tools?: string[];      // אילו כלים רצו (לשקיפות)
-  notices?: string[];    // סטטוס אמיתי וקצר, למשל "חיפוש ברשת לא זמין (403)"
+  notices?: string[];    // סטטוס אמיתי וקצר, למשל "חיפוש ברשת לא זמין (web_search_disabled)"
+  diag?: string[];       // פירוט טכני של כשלי כלים (ללוגים ולבדיקה החיה; לא מוצג במסך)
   code?: string;         // קוד שגיאה גלוי כשנכשל
   error?: string;
 }
@@ -122,6 +123,7 @@ export async function agentChat(env: Env, req: AgentRequest, dev: string, origin
   const ctx = { dev, origin, cards: [] as Card[] };
   const used: string[] = [];
   const notices: string[] = [];
+  const diag: string[] = [];
   let webSearch = true, webFetch = true;
 
   for (let round = 0; round < 10; round++) {
@@ -134,11 +136,11 @@ export async function agentChat(env: Env, req: AgentRequest, dev: string, origin
     if (!resp.ok) {
       const body = (await resp.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
       // כלי רשת שלא הופעלו בחשבון: ממשיכים בלעדיהם, ומדווחים על כך במפורש.
-      if (resp.status === 400 && webFetch && /web_fetch|web-fetch/i.test(body)) { webFetch = false; notices.push("קריאת דפים מהרשת לא זמינה (web_fetch_disabled)"); round--; continue; }
-      if (resp.status === 400 && webSearch && /web_search|web search/i.test(body)) { webSearch = false; notices.push("חיפוש ברשת לא זמין (web_search_disabled)"); round--; continue; }
+      if (resp.status === 400 && webFetch && /web_fetch|web-fetch/i.test(body)) { webFetch = false; notices.push("קריאת דפים מהרשת לא זמינה (web_fetch_disabled)"); diag.push("web_fetch: " + body); round--; continue; }
+      if (resp.status === 400 && webSearch && /web_search|web search/i.test(body)) { webSearch = false; notices.push("חיפוש ברשת לא זמין (web_search_disabled)"); diag.push("web_search: " + body); round--; continue; }
       const code = resp.status === 401 ? "claude_key_invalid" : resp.status === 429 ? "claude_rate_limited"
         : resp.status === 529 || resp.status >= 500 ? "claude_unavailable" : "claude_error_" + resp.status;
-      return { ok: false, code, error: `Claude HTTP ${resp.status}: ${body}`, tools: used, notices };
+      return { ok: false, code, error: `Claude HTTP ${resp.status}: ${body}`, tools: used, notices, diag };
     }
     const data: any = await resp.json();
     const content: any[] = data.content || [];
@@ -160,10 +162,10 @@ export async function agentChat(env: Env, req: AgentRequest, dev: string, origin
       continue;
     }
     const text = content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
-    if (!text) return { ok: false, code: "empty_reply", error: "Claude החזיר תשובה ריקה (" + data.stop_reason + ")", tools: used, notices };
-    return { ok: true, text: attachCards(text, ctx.cards, notices), cards: ctx.cards, tools: used, notices };
+    if (!text) return { ok: false, code: "empty_reply", error: "Claude החזיר תשובה ריקה (" + data.stop_reason + ")", tools: used, notices, diag };
+    return { ok: true, text: attachCards(text, ctx.cards, notices), cards: ctx.cards, tools: used, notices, diag };
   }
-  return { ok: false, code: "too_many_steps", error: "הסוכן עצר אחרי 10 סבבי כלים בלי תשובה", tools: used, notices };
+  return { ok: false, code: "too_many_steps", error: "הסוכן עצר אחרי 10 סבבי כלים בלי תשובה", tools: used, notices, diag };
 }
 
 // מצרף את הקישורים לדפים/קבצים ואת הסטטוסים לשדה say, כדי שיופיעו בצ'אט כמו שהם.

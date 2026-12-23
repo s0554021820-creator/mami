@@ -44,6 +44,7 @@ async function run(name: string, prompt: string, check: (r: any) => Promise<stri
   if (problem) failed++;
   console.log(`LIVE ${problem ? "FAIL" : "PASS"} ${name} model=${env.AGENT_MODEL} ms=${ms} tools=${(r.tools || []).join(",") || "-"} ` +
     `notices=${(r.notices || []).join("|") || "-"}${problem ? " problem=" + problem.slice(0, 300) : ""}`);
+  for (const d of r.diag || []) console.log(`LIVE DIAG ${name}: ${d}`);
   console.log(`LIVE SAY ${name}: ${say.replace(/\s+/g, " ").slice(0, 400)}`);
 }
 
