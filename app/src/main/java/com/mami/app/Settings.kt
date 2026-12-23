@@ -25,6 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +100,7 @@ fun CompactSettings(
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("מילת הפעלה", color = TextColor, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Switch(checked = wakeEnabled, onCheckedChange = onWakeChange,
+                    modifier = Modifier.semantics { contentDescription = "מילת הפעלה" },
                     colors = SwitchDefaults.colors(checkedTrackColor = AccentColor, checkedThumbColor = OnAccent))
             }
             Gap()
@@ -142,8 +146,10 @@ private fun Row1(label: String, value: String, valueColor: Color?, onClick: (() 
             .then(if (onClick != null) Modifier.clickable(role = Role.Button) { onClick() } else Modifier),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = if (valueColor == ErrorColor && value.isEmpty()) ErrorColor else TextColor, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        if (value.isNotEmpty()) Text(value, color = valueColor ?: SubColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = if (valueColor == ErrorColor && value.isEmpty()) ErrorColor else TextColor, fontSize = 16.sp, maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(12.dp))
+        Text(value, color = valueColor ?: SubColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 

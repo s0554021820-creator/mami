@@ -4308,7 +4308,8 @@ fun MamiScreen() {
                         }
                     }
 
-                    ButtonsRow(
+                    // קיצורים מופיעים רק אם המשתמש יצר כאלה ("צרי לי כפתור ש..."). אין שורת ברירת מחדל.
+                    if (buttons.isNotEmpty()) ButtonsRow(
                         buttons = buttons,
                         onPress = { b -> sendUserText(b.command, false) },
                         onEdit = { b ->
