@@ -70,8 +70,10 @@ else echo "M no chrome on this image"; fi
 
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 2
 adb logcat -d > out/logcat.txt
-if grep -B2 -A20 "FATAL EXCEPTION" out/logcat.txt | grep -q "Process: $P"; then echo "FAIL [$NAME] crash"; grep -A20 "FATAL EXCEPTION" out/logcat.txt | grep -A18 "Process: $P" | head -22 | sed 's/^/CRASH /'; FAIL=1; fi
-grep -q "ANR in $P" out/logcat.txt && { echo "FAIL [$NAME] ANR"; FAIL=1; }
+if grep -B2 -A20 "FATAL EXCEPTION" out/logcat.txt | grep -q "Process: $P"; then echo "FAIL [$NAME] crash"; grep -A20 "FATAL EXCEPTION" out/logcat.txt | grep -A18 "Process: $P" | head -22 | sed 's/^/CRASH /'; FAIL=1; HARD=1; fi
+grep -q "VerifyError.*com.mami.app" out/logcat.txt && { echo "FAIL [$NAME] VerifyError"; FAIL=1; HARD=1; }
+grep -q "ANR in $P" out/logcat.txt && { echo "FAIL [$NAME] ANR"; FAIL=1; HARD=1; }
 pip install -q pillow --break-system-packages 2>/dev/null || pip install -q pillow
 python3 scripts/contact_sheet.py
-exit 0
+# בעיות תצוגה נרשמות כ-FAIL בלוג בלבד; קריסה, VerifyError או ANR מכשילים את הבדיקה.
+exit ${HARD:-0}
