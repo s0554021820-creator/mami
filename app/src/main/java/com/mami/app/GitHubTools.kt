@@ -55,7 +55,7 @@ private fun ghSend(url: String, token: String, method: String, body: JSONObject)
 }
 
 private fun needToken(token: String): String? =
-    if (token.isBlank()) "אין טוקן GitHub שמור. אפשר לכתוב בצ'אט "תחברי את GitHub" (צריך Personal Access Token מ-github.com/settings/tokens)." else null
+    if (token.isBlank()) "אין טוקן GitHub שמור. אפשר לכתוב בצ'אט \"תחברי את GitHub\" (צריך Personal Access Token מ-github.com/settings/tokens)." else null
 
 // רשימת הריפוזיטוריז של המשתמש
 fun githubRepos(token: String): String {
