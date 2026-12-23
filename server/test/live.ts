@@ -85,5 +85,23 @@ await run("make_3d_model", "תכיני לי מעמד פשוט לטלפון לה�
   return null;
 });
 
+// מדיה אמיתית (רק אם הוגדר הסוד MEDIA_API_KEY ב-GitHub): תמונה אחת, דרך שכבת ההגנה והמכסה.
+if (process.env.MEDIA_API_KEY && process.env.MEDIA_BASE_URL && process.env.MEDIA_IMAGE_MODEL) {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const db = new DatabaseSync(":memory:");
+  for (const f of readdirSync("migrations").sort()) db.exec(readFileSync("migrations/" + f, "utf8"));
+  env.MAMI_DB = { prepare(q: string) { let a: any[] = []; const o: any = { bind(...x: any[]) { a = x; return o; },
+    async all() { return { results: db.prepare(q).all(...a) }; }, async first() { return db.prepare(q).get(...a) ?? null; },
+    async run() { return { meta: { changes: Number(db.prepare(q).run(...a).changes) } }; } }; return o; } };
+  for (const k of ["MEDIA_API_KEY", "MEDIA_BASE_URL", "MEDIA_IMAGE_MODEL", "MEDIA_RESPONSE_FORMAT"]) if (process.env[k]) env[k] = process.env[k];
+  const { generateImage } = await import("../src/media");
+  const t0 = Date.now();
+  const r: any = await generateImage(env, ORIGIN, "live-test", "a watercolor painting of a lighthouse at sunrise");
+  const problem = r.ok ? null : r.code + (r.detail ? " " + r.detail : "");
+  if (problem) failed++;
+  console.log(`LIVE ${problem ? "FAIL" : "PASS"} generate_image ms=${Date.now() - t0}${problem ? " problem=" + problem : " asset=" + r.asset_id + " type=" + r.type}`);
+} else console.log("LIVE SKIP generate_image code=media_key_missing (אין MEDIA_API_KEY / MEDIA_BASE_URL / MEDIA_IMAGE_MODEL ב-GitHub)");
+
 console.log(`LIVE SUMMARY failed=${failed}`);
 process.exit(failed ? 1 : 0);

@@ -42,8 +42,11 @@ object Hitl {
             if (m.isBlank()) a.text.isNotBlank() else m != "GET"
         }
 
+    // פעולות יקרות (נספרות במכסה בתשלום)
+    val COSTLY = setOf("generate_video")
+
     fun mustApprove(a: MamiAction): Boolean =
-        a.type in EXTERNAL || a.type in DEVICE_CONTROL || isWriteHttp(a) ||
+        a.type in EXTERNAL || a.type in COSTLY || a.type in DEVICE_CONTROL || isWriteHttp(a) ||
             PolicyGate.riskOf(a.type).let { it == RiskLevel.FINANCIAL || it == RiskLevel.EXTERNAL_WRITE }
 }
 

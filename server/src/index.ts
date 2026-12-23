@@ -6,6 +6,7 @@ import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, checkQuo
 import { agentChat, AgentRequest } from "./agent";
 import { servePublic } from "./files";
 import { deleteDeviceData } from "./store";
+import { startVideo, jobStatus } from "./media";
 import {
   hasDb, memoryList, memorySet, memoryDelete,
   listsAll, listCreate, listRename, listDelete,
@@ -91,6 +92,19 @@ export default {
       return json(env, r, r.ok ? 200 : 502);
     }
 
+    // --- מדיה: וידאו מתחיל רק אחרי כרטיס אישור באפליקציה; התקדמות לפי job ---
+    if (path === "/media/video/start" && req.method === "POST") {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      const b = await readJson<{ id?: string }>(req);
+      const r = await startVideo(env, url.origin, dev, String(b?.id || ""));
+      return json(env, r, r.ok ? 200 : (r.code === "quota_exceeded" || r.code === "media_busy" ? 429 : r.code === "job_not_found" ? 404 : 502));
+    }
+    if (path === "/media/job" && req.method === "GET") {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      return json(env, await jobStatus(env, url.origin, dev, url.searchParams.get("id") || ""));
+    }
     if (path === "/data/delete" && req.method === "POST") {
       const dev = deviceId(req);
       if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);

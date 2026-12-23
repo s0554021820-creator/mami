@@ -84,7 +84,7 @@ export async function servePublic(env: Env, req: Request, path: string, ip: stri
     if (!r.value) return new Response("הקובץ לא נמצא או שפג תוקפו", { status: 404, headers: { ...base, "Content-Type": "text/plain; charset=utf-8" } });
     const name = r.metadata?.name || "file";
     return new Response(r.value, { headers: { ...base, "Content-Type": r.metadata?.type || "application/octet-stream",
-      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}` } });
+      "Content-Disposition": `${/^(image|video)\//.test(r.metadata?.type || "") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}` } });
   }
   return new Response("method not allowed", { status: 405 });
 }

@@ -6,6 +6,7 @@
 // בחוץ עוברת דרך האישורים של האפליקציה. אין גיבוי שקט: כשל מוחזר עם קוד.
 // ============================================================================
 import { Env } from "./env";
+import { generateImage, prepareVideo } from "./media";
 import { buildStl, ShapeNode } from "./model3d";
 import { savePage, saveFile, listLeads } from "./files";
 import { usageFor } from "./store";
@@ -18,7 +19,7 @@ export interface AgentRequest {
   max_tokens?: number;
 }
 
-export interface Card { kind: "page" | "file"; title: string; url: string; detail?: string }
+export interface Card { kind: "page" | "file" | "image" | "video_job"; title: string; url: string; detail?: string }
 
 export interface AgentResult {
   ok: boolean;
@@ -38,7 +39,9 @@ const RULES = `
 - make_page: משחקון או דף נחיתה אינטראקטיבי. מסמך HTML אחד שלם (CSS ו-JS בתוכו), מותאם לנייד, RTL בעברית. לאיסוף לידים: טופס עם method="post" ו-action="{{LEAD_URL}}" ו-collect_leads=true. אסור: שדות סיסמה, חיקוי של מותג או אתר אמיתי, איסוף פרטי תשלום.
 - list_leads: מי השאיר פרטים בדף שיצרת.
 - make_3d_model: חפץ להדפסה בתלת־ממד. מתארים עץ צורות במילימטרים; השרת בונה STL ומחזיר מידות ומספר משולשים. בדקי שהמידות הגיוניות.
-- make_video: סרטון/אנימציה. אם הכלי מחזיר video_key_missing - כתבי בשורה אחת "וידאו לא מחובר (video_key_missing)" והציעי מיד חלופה אמיתית: תסריט, סטוריבורד, או אנימציה כדף HTML דרך make_page. אל תעמידי פנים שנוצר סרטון.
+- generate_image: כל בקשה ליצור/לצייר/לעצב תמונה. הפרומפט לכלי באנגלית ומפורט. לגרסה 2 / "תשני רק את הרקע" / עריכה של תמונה קודמת: source_asset_id של התוצר הקודם (המזהה מופיע בשיחה אחרי "מזהה") ו-seed אם היה. תמונה שהמשתמש צירף עכשיו: source_asset_id="attached".
+- generate_video: סרטון ("תעשי סרטון", "תהפכי את התמונה לווידאו"). הכלי רק מכין: אחרי ok החזירי ב-actions בדיוק את הפעולה שהכלי מבקש, וב-say משפט קצר שהסרטון יתחיל אחרי אישור. סרטון אחד בכל פעם; לבקשה לכמה סרטונים - הכיני אחד ואמרי שיש מכסה יומית.
+- כשכלי מדיה מחזיר ok=false: שורה אחת עם הקוד בסוגריים, בלי התנצלויות ובלי הטפה, ומיד חלופה אמיתית: media_key_missing/media_config_missing/media_video_unsupported/quota_exceeded/db_not_connected - תמונה סטטית (אם זמינה), תסריט, סטוריבורד, או אנימציה כדף HTML (make_page). media_rejected - סירוב קצר ומכבד, בלי לנסות לנסח מחדש כדי לעקוף. media_rate_limited/media_timeout/media_network_error - "אפשר לכתוב 'נסי שוב'" (הבקשה שמורה בשיחה). media_busy - יש כבר עבודות בתהליך, לחכות שיסתיימו. אל תשתמשי בפעולות תמונה של המכשיר במקום, ואל תעמידי פנים שנוצר משהו.
 - check_usage: כמה בקשות נשארו היום.
 אחרי שכלי יצר דף או קובץ, הקישור מצורף לתשובה אוטומטית: אל תכתבי אותו ב-say, רק משפט קצר מה נוצר.
 כללי אישור: כל פעולה שמשנה משהו מחוץ לשיחה (שליחת מייל/הודעה, טופס החזר, הזמנה, רכישה, שליחת חשבונית, שליטה במסך) - רק כפעולה ב-actions, כדי שהמשתמש יאשר לפני הביצוע. אין "בוצע" על משהו שלא בוצע: הזמנת שולחן, החזר כספי ומעקב הזמנה ללא API - הכיני את כל הפרטים ואת הטקסט, והציגי מה נשאר למשתמש לעשות.
@@ -61,14 +64,18 @@ function tools(webFetch: boolean, webSearch: boolean): any[] {
     { name: "make_3d_model", description:
       "בונה מודל מוצק ומחזיר קישור ל-STL. shape הוא עץ: type אחד מ-cube(size[x,y,z]), rounded_box(size, radius), cylinder(radius, height, radius_top אופציונלי לחרוט), sphere(radius), torus(inner_radius, outer_radius), union/difference/intersection(children[]). לכל צומת אפשר translate[x,y,z], rotate[deg x,y,z], scale[x,y,z], segments(8-128). הצורות ממורכזות בראשית. מילימטרים.",
       input_schema: { type: "object", properties: { name: { type: "string" }, shape: { type: "object" } }, required: ["name", "shape"] } },
-    { name: "make_video", description: "מייצר סרטון קצר או אנימציה שיווקית (תור אסינכרוני עם מכסה).",
-      input_schema: { type: "object", properties: { prompt: { type: "string" }, seconds: { type: "number" } }, required: ["prompt"] } },
+    { name: "generate_image", description: "יוצר תמונה מפרומפט (או עורך תמונה קודמת) ושומר אותה. מחזיר asset_id וקישור. לגרסה 2 / שינוי רקע / עריכה: העבירי source_asset_id של התמונה הקודמת (או \"attached\" לתמונה שהמשתמש צירף עכשיו) ו-seed אם היה.",
+      input_schema: { type: "object", properties: { prompt: { type: "string", description: "תיאור מפורט באנגלית" },
+        source_asset_id: { type: "string" }, seed: { type: "string" } }, required: ["prompt"] } },
+    { name: "generate_video", description: "מכין סרטון קצר (מפרומפט, או מתמונה עם source_asset_id / \"attached\"). לא מתחיל מיד: מחזיר job_id שממתין לאישור המשתמש בכרטיס.",
+      input_schema: { type: "object", properties: { prompt: { type: "string", description: "תיאור מפורט באנגלית" },
+        source_asset_id: { type: "string" } }, required: ["prompt"] } },
     { name: "check_usage", description: "מכסת השימוש היומית ומצב החיבורים.", input_schema: { type: "object", properties: {} } },
   );
   return t;
 }
 
-async function runTool(env: Env, name: string, input: any, ctx: { dev: string; origin: string; cards: Card[] }): Promise<{ text: string; error?: boolean }> {
+async function runTool(env: Env, name: string, input: any, ctx: { dev: string; origin: string; cards: Card[]; attached?: { b64: string; type: string } }): Promise<{ text: string; error?: boolean }> {
   switch (name) {
     case "make_page": {
       const r = await savePage(env, ctx.origin, ctx.dev, String(input.title || "דף"), String(input.html || ""), !!input.collect_leads);
@@ -87,10 +94,18 @@ async function runTool(env: Env, name: string, input: any, ctx: { dev: string; o
       ctx.cards.push({ kind: "file", title: name, url: f.url, detail });
       return { text: JSON.stringify({ ok: true, size_mm: b.size, triangles: b.triangles, url: f.url }) };
     }
-    case "make_video":
-      if (!env.VIDEO_API_KEY) return { text: JSON.stringify({ ok: false, code: "video_key_missing",
-        message: "לא מחובר: חסר מפתח וידאו בצד השרת. לא נוצר סרטון ולא נפתח תור. הציעי חלופה אמיתית: תסריט, סטוריבורד לפי סצנות, או דף HTML עם אנימציה (make_page)." }), error: true };
-      return { text: JSON.stringify({ ok: false, code: "video_provider_not_implemented" }), error: true };
+    case "generate_image": {
+      const r = await generateImage(env, ctx.origin, ctx.dev, String(input.prompt || ""), String(input.source_asset_id || ""), String(input.seed || ""), ctx.attached);
+      if (!r.ok) return { text: JSON.stringify({ ok: false, code: r.code, category: r.category, prompt: input.prompt }), error: true };
+      ctx.cards.push({ kind: "image", title: "תמונה", url: r.url, detail: "מזהה " + r.asset_id + (r.seed ? " · seed " + r.seed : "") });
+      return { text: JSON.stringify({ ok: true, asset_id: r.asset_id, seed: r.seed || null }) };
+    }
+    case "generate_video": {
+      const r = await prepareVideo(env, ctx.origin, ctx.dev, String(input.prompt || ""), String(input.source_asset_id || ""), ctx.attached);
+      if (!r.ok) return { text: JSON.stringify({ ok: false, code: r.code, category: (r as any).category, prompt: input.prompt }), error: true };
+      return { text: JSON.stringify({ ok: true, job_id: r.job_id, status: "awaiting_approval",
+        next: "החזירי ב-actions פעולה אחת: {\"type\":\"generate_video\",\"query\":\"" + r.job_id + "\",\"text\":\"<תיאור קצר בעברית>\"}" }) };
+    }
     case "check_usage": return { text: JSON.stringify(await usageFor(env, ctx.dev)) };
     default: return { text: "כלי לא מוכר: " + name, error: true };
   }
@@ -121,7 +136,7 @@ export async function agentChat(env: Env, req: AgentRequest, dev: string, origin
     { type: "text", text: RULES },
   ];
   const messages = cleanMessages(req.messages.slice(-24), req.image, req.imageType);
-  const ctx = { dev, origin, cards: [] as Card[] };
+  const ctx = { dev, origin, cards: [] as Card[], attached: req.image ? { b64: req.image, type: req.imageType || "image/jpeg" } : undefined };
   const used: string[] = [];
   const notices: string[] = [];
   const diag: string[] = [];
@@ -171,7 +186,7 @@ export async function agentChat(env: Env, req: AgentRequest, dev: string, origin
     }
     if (!text) return { ok: false, code: "empty_reply", error: "Claude החזיר תשובה ריקה (" + data.stop_reason + ")", tools: used, notices, diag };
     // אם המודל בנה שוב (תיקן מידות), התשובה מתארת את הגרסה האחרונה: מציגים רק אותה מכל סוג.
-    const shown = ctx.cards.filter((c, i) => !ctx.cards.slice(i + 1).some((d) => d.kind === c.kind));
+    const shown = ctx.cards.filter((c, i) => c.kind === "image" || !ctx.cards.slice(i + 1).some((d) => d.kind === c.kind));
     return { ok: true, text: attachCards(text, shown, notices, sources), cards: shown, tools: used, notices, diag };
   }
   return { ok: false, code: "too_many_steps", error: "הסוכן עצר אחרי 10 סבבי כלים בלי תשובה", tools: used, notices, diag };
@@ -188,7 +203,7 @@ export function attachCards(text: string, cards: Card[], notices: string[], sour
   if (!o) o = { say: text, remember: [], actions: [] };
   const extra = [
     ...(sources.length ? ["מקורות:\n" + sources.join("\n")] : []),
-    ...cards.map((c) => `${c.kind === "file" ? "קובץ" : "דף"}: ${c.title}${c.detail ? " (" + c.detail + ")" : ""}\n${c.url}`),
+    ...cards.map((c) => `${c.kind === "file" ? "קובץ" : c.kind === "image" ? "תמונה" : "דף"}: ${c.title}${c.detail ? " (" + c.detail + ")" : ""}\n${c.url}`),
     ...notices.map((n) => "סטטוס: " + n),
   ].join("\n\n");
   if (extra) o.say = ((o.say || "") + "\n\n" + extra).trim();

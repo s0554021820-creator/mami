@@ -838,6 +838,8 @@ fun MamiScreen() {
     }
 
     fun runOne(a: MamiAction) {
+        // סרטון: מגיעים לכאן רק אחרי "אישור" בכרטיס. השרת שומר מכסה ושולח לספק.
+        if (a.type == "generate_video") { MediaJobs.start(prefs, a.query) { addMsg(false, it) }; return }
         // קריאת API שכותבת (POST/PUT/DELETE...): רצה רק אחרי כרטיס אישור, ומחזירה את התוצאה.
         if (Hitl.isWriteHttp(a)) {
             status = "שולחת..."
@@ -4226,6 +4228,7 @@ fun MamiScreen() {
                                     val prevUser = messages.subList(0, idx).lastOrNull { it.fromUser }?.text
                                     if (m.mapQuery.isNotBlank()) MapCard(m.mapQuery)
                                     if (m.imageUrl.isNotBlank()) NetworkImageCard(m.imageUrl) { browserUrl = it }
+                                    else if (!m.fromUser) mediaImageUrl(m.text)?.let { u -> NetworkImageCard(u) { browserUrl = it } }
                                     if (m.weather.isNotBlank()) WeatherCard(m.weather)
                                     if (m.text.isNotBlank()) AssistantText(
                                         text = m.text,
@@ -4601,6 +4604,7 @@ fun MamiScreen() {
     }
 
     ConsentDialog(prefs, onAccept = { execute(it) }, onCancel = { addMsg(false, "בסדר, לא ביצעתי") })
+    MediaJobs.Effect(prefs) { addMsg(false, it) }
 
     if (showSpeedy) {
         AlertDialog(

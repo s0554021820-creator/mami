@@ -1497,6 +1497,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "send_file" -> "לשלוח קבצים (${a.query})" + (a.contact.ifBlank { a.app }.let { if (it.isNotBlank()) " ל$it" else "" })
     "save_code" -> "לשמור קוד לקובץ: ${a.query}"
     "http_request" -> "לקרוא ל-API: ${a.url.ifBlank { a.query }}"
+    "generate_video" -> "ליצור סרטון: ${a.text.ifBlank { "לפי הבקשה" }} (נספר במכסת הסרטונים היומית)"
     "search_content" -> "לחפש בתוך קבצים: ${a.query}"
     "create_button" -> "ליצור כפתור: ${a.query}"
     "add_skill" -> (if (a.url.isNotBlank()) "לחבר מחבר: " else "להוסיף סקיל: ") + a.query

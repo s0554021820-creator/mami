@@ -96,12 +96,16 @@ fun CompactSettings(
                 s.usedToday == null -> "שגיאה · " + s.dbCode
                 else -> "${s.usedToday} / ${s.limit}"
             }, if (s != null && s.reachable && s.usedToday == null) ErrorColor else null)
-            Row1("וידאו", when {
+            Row1("מדיה", when {
                 s == null -> "…"
                 !s.reachable -> "לא זמין"
-                s.video -> "מחובר"
-                else -> "לא מחובר · " + s.videoCode
-            }, null)
+                s.mediaCode != "ok" -> "לא מחובר · " + s.mediaCode
+                !s.mediaImage && !s.mediaVideo -> "לא מוגדר · media_config_missing"
+                s.imagesLeft == null -> "שגיאה · db_not_connected"
+                s.mediaImage && s.mediaVideo -> "${s.imagesLeft} תמונות · ${s.videosLeft} סרטונים"
+                s.mediaImage -> "תמונה בלבד · ${s.imagesLeft} להיום"
+                else -> "וידאו בלבד · ${s.videosLeft} להיום"
+            }, if (s != null && s.reachable && (s.mediaCode != "ok" || s.imagesLeft == null)) ErrorColor else null)
             Gap()
             Row1("מיקרופון", if (mic) "מאושר" else "לא מאושר", if (mic) null else ErrorColor) { if (!mic) onRequestMic() else openAppSettings(context) }
             Row1("נגישות", if (access) "פעילה" else "כבויה", null) {

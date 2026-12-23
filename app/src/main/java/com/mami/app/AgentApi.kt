@@ -79,7 +79,9 @@ fun agentErrorSay(r: AgentReply): String {
 
 // מצב חיבור ומכסה אמיתיים מהשרת (להגדרות).
 data class ServerStatus(val reachable: Boolean, val code: String, val usedToday: Int?, val limit: Int, val claude: Boolean, val database: Boolean,
-    val dbCode: String = "", val video: Boolean = false, val videoCode: String = "video_key_missing")
+    val dbCode: String = "", val video: Boolean = false, val videoCode: String = "media_key_missing",
+    val mediaImage: Boolean = false, val mediaVideo: Boolean = false, val mediaCode: String = "media_key_missing",
+    val imagesLeft: Int? = null, val videosLeft: Int? = null)
 
 fun serverStatus(serverUrl: String, appToken: String, deviceId: String): ServerStatus {
     val base = normBase(serverUrl)
@@ -97,7 +99,12 @@ fun serverStatus(serverUrl: String, appToken: String, deviceId: String): ServerS
             o.optInt("ai_daily_limit", 800), o.optBoolean("claude"), o.optBoolean("database"),
             dbCode = codes?.optString("database").orEmpty().ifBlank { if (o.optBoolean("database")) "db_error" else "db_not_connected" },
             video = o.optBoolean("video"),
-            videoCode = codes?.optString("video").orEmpty().ifBlank { "video_key_missing" })
+            videoCode = codes?.optString("video").orEmpty().ifBlank { "media_key_missing" },
+            mediaImage = o.optJSONObject("media")?.optBoolean("image") ?: false,
+            mediaVideo = o.optJSONObject("media")?.optBoolean("video") ?: false,
+            mediaCode = o.optJSONObject("media")?.optString("code").orEmpty().ifBlank { "media_key_missing" },
+            imagesLeft = o.optJSONObject("media")?.let { if (it.isNull("images_left") || !it.has("images_left")) null else it.optInt("images_left") },
+            videosLeft = o.optJSONObject("media")?.let { if (it.isNull("videos_left") || !it.has("videos_left")) null else it.optInt("videos_left") })
     } catch (e: Exception) {
         ServerStatus(false, "network_" + e.javaClass.simpleName, null, 0, false, false)
     }

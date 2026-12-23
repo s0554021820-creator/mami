@@ -1,3 +1,4 @@
+import { mediaConfig, mediaUsage } from "./media";
 import { Env } from "./env";
 
 // אחסון בענן (KV) לסנכרון/גיבוי/זיכרון בין מכשירים, ולתזכורות מתוזמנות.
@@ -89,12 +90,14 @@ export async function usageFor(env: Env, dev: string): Promise<Record<string, un
     database: !!env.MAMI_DB,
     storage: !!env.MAMI_KV,
     claude: !!env.CLAUDE_API_KEY,
-    video: !!env.VIDEO_API_KEY,
+    video: mediaConfig(env).video,
+    media: await mediaUsage(env, dev),
     // קודים קצרים ומפורשים לכל רכיב, כדי שהאפליקציה תציג סטטוס אמיתי ולא "לא נמדדת"
     codes: {
       database: dbCode,
       claude: env.CLAUDE_API_KEY ? "ok" : "claude_key_missing",
-      video: env.VIDEO_API_KEY ? "ok" : "video_key_missing",
+      video: mediaConfig(env).video ? "ok" : (mediaConfig(env).code === "ok" ? "media_video_unsupported" : mediaConfig(env).code),
+      media: mediaConfig(env).code,
       storage: env.MAMI_KV ? "ok" : "storage_not_connected",
     },
   };
@@ -247,7 +250,7 @@ export async function deleteDeviceData(env: Env, dev: string): Promise<{ db: str
       const d = env.MAMI_DB;
       await d.batch([
         d.prepare("DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE device=?)").bind(dev),
-        ...["lists", "memory", "reminders", "watches", "goals", "audit_log"].map((t) => d.prepare(`DELETE FROM ${t} WHERE device=?`).bind(dev)),
+        ...["lists", "memory", "reminders", "watches", "goals", "audit_log", "media_jobs"].map((t) => d.prepare(`DELETE FROM ${t} WHERE device=?`).bind(dev)),
         d.prepare("DELETE FROM usage_counter WHERE k LIKE ?").bind(`dev:%:${dev}`),
       ]);
       db = "ok";

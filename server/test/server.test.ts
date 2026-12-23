@@ -9,11 +9,14 @@ import { extractPrice } from "../src/price";
 const dev = "11111111-2222-3333-4444-555555555555";
 let claudeCalls: any[] = [];
 let claudeReply: (b: any, h: any) => Response = () => new Response("{}");
+let mediaCalls: any[] = [];
+let mediaReply: (u: string, init: any) => Response | Promise<Response> = () => new Response("{}", { status: 500 });
 let page = "", code = 200, tg: string[] = [], tgOk = true, aiCalls = 0;
 (globalThis as any).fetch = async (u: any, init: any) => {
   const s = String(u);
   if (s.includes("api.telegram.org")) { tg.push(JSON.parse(init.body).text); return new Response("{}", { status: tgOk ? 200 : 403 }); }
   if (s.includes("api.anthropic.com")) { claudeCalls.push(JSON.parse(init.body)); return claudeReply(JSON.parse(init.body), init.headers); }
+  if (s.includes("media.test")) { mediaCalls.push({ url: s, init }); return mediaReply(s, init); }
   if (s.includes("groq")) { aiCalls++; return new Response(JSON.stringify({ choices: [{ message: { content: "hi" } }] })); }
   return new Response(page, { status: code });
 };
@@ -250,7 +253,7 @@ test("agent: web fetch not enabled -> continues without it and says so; video no
     return b.messages.length === 1
       ? msg([{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "חבילות סלולר" } },
              { type: "web_search_tool_result", tool_use_id: "s1", content: [] },
-             { type: "tool_use", id: "v", name: "make_video", input: { prompt: "פרסומת" } }], "tool_use")
+             { type: "tool_use", id: "v", name: "generate_video", input: { prompt: "ad" } }], "tool_use")
       : final("השוואה מוכנה");
   };
   const r = await s.call("/agent/chat", agentBody("תשווי חבילות סלולר ותכיני סרטון"));
@@ -259,7 +262,7 @@ test("agent: web fetch not enabled -> continues without it and says so; video no
   assert.ok(!claudeCalls.at(-1).tools.some((t: any) => t.name === "web_fetch"));
   const ws = claudeCalls[0].tools.find((t: any) => t.name === "web_search");
   assert.equal(ws.user_location.country, undefined, "IL is rejected by the API");
-  assert.match(claudeCalls.at(-1).messages[2].content[0].content, /video_key_missing/);
+  assert.match(claudeCalls.at(-1).messages[2].content[0].content, /media_key_missing/);
   assert.match(JSON.parse(r.text).say, /סטטוס:/);
 });
 
@@ -269,7 +272,7 @@ test("usage endpoint is real", async () => {
   await s.call("/agent/chat", agentBody("hi"));
   const u = await s.call("/usage");
   assert.equal(u.ai_used_today, 1); assert.equal(u.database, true); assert.equal(u.video, false);
-  assert.deepEqual(u.codes, { database: "ok", claude: "ok", video: "video_key_missing", storage: "ok" });
+  assert.deepEqual(u.codes, { database: "ok", claude: "ok", video: "media_key_missing", media: "media_key_missing", storage: "ok" });
 });
 
 test("usage says db_not_connected when there is no database", async () => {
@@ -311,4 +314,131 @@ test("agent: prose after web search is returned as JSON, with sources", async ()
   const r = await s.call("/agent/chat", agentBody("כמה גבוה?"));
   const o = JSON.parse(r.text);
   assert.match(o.say, /330/); assert.match(o.say, /מקורות:\nEx https:\/\/ex\.test\/a/); assert.deepEqual(o.actions, []);
+});
+
+// ---------------- מדיה ----------------
+import { generateImage, prepareVideo, startVideo, jobStatus, mediaUsage } from "../src/media";
+const PNG = new Uint8Array(300); PNG.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const PNG64 = Buffer.from(PNG).toString("base64");
+const MEDIA = { CLAUDE_API_KEY: "k", MEDIA_API_KEY: "secret-media-key", MEDIA_BASE_URL: "https://media.test/v1",
+  MEDIA_IMAGE_MODEL: "img-1", MEDIA_VIDEO_MODEL: "vid-1" };
+let verdict: (b: any) => boolean = () => true;
+const modOnly = (b: any) => {
+  if (String(b.system || "").includes("safety classifier"))
+    return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ allow: verdict(b), category: verdict(b) ? "ok" : "sexual" }) }] }));
+  return null;
+};
+const O = "https://s";
+
+test("media: image is created, checked twice, stored, counted; key never leaves the server", async () => {
+  const s = setup(true, MEDIA); mediaCalls = []; claudeCalls = []; verdict = () => true;
+  claudeReply = (b) => modOnly(b) || final("x");
+  mediaReply = () => new Response(JSON.stringify({ data: [{ b64_json: PNG64, seed: 42 }] }));
+  const r: any = await generateImage(s.env, O, dev, "a red bicycle on a beach");
+  assert.equal(r.ok, true); assert.equal(r.seed, "42");
+  assert.equal(mediaCalls.length, 1); assert.match(mediaCalls[0].url, /\/images\/generations$/);
+  assert.equal(mediaCalls[0].init.headers.Authorization, "Bearer secret-media-key");
+  assert.equal(claudeCalls.length, 2, "prompt check + output check");
+  assert.ok(claudeCalls[1].messages[0].content.some((c: any) => c.type === "image"), "output image is inspected");
+  const f = await s.raw(new URL(r.url).pathname);
+  assert.equal(f.status, 200); assert.equal(f.headers.get("content-type"), "image/png"); assert.match(f.headers.get("content-disposition") || "", /^inline/);
+  assert.equal((await mediaUsage(s.env, dev)).images_left, 19);
+  const u = await s.call("/usage"); assert.equal(JSON.stringify(u).includes("secret-media-key"), false);
+});
+
+test("media: version 2 edits the previous asset instead of starting over", async () => {
+  const s = setup(true, MEDIA); verdict = () => true; claudeReply = (b) => modOnly(b) || final("x");
+  mediaReply = () => new Response(JSON.stringify({ data: [{ b64_json: PNG64 }] }));
+  const first: any = await generateImage(s.env, O, dev, "a cat");
+  mediaCalls = [];
+  const second: any = await generateImage(s.env, O, dev, "same cat, change only the background to snow", first.asset_id);
+  assert.equal(second.ok, true); assert.match(mediaCalls[0].url, /\/images\/edits$/);
+  assert.ok(mediaCalls[0].init.body instanceof FormData);
+  const other: any = await generateImage(s.env, O, "99999999-2222-3333-4444-555555555555", "x", first.asset_id);
+  assert.equal(other.code, "asset_not_found", "another device cannot use my asset");
+});
+
+test("media: missing key -> media_key_missing, nothing sent anywhere", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k" }); mediaCalls = []; claudeCalls = [];
+  const r: any = await generateImage(s.env, O, dev, "a tree");
+  assert.equal(r.code, "media_key_missing"); assert.equal(mediaCalls.length, 0); assert.equal(claudeCalls.length, 0);
+  assert.equal((await prepareVideo(s.env, O, dev, "a tree")).ok, false);
+});
+
+test("media: 429 is retried once with backoff, then reported; nothing is counted", async () => {
+  const s = setup(true, MEDIA); mediaCalls = []; verdict = () => true; claudeReply = (b) => modOnly(b) || final("x");
+  mediaReply = () => new Response('{"error":"busy"}', { status: 429 });
+  const r: any = await generateImage(s.env, O, dev, "a lighthouse");
+  assert.equal(r.code, "media_rate_limited"); assert.equal(mediaCalls.length, 2);
+  assert.equal((await mediaUsage(s.env, dev)).images_left, 20);
+});
+
+test("media: guard blocks before the provider; output that fails the check is discarded", async () => {
+  const s = setup(true, MEDIA); mediaCalls = []; claudeCalls = []; verdict = () => true; claudeReply = (b) => modOnly(b) || final("x");
+  const a: any = await generateImage(s.env, O, dev, "naked person");
+  assert.equal(a.code, "media_rejected"); assert.equal(mediaCalls.length, 0); assert.equal(claudeCalls.length, 0);
+  // התוצר עצמו נכשל בבדיקה
+  let n = 0; verdict = () => ++n === 1;
+  mediaReply = () => new Response(JSON.stringify({ data: [{ b64_json: PNG64 }] }));
+  const b: any = await generateImage(s.env, O, dev, "a portrait");
+  assert.equal(b.code, "media_rejected");
+  assert.equal([...s.kv.keys()].some((k) => k.startsWith("file:")), false, "rejected output is not stored");
+  assert.equal((await mediaUsage(s.env, dev)).images_left, 20);
+  // המסווג לא זמין -> נכשלים סגור
+  claudeReply = () => new Response("down", { status: 503 }); mediaCalls = [];
+  assert.equal(((await generateImage(s.env, O, dev, "a dog")) as any).code, "moderation_unavailable"); assert.equal(mediaCalls.length, 0);
+});
+
+test("media: quota is checked before the provider is called", async () => {
+  const s = setup(true, { ...MEDIA, MEDIA_MAX_DAILY_JOBS: "1" }); verdict = () => true; claudeReply = (b) => modOnly(b) || final("x");
+  mediaReply = () => new Response(JSON.stringify({ data: [{ b64_json: PNG64 }] }));
+  assert.equal(((await generateImage(s.env, O, dev, "one")) as any).ok, true);
+  mediaCalls = [];
+  assert.equal(((await generateImage(s.env, O, dev, "two")) as any).code, "quota_exceeded"); assert.equal(mediaCalls.length, 0);
+});
+
+test("media: no database -> db_not_connected (no silent unlimited mode)", async () => {
+  const s = setup(true, { ...MEDIA, MAMI_DB: undefined }); verdict = () => true; claudeReply = (b) => modOnly(b) || final("x"); mediaCalls = [];
+  assert.equal(((await generateImage(s.env, O, dev, "x")) as any).code, "db_not_connected"); assert.equal(mediaCalls.length, 0);
+});
+
+test("media: video waits for approval, then runs async, is downloaded, and is limited", async () => {
+  const s = setup(true, { ...MEDIA, MEDIA_MAX_DAILY_VIDEOS: "2", MEDIA_MAX_CONCURRENT: "1" }); verdict = () => true;
+  claudeReply = (b) => modOnly(b) || final("x"); mediaCalls = [];
+  const p: any = await prepareVideo(s.env, O, dev, "waves at sunset");
+  assert.equal(p.ok, true); assert.equal(mediaCalls.length, 0, "nothing sent before approval");
+  let state = "in_progress";
+  mediaReply = (u) => {
+    if (u.endsWith("/videos/generations")) return new Response(JSON.stringify({ request_id: "prov1" }));
+    if (u.endsWith("/videos/prov1")) return new Response(JSON.stringify({ status: state, video: { url: "https://media.test/out.mp4" } }));
+    if (u.endsWith("/out.mp4")) return new Response(new Uint8Array(2048));
+    return new Response("?", { status: 404 });
+  };
+  const st = await s.call("/media/video/start", { id: p.job_id });
+  assert.equal(st.ok, true);
+  assert.equal((await s.call("/media/video/start", { id: p.job_id })).code, "job_already_started");
+  assert.equal((await s.call("/media/job?id=" + p.job_id)).status, "running");
+  // עוד סרטון בזמן שאחד רץ: במקביל מקסימום 1
+  const p2: any = await prepareVideo(s.env, O, dev, "rain");
+  assert.equal((await s.call("/media/video/start", { id: p2.job_id })).code, "media_busy");
+  state = "done";
+  const done = await s.call("/media/job?id=" + p.job_id);
+  assert.equal(done.status, "done"); assert.match(done.url, /\/f\/[a-z0-9]{20}\/video\.mp4$/);
+  const v = await s.raw(new URL(done.url).pathname); assert.equal(v.headers.get("content-type"), "video/mp4");
+  assert.equal((await s.call("/media/video/start", { id: p2.job_id })).ok, true);
+  state = "done"; await s.call("/media/job?id=" + p2.job_id);
+  const p3: any = await prepareVideo(s.env, O, dev, "snow");
+  assert.equal(p3.code, "quota_exceeded", "no approval card when the quota is gone");
+});
+
+test("media: agent shows the image in the chat and prepares video with an approval action", async () => {
+  const s = setup(true, MEDIA); verdict = () => true;
+  mediaReply = () => new Response(JSON.stringify({ data: [{ b64_json: PNG64 }] }));
+  let step = 0;
+  claudeReply = (b) => modOnly(b) || (step++ === 0
+    ? msg([{ type: "tool_use", id: "i", name: "generate_image", input: { prompt: "a sunflower" } }], "tool_use")
+    : final("הנה התמונה"));
+  const r = await s.call("/agent/chat", agentBody("תעשי לי תמונה של חמנייה"));
+  const say = JSON.parse(r.text).say;
+  assert.match(say, /תמונה: תמונה \(מזהה [a-z0-9]{20}\)\nhttps:\/\/s\/f\/[a-z0-9]{20}\/image\.png/);
 });
