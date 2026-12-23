@@ -165,7 +165,6 @@ fun colorFromName(n: String): Long = when (n.trim().lowercase()) {
 
 // אין קיצורים מוכנים מראש: הכול דרך הצ'אט, וקיצור נוצר רק כשהמשתמש מבקש.
 fun defaultButtons(): List<MacroButton> = emptyList()
-)
 
 fun loadButtons(p: SharedPreferences): List<MacroButton> {
     if (!p.contains("buttons")) return defaultButtons()
