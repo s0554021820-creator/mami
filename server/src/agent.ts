@@ -48,7 +48,8 @@ const RULES = `
 function tools(webFetch: boolean, webSearch: boolean): any[] {
   const t: any[] = [];
   if (webSearch) t.push({ type: "web_search_20250305", name: "web_search", max_uses: 6,
-    user_location: { type: "approximate", country: "IL", timezone: "Asia/Jerusalem" } });
+    // בלי country: ה-API דוחה את IL ("Country code IL is not supported") ומפיל את כל הכלי. אזור זמן בלבד.
+    user_location: { type: "approximate", timezone: "Asia/Jerusalem" } });
   if (webFetch) t.push({ type: "web_fetch_20250910", name: "web_fetch", max_uses: 6, max_content_tokens: 30000 });
   t.push(
     { name: "make_page", description: "יוצר דף HTML אינטראקטיבי (משחקון/דף נחיתה) ומחזיר קישור.",

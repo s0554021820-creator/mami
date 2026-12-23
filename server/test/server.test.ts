@@ -257,6 +257,8 @@ test("agent: web fetch not enabled -> continues without it and says so; video no
   assert.equal(r.ok, true);
   assert.ok(r.notices.some((x: string) => x.includes("web_fetch_disabled")));
   assert.ok(!claudeCalls.at(-1).tools.some((t: any) => t.name === "web_fetch"));
+  const ws = claudeCalls[0].tools.find((t: any) => t.name === "web_search");
+  assert.equal(ws.user_location.country, undefined, "IL is rejected by the API");
   assert.match(claudeCalls.at(-1).messages[2].content[0].content, /video_key_missing/);
   assert.match(JSON.parse(r.text).say, /סטטוס:/);
 });
