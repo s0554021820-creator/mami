@@ -2,7 +2,11 @@ import { Env } from "./env";
 import { json, text, cors, readJson } from "./http";
 import { checkAppToken, checkQueryToken, deviceId } from "./auth";
 import { chat, selfTest, ChatRequest } from "./ai";
-import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, checkQuotas, housekeeping, chatForDevice } from "./store";
+import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, checkQuotas, housekeeping, chatForDevice, usageFor, allowRate } from "./store";
+import { agentChat, AgentRequest } from "./agent";
+import { servePublic } from "./files";
+import { deleteDeviceData } from "./store";
+import { startVideo, jobStatus } from "./media";
 import {
   hasDb, memoryList, memorySet, memoryDelete,
   listsAll, listCreate, listRename, listDelete,
@@ -58,12 +62,60 @@ export default {
       return await setTelegramWebhook(env, url.origin);
     }
 
+    // מדיניות פרטיות ותנאי שימוש: ציבורי, מקור אחד (המסמך במאגר), כדי שהשרת והאפליקציה יפנו לאותו טקסט.
+    if ((path === "/privacy" || path === "/terms") && req.method === "GET") {
+      const doc = path === "/privacy" ? "PRIVACY_POLICY.md" : "TERMS_OF_USE.md";
+      return Response.redirect("https://github.com/s0554021820-creator/mami/blob/main/docs/legal/" + doc, 302);
+    }
+
+    // דפים וקבצים שמאמי יצרה: ציבוריים לפי קישור, בלי טוקן.
+    {
+      const pub = await servePublic(env, req, path, req.headers.get("CF-Connecting-IP") || "0");
+      if (pub) return pub;
+    }
+
     // כל השאר דורש מפתח אפליקציה (אם הוגדר)
     if (!checkAppToken(req, env)) {
       return json(env, { ok: false, error: "unauthorized" }, 401);
     }
 
     // --- פרוקסי AI ---
+    if (path === "/agent/chat" && req.method === "POST") {
+      const dev = deviceId(req);
+      const ip = req.headers.get("CF-Connecting-IP") || "0";
+      const q = await checkQuotas(env, dev || "", ip, ctx);
+      if (q !== "ok") return json(env, { ok: false, code: q === "total" ? "daily_budget" : "rate_limited",
+        error: q === "total" ? "המכסה היומית של השירות נגמרה" : "המכסה היומית שלך נגמרה" }, 429);
+      const body = await readJson<AgentRequest>(req);
+      if (!body) return json(env, { ok: false, code: "bad_json", error: "גוף הבקשה אינו JSON" }, 400);
+      const r = await agentChat(env, body, dev || "anon", new URL(req.url).origin);
+      return json(env, r, r.ok ? 200 : 502);
+    }
+
+    // --- מדיה: וידאו מתחיל רק אחרי כרטיס אישור באפליקציה; התקדמות לפי job ---
+    if (path === "/media/video/start" && req.method === "POST") {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      const b = await readJson<{ id?: string }>(req);
+      const r = await startVideo(env, url.origin, dev, String(b?.id || ""));
+      return json(env, r, r.ok ? 200 : (r.code === "quota_exceeded" || r.code === "media_busy" ? 429 : r.code === "job_not_found" ? 404 : 502));
+    }
+    if (path === "/media/job" && req.method === "GET") {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      return json(env, await jobStatus(env, url.origin, dev, url.searchParams.get("id") || ""));
+    }
+    if (path === "/data/delete" && req.method === "POST") {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      const r = await deleteDeviceData(env, dev);
+      const ok = r.db !== "db_error" && r.storage !== "storage_error";
+      return json(env, { ok, codes: r }, ok ? 200 : 502);
+    }
+    if (path === "/usage" && req.method === "GET") {
+      return json(env, await usageFor(env, deviceId(req) || "anon"));
+    }
+
     if (path === "/ai/chat" && req.method === "POST") {
       const body = await readJson<ChatRequest>(req);
       if (!body) return json(env, { ok: false, error: "bad json" }, 400);

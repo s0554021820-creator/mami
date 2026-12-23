@@ -18,6 +18,14 @@ import java.net.URL
 // (התקנה שקטה לגמרי, בלי שום לחיצה, אפשרית רק דרך חנות או הרשאת בעלים - לכן
 //  אנדרואיד עדיין מבקש אישור "התקן" פעם אחת; הורדת העדכון עצמה אוטומטית.)
 object Updater {
+    fun installedFromPlay(ctx: Context): Boolean = try {
+        val pm = ctx.packageManager
+        val src = if (android.os.Build.VERSION.SDK_INT >= 30)
+            pm.getInstallSourceInfo(ctx.packageName).installingPackageName
+        else @Suppress("DEPRECATION") pm.getInstallerPackageName(ctx.packageName)
+        src == "com.android.vending"
+    } catch (e: Exception) { false }
+
     private const val API =
         "https://api.github.com/repos/s0554021820-creator/mami/releases/tags/latest"
     private const val CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000 // פעם ב-6 שעות
@@ -32,6 +40,8 @@ object Updater {
         if (!force && now - last < CHECK_INTERVAL_MS) return
         // לא קופצים מעל מסך הפתיחה בהפעלה הראשונה, וגם לא בבנייה מקומית/בדיקה (מספר בנייה 0).
         if (!force && (!prefs.getBoolean("onboarded", false) || BuildConfig.BUILD_NUMBER == 0)) return
+        // הותקן מ-Google Play: העדכונים מגיעים רק משם (מדיניות Play אוסרת עדכון עצמי מחוץ לחנות).
+        if (installedFromPlay(activity)) return
         Thread {
             val info = fetchLatest() ?: return@Thread
             prefs.edit().putLong("last_update_check", now).apply()

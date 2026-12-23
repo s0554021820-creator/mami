@@ -27,6 +27,21 @@ export interface Env {
   GROQ_API_KEY?: string;
   GEMINI_API_KEY?: string;
   CLAUDE_API_KEY?: string;
+  AGENT_MODEL?: string;   // המודל של הסוכן (ברירת מחדל claude-sonnet-5-6)
+  MODERATION_MODEL?: string; // מסווג הבטיחות למדיה (ברירת מחדל claude-haiku-5-5)
+  // יצירת מדיה (תמונה/וידאו), ספק תואם OpenAI. המפתח רק כסוד שרת.
+  MEDIA_API_KEY?: string;
+  MEDIA_BASE_URL?: string;        // למשל https://api.example.com/v1
+  MEDIA_IMAGE_MODEL?: string;     // בלי ערך: אין תמונות
+  MEDIA_VIDEO_MODEL?: string;     // בלי ערך: אין וידאו
+  MEDIA_VIDEO_PATH?: string;      // ברירת מחדל /videos/generations
+  MEDIA_VIDEO_POLL_PATH?: string; // ברירת מחדל /videos/{id}
+  MEDIA_RESPONSE_FORMAT?: string; // b64_json (ברירת מחדל) | url | none
+  MEDIA_MAX_DAILY_JOBS?: string;  // תמונות ליום לכל מכשיר (20)
+  MEDIA_MAX_DAILY_VIDEOS?: string;// סרטונים ליום לכל מכשיר (3)
+  MEDIA_MAX_CONCURRENT?: string;  // עבודות במקביל לכל מכשיר (2)
+  MEDIA_GLOBAL_DAILY_IMAGES?: string;
+  MEDIA_GLOBAL_DAILY_VIDEOS?: string;
   NVIDIA_API_KEY?: string;
 
   // טלגרם (שלב webhook)

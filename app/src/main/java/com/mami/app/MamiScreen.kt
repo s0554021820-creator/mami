@@ -161,7 +161,7 @@ fun isBackground(a: MamiAction): Boolean =
 // פעולות "מחקר" (קריאה/חישוב בלבד, בלי תופעות לוואי): מריצות ומחזירות טקסט.
 // זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
-fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
+fun isResearchAction(a: MamiAction): Boolean = !Hitl.isWriteHttp(a) && a.type in setOf(
     "search", "read_url", "read_article", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
     "youtube_summary", "youtube_latest", "news", "tiktok",
     "shabbat_times", "zmanim", "jewish_holidays", "hebrew_convert",
@@ -535,6 +535,7 @@ fun MamiScreen() {
     var showSettings by remember { mutableStateOf(false) }
     // הקטגוריה שנבחרה במסך ההגדרות (null = מסך רשימת הקטגוריות). כל קטגוריה נפתחת כ"דף".
     var settingsCat by remember { mutableStateOf<String?>(null) }
+    val showAllApprovals = remember { mutableStateOf(false) }
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var showLog by remember { mutableStateOf(false) }
@@ -837,6 +838,19 @@ fun MamiScreen() {
     }
 
     fun runOne(a: MamiAction) {
+        // סרטון: מגיעים לכאן רק אחרי "אישור" בכרטיס. השרת שומר מכסה ושולח לספק.
+        if (a.type == "generate_video") { MediaJobs.start(prefs, a.query) { addMsg(false, it) }; return }
+        // קריאת API שכותבת (POST/PUT/DELETE...): רצה רק אחרי כרטיס אישור, ומחזירה את התוצאה.
+        if (Hitl.isWriteHttp(a)) {
+            status = "שולחת..."
+            Thread {
+                val u = a.url.ifBlank { a.query }
+                val out = try { httpRequest(u, a.app, a.text, connectorAuthForUrl(u, loadSkills(prefs), prefs)) }
+                    catch (e: Exception) { "שגיאה (http_failed): " + (e.message ?: "") }
+                mainHandler.post { status = ""; addMsg(false, out.take(3000)) }
+            }.start()
+            return
+        }
         // חיבור טלגרם: מייצר קוד חד-פעמי מול השרת ומציג למשתמש מה לעשות.
         if (a.type == "telegram_link") {
             status = "מכינה קוד חיבור..."
@@ -1077,6 +1091,8 @@ fun MamiScreen() {
     }
 
     fun autoApproved(a: MamiAction, preAuth: Boolean = false): Boolean {
+        // גבול קשיח מעל כל מתג: שליחה החוצה ושליטה במסך תמיד עוברות כרטיס אישור.
+        if (Hitl.mustApprove(a)) return false
         if (a.type == "device_setting") {
             // גבול קשיח: הגדרות כספים/אבטחה - לעולם לא בשקט, תמיד אישור מפורש.
             if (SettingsPolicy.isSensitiveSetting(a.query + " " + a.app + " " + a.text)) return false
@@ -1683,7 +1699,7 @@ fun MamiScreen() {
                                     extras.add(
                                         "פתחתי מעקב ✅ " + (note.ifBlank { target }) + " — " + desc + ". " +
                                         "אני אבדוק את זה כל כמה דקות בענן, גם כשהטלפון כבוי, " +
-                                        (if (linked) "ואודיע לך בטלגרם ברגע שזה קורה. " else "וכדי שאוכל להודיע לך גם כשהאפליקציה סגורה — כדאי לחבר טלגרם בהגדרות. ") +
+                                        (if (linked) "ואודיע לך בטלגרם ברגע שזה קורה. " else "וכדי שאוכל להודיע לך גם כשהאפליקציה סגורה, אפשר לכתוב \"תחברי את טלגרם\". ") +
                                         "כשזה יקרה אכין לך את הצעד הבא, והקנייה/הפעולה תישאר באישור שלך."
                                     )
                                 } else extras.add("לא הצלחתי לפתוח את המעקב: " + msg)
@@ -1787,7 +1803,7 @@ fun MamiScreen() {
                             it.url.isNotBlank() && act.query.isNotBlank() && it.title.contains(act.query.trim(), ignoreCase = true)
                         }
                         if (sk == null) {
-                            extras.add("לא מצאתי מחבר בשם \"" + act.query + "\". אפשר להוסיף אותו בהגדרות ← סקילים.")
+                            extras.add("לא מצאתי מחבר בשם \"" + act.query + "\". אפשר לכתוב \"תחברי את " + act.query + "\" ואדריך אותך.")
                         } else {
                             val resp = callSkillEndpoint(sk.url, act.text.ifBlank { ask }, 6000, sk.auth)
                             if (resp == null) {
@@ -3023,7 +3039,7 @@ fun MamiScreen() {
                                 status = ""
                                 val hint = buildString {
                                     append("אין לי כרגע חומר לסכם. ")
-                                    if (useMail) append("למייל צריך להתחבר לגוגל בהגדרות. ")
+                                    if (useMail) append("למייל צריך לחבר את גוגל: אפשר לכתוב \"תחברי את גוגל\". ")
                                     if (useWa || useNotifs) append("להודעות/התראות צריך הרשאת גישה להתראות. ")
                                     if (useScreen) append("לסיכום מסך צריך הרשאת נגישות.")
                                 }
@@ -3977,12 +3993,13 @@ fun MamiScreen() {
                         while (true) {
                             val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
                             val goals = withContext(Dispatchers.IO) { serverGoalList(u, t, d) }
-                            if (goals != null) pendingApprovals = goals.filter { it.optString("status") == "needs_approval" }
+                            if (goals != null) pendingApprovals = goals.filter { it.optString("status") == "needs_approval" || it.optString("status") == "handoff" }
                             delay(45_000)
                         }
                     }
                     // לכל היותר שני כרטיסים, כדי שהצ'אט ושורת ההקלדה תמיד יישארו על המסך.
-                    for (g in pendingApprovals.take(2)) {
+                    for (g in if (showAllApprovals.value) pendingApprovals else pendingApprovals.take(2)) {
+                        val handoff = g.optString("status") == "handoff"
                         val gid = g.optString("id")
                         Column(
                             modifier = Modifier
@@ -3993,7 +4010,7 @@ fun MamiScreen() {
                                 .border(1.dp, AccentColor.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
                                 .padding(14.dp)
                         ) {
-                            Text("משימה ממתינה לאישורך", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (handoff) "אושר · נשאר לך להשלים" else "ממתין לאישור", color = AccentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(g.optString("title"), color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             val ap = g.optString("approval")
                             if (ap.isNotBlank()) Text(ap, color = SubColor, fontSize = 12.sp)
@@ -4004,16 +4021,16 @@ fun MamiScreen() {
                                         val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
                                         pendingApprovals = pendingApprovals.filter { it.optString("id") != gid }
                                         Thread {
-                                            val ok = serverGoalApprove(u, t, d, gid)
+                                            val ok = if (handoff) serverGoalDone(u, t, d, gid) else serverGoalApprove(u, t, d, gid)
                                             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                                addMsg(false, if (ok) "אישרת את המשימה \"" + g.optString("title") + "\". המצב המעודכן מופיע בהגדרות, תחת משימות."
+                                                addMsg(false, if (ok) (if (handoff) "סגרתי את המשימה \"" + g.optString("title") + "\"." else "אישרת את המשימה \"" + g.optString("title") + "\". אעדכן כאן כשיהיה שינוי.")
                                                     else "האישור לא נשלח. כדאי לבדוק את החיבור ולנסות שוב.")
                                                 approvalRefresh++
                                             }
                                         }.start()
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
-                                ) { Text("אשר") }
+                                ) { Text(if (handoff) "השלמתי" else "אישור") }
                                 Spacer(Modifier.width(8.dp))
                                 TextButton(onClick = {
                                     val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
@@ -4025,13 +4042,13 @@ fun MamiScreen() {
                                             approvalRefresh++
                                         }
                                     }.start()
-                                }) { Text("בטל", color = SubColor) }
+                                }) { Text("ביטול", color = SubColor) }
                             }
                         }
                     }
 
-                    if (pendingApprovals.size > 2) TextButton(onClick = { showSettings = true }) {
-                        Text("ועוד " + (pendingApprovals.size - 2) + " משימות ממתינות בהגדרות", color = AccentColor, fontSize = 13.sp)
+                    if (pendingApprovals.size > 2 && !showAllApprovals.value) TextButton(onClick = { showAllApprovals.value = true }) {
+                        Text("ועוד " + (pendingApprovals.size - 2), color = AccentColor, fontSize = 13.sp)
                     }
 
                     if (speedyTasks.isNotEmpty()) {
@@ -4211,6 +4228,7 @@ fun MamiScreen() {
                                     val prevUser = messages.subList(0, idx).lastOrNull { it.fromUser }?.text
                                     if (m.mapQuery.isNotBlank()) MapCard(m.mapQuery)
                                     if (m.imageUrl.isNotBlank()) NetworkImageCard(m.imageUrl) { browserUrl = it }
+                                    else if (!m.fromUser) mediaImageUrl(m.text)?.let { u -> NetworkImageCard(u) { browserUrl = it } }
                                     if (m.weather.isNotBlank()) WeatherCard(m.weather)
                                     if (m.text.isNotBlank()) AssistantText(
                                         text = m.text,
@@ -4270,7 +4288,8 @@ fun MamiScreen() {
                                         onYes = {
                                             val l = pending
                                             pending = emptyList()
-                                            execute(l)
+                                            if (ConsentKind.missing(prefs, l).isNotEmpty()) ConsentUi.plan.value = l
+                                            else execute(l)
                                         },
                                         onNo = {
                                             pending = emptyList()
@@ -4306,7 +4325,8 @@ fun MamiScreen() {
                         }
                     }
 
-                    ButtonsRow(
+                    // קיצורים מופיעים רק אם המשתמש יצר כאלה ("צרי לי כפתור ש..."). אין שורת ברירת מחדל.
+                    if (buttons.isNotEmpty()) ButtonsRow(
                         buttons = buttons,
                         onPress = { b -> sendUserText(b.command, false) },
                         onEdit = { b ->
@@ -4502,1493 +4522,27 @@ fun MamiScreen() {
         }
 
         if (showSettings && !inPip) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(BgColor)
-                    .clickable(enabled = false) { }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (settingsCat == null) {
-                        CloseIcon(
-                            color = TextColor,
-                            modifier = Modifier.padding(12.dp).clickable { showSettings = false }
-                        )
-                        Text("הגדרות", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            CompactSettings(
+                prefs = prefs,
+                facts = facts,
+                onFactsChange = { facts = it; saveFacts(dataPrefs, it); syncFactsToCloud(it) },
+                convCount = convs.size,
+                onClearHistory = { convs = emptyList(); saveConvs(dataPrefs, emptyList()); newChat() },
+                wakeEnabled = wakeEnabled,
+                onWakeChange = { on ->
+                    if (on) {
+                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            wakeEnabled = true; prefs.edit().putBoolean("wake_enabled", true).apply(); startWakeWord(context)
+                        } else wakeMicLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     } else {
-                        Text(
-                            "›",
-                            color = TextColor,
-                            fontSize = 26.sp,
-                            modifier = Modifier.clickable { settingsCat = null }.padding(12.dp)
-                        )
-                        Text(settingsCat ?: "", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp)
-                ) {
-                    SettingsFolder("חשבון ובינה מלאכותית", settingsCat, { settingsCat = it }) {
-
-                    SectionTitle("חשבון")
-                    if (accountEmail.isBlank()) {
-                        Text("מחובר כאורח. כניסה עם מייל שומרת היסטוריה, זיכרון, כפתורים וסקילים נפרדים לכל חשבון, וגיבוי אוטומטי לתיקיית Documents/Mami.", color = TextColor, fontSize = 13.sp)
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = emailInput,
-                            onValueChange = { emailInput = it },
-                            label = { Text("המייל שלך") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
-                            val m = emailInput.trim().lowercase()
-                            if (m.contains("@") && m.contains(".")) {
-                                prefs.edit().putString("account_email", m).apply()
-                                accountEmail = m
-                                emailInput = ""
-                                newChat()
-                                if (!hasAllFiles()) askAllFiles(context)
-                            }
-                        }) { Text("כניסה") }
-                        Text("אימות בקוד במייל והתחברות עם גוגל דורשים שרת, ויתווספו כשנחבר אותו.", fontSize = 12.sp, color = SubColor)
-                    } else {
-                        Text(accountEmail, color = TextColor, fontSize = 14.sp)
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
-                            autoBackup()
-                            prefs.edit().putString("account_email", "").apply()
-                            accountEmail = ""
-                            newChat()
-                        }) { Text("התנתק") }
-                    }
-
-                    SectionTitle("מצב סוכן")
-                    SettingsSwitch("מצב סוכן רב-שלבי", agentMode) {
-                        agentMode = it
-                        prefs.edit().putBoolean("agent_mode", it).apply()
-                    }
-                    Spacer(Modifier.height(8.dp))
-
-                    // ============ מעקבים בענן ============
-                    SectionTitle("מעקבים בענן")
-                    Text(
-                        "מאמי עוקבת אחרי אתרים בענן — ימים שלמים, גם כשהטלפון כבוי — ומודיעה בטלגרם " +
-                        "כשמחיר יורד, מכירה נפתחת או מוצר חוזר למלאי. כדי לפתוח מעקב פשוט תגידי לי בצ'אט. " +
-                        "הקנייה עצמה תמיד נשארת באישור שלך.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    var watchItems by remember { mutableStateOf<List<Triple<String, String, String>>?>(null) }
-                    var watchFailed by remember { mutableStateOf(false) }
-                    var watchesTick by remember { mutableStateOf(0) }
-                    LaunchedEffect(watchesTick) {
-                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
-                        Thread {
-                            val items = serverWatchIdsOrNull(u, t, d)
-                            android.os.Handler(android.os.Looper.getMainLooper()).post { watchItems = items; watchFailed = items == null }
-                        }.start()
-                    }
-                    when (val wi = watchItems) {
-                        null -> Text(if (watchFailed) "לא הצלחתי לטעון את המעקבים. כדאי לבדוק את החיבור." else "טוען מעקבים...", color = SubColor, fontSize = 12.sp)
-                        else -> if (wi.isEmpty()) {
-                            Text(
-                                "אין מעקבים פעילים. תגידי לי למשל: \"תעקבי אחרי הדף הזה, וכשהמחיר יורד ל-200 תודיעי לי\".",
-                                color = SubColor, fontSize = 12.sp
-                            )
-                        } else {
-                            for (w in wi) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    val kindHeb = when (w.third) {
-                                        "price" -> "מחיר"
-                                        "gone" -> "חזרה למלאי"
-                                        else -> "טקסט"
-                                    }
-                                    Text(
-                                        w.second + "  ·  " + kindHeb,
-                                        color = TextColor, fontSize = 13.sp,
-                                        modifier = Modifier.weight(1f).padding(vertical = 4.dp)
-                                    )
-                                    TextButton(onClick = {
-                                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
-                                        Thread {
-                                            serverWatchRemove(u, t, d, w.first)
-                                            android.os.Handler(android.os.Looper.getMainLooper()).post { watchesTick++ }
-                                        }.start()
-                                    }) { Text("הסר", color = AccentColor) }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-
-                    TextButton(onClick = { watchItems = null; watchFailed = false; watchesTick++ }) { Text("רענון המעקבים") }
-
-                    // ============ משימות (TaskEngine) ============
-                    SectionTitle("משימות")
-                    Text(
-                        "משימות רב-שלביות שמאמי מבצעת עד הסוף בענן. פעולה כספית/חיצונית עוצרת " +
-                        "כאן לאישורך לפני שהיא קורית.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    var goalItems by remember { mutableStateOf<List<org.json.JSONObject>?>(null) }
-                    var goalsFailed by remember { mutableStateOf(false) }
-                    var goalsTick by remember { mutableStateOf(0) }
-                    LaunchedEffect(goalsTick) {
-                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
-                        Thread {
-                            val items = serverGoalList(u, t, d)
-                            android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = items; goalsFailed = items == null }
-                        }.start()
-                    }
-                    when (val gi = goalItems) {
-                        null -> Text(if (goalsFailed) "לא הצלחתי לטעון את המשימות. כדאי לבדוק את החיבור." else "טוען...", color = SubColor, fontSize = 12.sp)
-                        else -> if (gi.isEmpty()) {
-                            Text("אין משימות פעילות. תגידי לי משימה רב-שלבית ואני אתחיל.", color = SubColor, fontSize = 12.sp)
-                        } else {
-                            for (g in gi.take(30)) {
-                                val id = g.optString("id")
-                                val status = g.optString("status")
-                                val statusHe = when (status) {
-                                    "needs_approval" -> "ממתינה לאישורך"
-                                    "running", "queued" -> "רצה"
-                                    "waiting" -> "ממתינה"
-                                    "handoff" -> "אושרה, נשאר לך להשלים"
-                                    "completed" -> "הושלמה ✓"
-                                    "failed" -> "נכשלה"
-                                    "cancelled" -> "בוטלה"
-                                    else -> status
-                                }
-                                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                    Text(g.optString("title"), color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Text(statusHe, color = SubColor, fontSize = 11.sp)
-                                    val approval = g.optString("approval")
-                                    if ((status == "needs_approval" || status == "handoff") && approval.isNotBlank())
-                                        Text(approval, color = AccentColor, fontSize = 12.sp)
-                                    Row {
-                                        if (status == "handoff") {
-                                            TextButton(onClick = {
-                                                val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
-                                                Thread {
-                                                    serverGoalDone(u, t, d, id)
-                                                    android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = null; goalsTick++ }
-                                                }.start()
-                                            }) { Text("השלמתי", color = AccentColor, fontWeight = FontWeight.SemiBold) }
-                                        }
-                                        if (status == "needs_approval") {
-                                            TextButton(onClick = {
-                                                val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
-                                                Thread {
-                                                    serverGoalApprove(u, t, d, id)
-                                                    android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = null; goalsTick++ }
-                                                }.start()
-                                            }) { Text("אשר", color = AccentColor, fontWeight = FontWeight.SemiBold) }
-                                        }
-                                        if (status != "completed" && status != "cancelled" && status != "failed") {
-                                            TextButton(onClick = {
-                                                val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
-                                                Thread {
-                                                    serverGoalCancel(u, t, d, id)
-                                                    android.os.Handler(android.os.Looper.getMainLooper()).post { goalItems = null; goalsTick++ }
-                                                }.start()
-                                            }) { Text("בטל", color = SubColor) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    TextButton(onClick = { goalItems = null; goalsFailed = false; goalsTick++ }) { Text("רענון המשימות") }
-                    Spacer(Modifier.height(8.dp))
-
-                    // ============ שובל ביקורת: "מה מאמי עשתה בשבילי" ============
-                    SectionTitle("מה מאמי עשתה בשבילי")
-                    Text(
-                        "יומן שקוף של כל פעולה שמאמי ביצעה או ניסתה בענן (מעקבים, בדיקות ועוד) — " +
-                        "בלי שום סוד. אפשר למחוק את ההיסטוריה בכל רגע.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    var auditItems by remember { mutableStateOf<List<org.json.JSONObject>?>(null) }
-                    var auditFailed by remember { mutableStateOf(false) }
-                    var auditTick by remember { mutableStateOf(0) }
-                    LaunchedEffect(auditTick) {
-                        val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
-                        Thread {
-                            val items = serverAuditList(u, t, d, 50)
-                            android.os.Handler(android.os.Looper.getMainLooper()).post { auditItems = items; auditFailed = items == null }
-                        }.start()
-                    }
-                    when (val ai = auditItems) {
-                        null -> Text(if (auditFailed) "לא הצלחתי לטעון את היומן. כדאי לבדוק את החיבור." else "טוען...", color = SubColor, fontSize = 12.sp)
-                        else -> if (ai.isEmpty()) {
-                            Text("אין עדיין פעולות ביומן.", color = SubColor, fontSize = 12.sp)
-                        } else {
-                            val fmt = remember { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale("he")) }
-                            for (e in ai.take(40)) {
-                                val ts = e.optLong("ts", 0L)
-                                val op = e.optString("op")
-                                val opHe = when (op) {
-                                    "watch.register" -> "פתחתי מעקב"
-                                    "watch.hit" -> "מעקב הופעל"
-                                    else -> op.ifBlank { e.optString("connector") }
-                                }
-                                val detail = e.optString("detail")
-                                val status = e.optString("status")
-                                val mark = when (status) {
-                                    "success" -> "✓"
-                                    "failed" -> "✗"
-                                    "awaiting_approval", "handoff" -> "⏳"
-                                    "denied" -> "⛔"
-                                    else -> "•"
-                                }
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                                    Text(mark + " ", color = AccentColor, fontSize = 13.sp)
-                                    Column(Modifier.weight(1f)) {
-                                        Text(opHe + (if (detail.isNotBlank()) " — " + detail else ""), color = TextColor, fontSize = 13.sp)
-                                        if (ts > 0) Text(fmt.format(java.util.Date(ts)), color = SubColor, fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Row {
-                                TextButton(onClick = {
-                                    val u = effectiveServerUrl(prefs); val t = effectiveServerToken(prefs); val d = stableDeviceId(prefs)
-                                    Thread {
-                                        serverAuditClear(u, t, d)
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post { auditItems = null; auditTick++ }
-                                    }.start()
-                                }) { Text("נקה היסטוריה", color = AccentColor) }
-                            }
-                        }
-                    }
-                    TextButton(onClick = { auditItems = null; auditFailed = false; auditTick++ }) { Text("רענון היומן") }
-                    Spacer(Modifier.height(8.dp))
-
-                    SectionTitle("מחברים")
-                    Text(
-                        "חברי את החשבונות שלך ומאמי תוכל לפעול בהם ממש כמו המחברים של Claude — בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי ממאמי בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text("גוגל (דרייב · Gmail · יומן · אנשי קשר)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    var googleAccount by remember { mutableStateOf(googleSignedInAccount(context)) }
-                    val googleSignInLauncher = rememberLauncherForActivityResult(
-                        ActivityResultContracts.StartActivityForResult()
-                    ) { result ->
-                        googleAccount = googleAccountFromResult(result.data) ?: googleAccount
-                    }
-                    if (googleAccount != null) {
-                        Text("מחוברת עם: " + (googleAccount?.email ?: ""), color = TextColor, fontSize = 14.sp)
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
-                            googleSignOut(context)
-                            googleAccount = null
-                        }) { Text("התנתקות") }
-
-                        Spacer(Modifier.height(14.dp))
-                        Text("גיבוי ושחזור בענן", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(
-                            "ההגדרות, הכפתורים, מה שמאמי זוכרת והשיחות נשמרים בתיקייה פרטית ונסתרת בדרייב של חשבון הגוגל הזה - לא בשרת שלנו, ולא גלוי בדרייב הרגיל שלך. הגיבוי קורה אוטומטית ברקע, ואחרי התקנה מחדש (עם אותו חשבון גוגל מחובר) מאמי משחזרת לבד את ההיסטוריה והזיכרון. הכפתורים כאן הם לגיבוי/שחזור ידני מיידי.",
-                            color = SubColor,
-                            fontSize = 11.sp
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        if (cloudSyncBusy) {
-                            Text("עובד...", color = SubColor, fontSize = 13.sp)
-                        } else if (cloudSyncStatus.isNotBlank()) {
-                            Text(cloudSyncStatus, color = SubColor, fontSize = 12.sp)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = {
-                                val acc = googleAccount
-                                if (acc != null) {
-                                    cloudSyncBusy = true
-                                    cloudSyncStatus = ""
-                                    scope.launch {
-                                        val ok = withContext(Dispatchers.IO) {
-                                            val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
-                                            if (token == null) false
-                                            else driveAppDataSave(token, buildCloudBackup(prefs, dataPrefs))
-                                        }
-                                        cloudSyncBusy = false
-                                        cloudSyncStatus = if (ok) "הגיבוי נשמר בהצלחה" else "הגיבוי נכשל - בדקי חיבור לאינטרנט ונסי שוב"
-                                    }
-                                }
-                            }) { Text("גיבוי לענן") }
-                            OutlinedButton(onClick = {
-                                val acc = googleAccount
-                                if (acc != null) {
-                                    cloudSyncBusy = true
-                                    cloudSyncStatus = ""
-                                    scope.launch {
-                                        val json = withContext(Dispatchers.IO) {
-                                            val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
-                                            if (token == null) null else driveAppDataLoad(token)
-                                        }
-                                        val ok = json != null && restoreCloudBackup(prefs, dataPrefs, json)
-                                        cloudSyncBusy = false
-                                        cloudSyncStatus = if (ok) "השחזור הצליח - סגרי ופתחי מחדש את מאמי כדי לראות את הכל"
-                                            else "לא נמצא גיבוי קודם, או שהשחזור נכשל"
-                                    }
-                                }
-                            }) { Text("שחזור מהענן") }
-                        }
-                    } else {
-                        Text(
-                            "לחצי להתחבר עם חשבון הגוגל שלך. אחרי זה מאמי תוכל לקרוא ולכתוב ביומן, ב-Gmail, ב-Drive ובאנשי הקשר שלך — בדיוק כמו מחבר ב-Claude.",
-                            color = SubColor,
-                            fontSize = 11.sp
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
-                            googleSignInLauncher.launch(googleSignInIntent(context))
-                        }) { Text("התחברות לחשבון גוגל") }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    Text("GitHub", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "חברי את מאמי ל-GitHub והיא תוכל לנהל אותו כמו קלוד: לראות ריפוזיטוריז, לקרוא קבצים וקוד, קומיטים ו-issues, לחפש, לפתוח issue ולשמור/לעדכן קבצים (קומיט). צריך טוקן אישי: נכנסים ל-github.com/settings/tokens, יוצרים Personal Access Token עם הרשאת repo, ומדביקים כאן.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (savedGithubKey.isBlank()) "לא מחוברת ל-GitHub" else "מחוברת ✓ (טוקן שמור ומוצפן)",
-                        color = if (savedGithubKey.isBlank()) SubColor else AccentColor, fontSize = 12.sp
-                    )
-                    OutlinedTextField(
-                        value = githubKeyInput,
-                        onValueChange = { githubKeyInput = it },
-                        label = { Text("GitHub Personal Access Token") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
-                            val cleaned = githubKeyInput.trim()
-                            if (cleaned.isNotBlank()) {
-                                saveApiKey(prefs, cleaned, "github_token")
-                                savedGithubKey = cleaned
-                                githubKeyInput = ""
-                            }
-                        }) { Text("חבר את GitHub") }
-                        if (savedGithubKey.isNotBlank()) {
-                            OutlinedButton(onClick = {
-                                saveApiKey(prefs, "", "github_token")
-                                savedGithubKey = ""
-                            }) { Text("נתק") }
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    Text("טלגרם", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "חברי את מאמי לטלגרם כדי לשלוח ולקרוא הודעות דרך בוט. איך: פותחים בטלגרם את @BotFather, שולחים /newbot, בוחרים שם, ומעתיקים את הטוקן שמתקבל - ומדביקים כאן. הערה: בוט יכול לשלוח רק למי שכבר כתב לו /start, או לערוצים/קבוצות שהוא חבר בהם.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (savedTelegramKey.isBlank()) "לא מחוברת לטלגרם" else "מחוברת ✓ (טוקן שמור ומוצפן)",
-                        color = if (savedTelegramKey.isBlank()) SubColor else AccentColor, fontSize = 12.sp
-                    )
-                    OutlinedTextField(
-                        value = telegramKeyInput,
-                        onValueChange = { telegramKeyInput = it },
-                        label = { Text("Telegram Bot Token") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
-                            val cleaned = telegramKeyInput.trim()
-                            if (cleaned.isNotBlank()) {
-                                saveApiKey(prefs, cleaned, "telegram_token")
-                                savedTelegramKey = cleaned
-                                telegramKeyInput = ""
-                            }
-                        }) { Text("חבר את טלגרם") }
-                        if (savedTelegramKey.isNotBlank()) {
-                            OutlinedButton(onClick = {
-                                saveApiKey(prefs, "", "telegram_token")
-                                savedTelegramKey = ""
-                            }) { Text("נתק") }
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    Text("AI מובנה", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "מאמי מחוברת ל-AI מובנה מראש, בדיוק כמו Gemini — אין מה להגדיר. המפתחות שמורים ומוסתרים בשרת, והכול עובד אוטומטית מהרגע הראשון. אם השרת לא זמין לרגע, מאמי נופלת חזרה למנוע מקומי אם הגדרת מפתח משלך.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text("AI מובנה פעיל ✓", color = AccentColor, fontSize = 12.sp)
-
-                    }
-
-                    SettingsFolder("שפה", settingsCat, { settingsCat = it }) {
-
-                    var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "he").trim()) }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        MAMI_LANGS.forEach { opt ->
-                            val selected = opt.code == langSel
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) BubbleColor else SurfaceColor)
-                                    .clickable {
-                                        langSel = opt.code
-                                        prefs.edit().putString("mami_lang", opt.code).apply()
-                                        applyLang(prefs)
-                                        tts?.setLanguage(localeForLang(activeLangCode()))
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                            ) {
-                                Text(opt.label, color = TextColor, fontSize = 13.sp)
-                            }
-                        }
-                    }
-
-                    }
-
-                    SettingsFolder("פעולות ואבטחה", settingsCat, { settingsCat = it }) {
-
-                    SectionTitle("אילו פעולות יתבצעו בלי לשאול אותך")
-                    for (k in approvalItems) {
-                        SettingsSwitch(k.second, autoState[k.first] ?: false) {
-                            autoState[k.first] = it
-                            prefs.edit().putBoolean("auto_" + k.first, it).apply()
-                        }
-                    }
-                    SettingsSwitch("התקשרות ישירה בלי מסך חיוג (דורש הרשאה)", directCall) {
-                        directCall = it
-                        Direct.call = it
-                        prefs.edit().putBoolean("auto_call_direct", it).apply()
-                    }
-                    SettingsSwitch("שליחת SMS ישירה בלי ללחוץ שליחה (דורש הרשאה)", directSms) {
-                        directSms = it
-                        Direct.sms = it
-                        prefs.edit().putBoolean("auto_sms_direct", it).apply()
-                    }
-                    SettingsSwitch("שליחת וואטסאפ אוטומטית בלי ללחוץ שליחה (דורש הרשאת נגישות)", directWhatsapp) {
-                        directWhatsapp = it
-                        Direct.whatsapp = it
-                        prefs.edit().putBoolean("auto_whatsapp_direct", it).apply()
-                    }
-
-                    // ============ חיפוש ושליחה בוואטסאפ (בלחיצה אחת) ============
-                    SectionTitle("חיפוש ושליחה בוואטסאפ")
-                    Text(
-                        "תגידי לי \"תמצאי את הודיה ותכתבי לה שאני בדרך\" — מאמי פותחת וואטסאפ, " +
-                        "מחפשת את איש הקשר לפי השם (גם אם לא שמור במספר), מכינה את ההודעה, " +
-                        "ואם תרצי גם שולחת. הכל על המסך שלך, רק כשאת מבקשת.",
-                        color = SubColor, fontSize = 12.sp
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    var accTick by remember { mutableStateOf(0) }
-                    var shizukuBusy by remember { mutableStateOf(false) }
-                    val waSearchReady = run { accTick; PermHealth.accessibilityOk(context) }
-                    if (waSearchReady) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("✅", fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
-                            Text("מוכן לשימוש — פשוט תבקשי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                    } else {
-                        // אם Shizuku מאושר - מאמי מדליקה את שירות הנגישות לבד, בלי להיכנס
-                        // להגדרות בכלל. זו ההפעלה "בלחיצה אחת" האמיתית (כמו מאחורי המסך אצל מיוז).
-                        val shizukuReady = run { accTick; ShizukuManager.hasPermission() }
-                        if (shizukuReady) {
-                            Button(
-                                onClick = {
-                                    if (shizukuBusy) return@Button
-                                    shizukuBusy = true
-                                    Thread {
-                                        val ok = try { ShizukuManager.enableAccessibility(context) } catch (_: Throwable) { false }
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                            shizukuBusy = false
-                                            accTick++
-                                            if (!ok) PermHealth.openAccessibility(context)
-                                        }
-                                    }.start()
-                                },
-                                enabled = !shizukuBusy,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
-                            ) {
-                                Text(if (shizukuBusy) "מפעילה..." else "הפעלה אוטומטית (ללא הגדרות)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "Shizuku מאושר — אני מדליקה את שירות הנגישות של מאמי לבד, בלי שתיכנסי להגדרות. " +
-                                "אם משהו לא יעבוד, הכפתור יפתח את ההגדרות כגיבוי.",
-                                color = AccentColor, fontSize = 12.sp
-                            )
-                        } else {
-                            Button(
-                                onClick = { PermHealth.openAccessibility(context) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = OnAccent)
-                            ) {
-                                Text("הפעלה בלחיצה אחת", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "הכפתור פותח הגדרות → נגישות. הדליקי שם את \"מאמי\" פעם אחת — " +
-                                "ומעכשיו החיפוש והשליחה עובדים בלחיצה/אמירה אחת, בכל פעם.",
-                                color = SubColor, fontSize = 12.sp
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "רוצה בלי להיכנס להגדרות בכלל? התקיני את האפליקציה Shizuku והפעילי אותה, " +
-                                "ואז תגידי לי \"הפעל שיזוקו\" — מאז אני מדליקה את הנגישות לבד.",
-                                color = SubColor, fontSize = 11.sp
-                            )
-                        }
-                    }
-
-                    // ============ סוכן וואטסאפ אוטונומי ============
-                    SectionTitle("סוכן וואטסאפ")
-                    Text(
-                        "מאמי עונה בשמך בוואטסאפ, לבד, כמו סוכן. כשמגיעה הודעה מאיש קשר " +
-                        "שאישרת - מאמי מנסחת תשובה עם ה-AI שלה ושולחת אותה בשקט, בלי לפתוח " +
-                        "את וואטסאפ. עובד דרך הרשאת \"גישה להתראות\", ורק כל עוד ההתראה פעילה.",
-                        color = SubColor, fontSize = 12.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "הכי פשוט: פשוט תגידי לי בצ'אט! למשל \"מהיום תעני לדוד בוואטסאפ שאני בפגישה\", " +
-                        "\"תעני לכולם\", \"רק תציעי לי תשובה\", או \"תכבי את סוכן הוואטסאפ\". " +
-                        "המתגים כאן הם רק קיצור - אני אזכור כל הוראה שתיתני לי.",
-                        color = AccentColor, fontSize = 12.sp
-                    )
-                    if (waRules.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("הוראות קבועות שנתת לי:", color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        for ((i, r) in waRules.withIndex()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    (if (r.contact.isNotBlank()) "(" + r.contact + ") " else "") + r.text,
-                                    color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 3.dp)
-                                )
-                                CloseIcon(
-                                    color = SubColor,
-                                    modifier = Modifier
-                                        .padding(8.dp)
-                                        .clickable { waRules = WaAgent.removeRule(prefs, i) }
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    SettingsSwitch("הפעלת סוכן וואטסאפ", waAgentOn) {
-                        waAgentOn = it
-                        prefs.edit().putBoolean(WaAgent.PREF_ENABLED, it).apply()
-                    }
-                    if (waAgentOn) {
-                        SettingsSwitch("לשלוח תשובות אוטומטית (כבוי = רק להציע לי)", waAgentAuto) {
-                            waAgentAuto = it
-                            prefs.edit().putBoolean(WaAgent.PREF_AUTOSEND, it).apply()
-                        }
-                        SettingsSwitch("לענות לכל איש קשר (לא רק לרשימה שאישרתי)", waAgentAll) {
-                            waAgentAll = it
-                            prefs.edit().putBoolean(WaAgent.PREF_ALL, it).apply()
-                        }
-                        if (waAgentAll) {
-                            Text(
-                                "⚠️ מצב \"כל איש קשר\" יענה בשמך לכל מי שכותב לך. השתמשי בזהירות.",
-                                color = AccentColor, fontSize = 12.sp
-                            )
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-                        Text("איך מאמי תענה (הוראות לסוכן)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(4.dp))
-                        OutlinedTextField(
-                            value = waAgentPersona,
-                            onValueChange = {
-                                waAgentPersona = it
-                                prefs.edit().putString(WaAgent.PREF_PERSONA, it).apply()
-                            },
-                            label = { Text("סגנון והנחיות") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = false
-                        )
-
-                        if (!waAgentAll) {
-                            Spacer(Modifier.height(12.dp))
-                            Text("אנשי קשר שהסוכן מורשה לענות להם", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.height(4.dp))
-                            if (waAllow.isEmpty()) {
-                                Text("עוד לא הוספת אף אחד. הוסיפי שם בדיוק כמו שהוא מופיע בהתראות וואטסאפ.", color = SubColor, fontSize = 12.sp)
-                            }
-                            for (name in waAllow) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(name, color = TextColor, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
-                                    CloseIcon(
-                                        color = SubColor,
-                                        modifier = Modifier
-                                            .padding(8.dp)
-                                            .clickable {
-                                                waAllow = waAllow.filter { it != name }
-                                                WaAgent.setAllowlist(prefs, waAllow)
-                                            }
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            OutlinedTextField(
-                                value = waAllowInput,
-                                onValueChange = { waAllowInput = it },
-                                label = { Text("שם איש קשר להוספה") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            OutlinedButton(onClick = {
-                                val t = waAllowInput.trim()
-                                if (t.isNotEmpty()) {
-                                    waAllow = (waAllow + t).distinct()
-                                    WaAgent.setAllowlist(prefs, waAllow)
-                                    waAllowInput = ""
-                                }
-                            }) { Text("הוסף איש קשר") }
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("יומן פעילות הסוכן", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { waAgentLog = WaAgent.log(prefs) }) { Text("רענן", color = AccentColor) }
-                        }
-                        if (waAgentLog.isEmpty()) {
-                            Text("עוד אין פעילות.", color = SubColor, fontSize = 12.sp)
-                        } else {
-                            for (e in waAgentLog.asReversed().take(15)) {
-                                Column(Modifier.padding(vertical = 4.dp)) {
-                                    Text(
-                                        (if (e.sent) "✅ " else "💬 ") + e.sender,
-                                        color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium
-                                    )
-                                    Text("קיבלה: " + e.incoming, color = SubColor, fontSize = 12.sp)
-                                    Text("ענתה: " + e.reply, color = AccentColor, fontSize = 12.sp)
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            TextButton(onClick = { WaAgent.clearLog(prefs); waAgentLog = emptyList() }) {
-                                Text("נקה יומן", color = SubColor)
-                            }
-                        }
-                        Text(
-                            "בטיחות: יש הגבלת-קצב ומניעת-לולאות מובנות. שליחה אוטומטית המונית " +
-                            "עלולה לנגוד את תנאי וואטסאפ - זה לשימוש אישי שקול.",
-                            color = SubColor, fontSize = 11.sp
-                        )
-                    }
-                    // ============ סוף סוכן וואטסאפ ============
-
-                    // ============ סוכן רשתות חברתיות ============
-                    SectionTitle("סוכן רשתות")
-                    Text(
-                        "מאמי עוזרת ברשתות (אינסטגרם/טיקטוק/פייסבוק/X) דרך הנגישות - לייק, " +
-                        "תגובה (מנסחת לבד) ופתיחת פרסום, על המסך שאתה רואה ומאשר. אין ברשתות " +
-                        "שליחה שקטה ברקע כמו בוואטסאפ (זה נגד התנאים שלהן).",
-                        color = SubColor, fontSize = 12.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "הוראות קבועות נקבעות בצ'אט: למשל \"מהיום בטיקטוק תגיבי בסגנון שלי ותמיד " +
-                        "תוסיפי אימוג'י\". אני אזכור ואחיל בכל תגובה/פעולה ברשת.",
-                        color = AccentColor, fontSize = 12.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    SettingsSwitch("הפעלת הוראות קבועות לרשתות", socialOn) {
-                        socialOn = it
-                        SocialAgent.setEnabled(prefs, it)
-                    }
-                    if (socialRules.isNotEmpty()) {
-                        Text("ההוראות שנתת לי לרשתות:", color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        for ((i, r) in socialRules.withIndex()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    (if (r.platform.isNotBlank()) "(" + r.platform + ") " else "") + r.text,
-                                    color = SubColor, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 3.dp)
-                                )
-                                CloseIcon(
-                                    color = SubColor,
-                                    modifier = Modifier
-                                        .padding(8.dp)
-                                        .clickable { socialRules = SocialAgent.removeRule(prefs, i) }
-                                )
-                            }
-                        }
-                    }
-                    // ============ סוף סוכן רשתות ============
-
-                    // ============ עדכון בוקר יזום (פרואקטיביות) ============
-                    SectionTitle("עדכון בוקר יזום")
-                    Text(
-                        "מאמי יוזמת: כל בוקר היא מכינה ושולחת לבד תדריך קצר - מזג האוויר להיום, " +
-                        "מה יש לך ביומן, ומה שפספסת - הכל בהתראה אחת, מותאם אליך. אפשר גם להגיד " +
-                        "לי בצ'אט \"מהיום כל בוקר ב-7 תעדכני אותי\".",
-                        color = SubColor, fontSize = 12.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    SettingsSwitch("עדכון בוקר יזום", proactiveOn) {
-                        proactiveOn = it
-                        setProactiveBrief(context, prefs, it, proactiveTimeInput)
-                    }
-                    if (proactiveOn) {
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = proactiveTimeInput,
-                            onValueChange = { proactiveTimeInput = it },
-                            label = { Text("שעה (למשל 07:30)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
-                            val t = proactiveTimeInput.trim()
-                            if (Regex("^\\d{1,2}:\\d{2}$").matches(t)) {
-                                setProactiveBrief(context, prefs, true, t)
-                                addMsg(false, "עדכון הבוקר נקבע לשעה $t ✓")
-                            } else {
-                                addMsg(false, "שעה לא תקינה. נסה בפורמט 07:30.")
-                            }
-                        }) { Text("שמור שעה") }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    SettingsSwitch("הצעות יזומות על מסך הפתיחה", proactiveSuggOn) {
-                        proactiveSuggOn = it
-                        Proactive.setOn(prefs, it)
-                        if (!it) proactiveSuggestions = emptyList()
-                    }
-                    Text(
-                        "כשמופעל, מאמי מנתחת את הפרופיל, היומן והשעה ומציעה 2-3 פעולות שאולי תרצה עכשיו — כצ'יפים ללחיצה אחת במסך הפתיחה. מתרעננות ברקע. כבוי = מסך פתיחה נקי.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    // ============ סוף עדכון בוקר יזום ============
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            for (k in approvalItems) {
-                                autoState[k.first] = true
-                                prefs.edit().putBoolean("auto_" + k.first, true).apply()
-                            }
-                        }) { Text("הכול בלי אישור") }
-                        OutlinedButton(onClick = {
-                            for (k in approvalItems) {
-                                autoState[k.first] = false
-                                prefs.edit().putBoolean("auto_" + k.first, false).apply()
-                            }
-                        }) { Text("לשאול על הכול") }
-                    }
-                    Text("מומלץ להשאיר שאלה לפני שליחת הודעות ושיחות: זיהוי קולי יכול לטעות.", color = SubColor, fontSize = 12.sp)
-
-                    SectionTitle("אבטחה")
-                    SettingsSwitch("נעילת האפליקציה (קוד או טביעת אצבע של הטלפון)", appLock) {
-                        if (it && lockIntent(context) == null) {
-                            addMsg(false, "כדי לנעול את מאמי צריך קודם להגדיר קוד נעילה או טביעת אצבע לטלפון")
-                        } else {
-                            appLock = it
-                            prefs.edit().putBoolean("app_lock", it).apply()
-                        }
-                    }
-                    SettingsSwitch("מניעת צילומי מסך והצגה בתצוגת האפליקציות האחרונות", secureScreen) {
-                        secureScreen = it
-                        prefs.edit().putBoolean("secure_screen", it).apply()
-                        val w = (context as? Activity)?.window
-                        if (it) {
-                            w?.setFlags(
-                                android.view.WindowManager.LayoutParams.FLAG_SECURE,
-                                android.view.WindowManager.LayoutParams.FLAG_SECURE
-                            )
-                        } else {
-                            w?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-                        }
-                    }
-
-                    SectionTitle("הצפנת הגיבוי בענן")
-                    Text("אם תגדיר סיסמת גיבוי, הזיכרון של מאמי יוצפן על הטלפון לפני שהוא עולה לענן - אף אחד לא יוכל לקרוא אותו בלי הסיסמה. שים לב: אותה סיסמה נדרשת במכשיר אחר כדי לשחזר, ואם תאבד אותה - אי אפשר לשחזר. (בזמן שההצפנה פעילה, סוכן הטלגרם לא יוכל לקרוא את הזיכרון.)", color = SubColor, fontSize = 12.sp)
-                    var backupPwInput by remember { mutableStateOf("") }
-                    val backupPwSet = remember { mutableStateOf(loadApiKey(prefs, "backup_password").isNotBlank()) }
-                    Spacer(Modifier.height(6.dp))
-                    Text(if (backupPwSet.value) "✅ הצפנת גיבוי פעילה" else "🔓 הגיבוי כרגע לא מוצפן", color = if (backupPwSet.value) AccentColor else SubColor, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = backupPwInput,
-                        onValueChange = { backupPwInput = it },
-                        label = { Text("סיסמת גיבוי חדשה") },
-                        singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
-                            val pw = backupPwInput.trim()
-                            if (pw.length < 4) { addMsg(false, "בחר סיסמת גיבוי של לפחות 4 תווים") }
-                            else {
-                                saveApiKey(prefs, pw, "backup_password")
-                                backupPwSet.value = true
-                                backupPwInput = ""
-                                syncFactsToCloud(facts)
-                                addMsg(false, "הצפנת הגיבוי הופעלה. זכור את הסיסמה - בלעדיה אי אפשר לשחזר.")
-                            }
-                        }) { Text("הפעל הצפנה") }
-                        if (backupPwSet.value) {
-                            OutlinedButton(onClick = {
-                                prefs.edit().remove("backup_password").remove("backup_password_enc").apply()
-                                backupPwSet.value = false
-                                syncFactsToCloud(facts)
-                                addMsg(false, "הצפנת הגיבוי כובתה. הגיבוי הבא יעלה ללא הצפנה.")
-                            }) { Text("כבה") }
-                        }
-                    }
-
-                    }
-
-                    SettingsFolder("בדיקת הרשאות ואמינות", settingsCat, { settingsCat = it }) {
-                    SectionTitle("בדיקת הרשאות")
-                    Text("בדיקה מהירה אם כל מה שמאמי צריכה באמת פעיל. ✅ תקין · ⚠️ רשות · ⛔ חסר וקריטי. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
-                    var healthTick by remember { mutableStateOf(0) }
-                    key(healthTick) {
-                        PermRow(PermHealth.micOk(context), "מיקרופון", "בלי זה אי אפשר לדבר עם מאמי.", true) { PermHealth.openAppDetails(context) }
-                        PermRow(PermHealth.batteryOk(context), "פטור מאופטימיזציית סוללה", "הכי חשוב לאמינות: בלי זה אנדרואיד \"הורג\" את מאמי ברקע ומילת ההפעלה מפסיקה.", true) { PermHealth.requestBatteryExemption(context) }
-                        PermRow(PermHealth.notifOk(context), "התראות", "כדי שמאמי תוכל להציג התראות ותזכורות.", false) { PermHealth.openAppDetails(context) }
-                        PermRow(PermHealth.accessibilityOk(context), "שירות נגישות", "נדרש כדי שמאמי תוכל \"לראות\" ולפעול במסך.", false) { PermHealth.openAccessibility(context) }
-                        PermRow(PermHealth.notifListenerOk(context), "האזנה להתראות", "כדי לקרוא ולסכם התראות נכנסות.", false) { PermHealth.openNotifListener(context) }
-                        PermRow(PermHealth.overlayOk(context), "חלון צף", "כדי להציג את מאמי מעל אפליקציות אחרות ולסמן על המסך.", false) { PermHealth.openOverlay(context) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { healthTick++ }) { Text("רענן בדיקה") }
-                    }
-
-                    SettingsFolder("יומן ותקלות (לדיבאג)", settingsCat, { settingsCat = it }) {
-                    SectionTitle("יומן תקלות")
-                    Text("השגיאות והקריסות האחרונות של מאמי. נשמר רק על הטלפון שלך, לא נשלח לשום מקום. עוזר להבין למה משהו נכשל.", color = SubColor, fontSize = 12.sp)
-                    val errLog = remember { mutableStateOf(MamiLog.recent(context)) }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { errLog.value = MamiLog.recent(context) }) { Text("רענן") }
-                        OutlinedButton(onClick = {
-                            val all = MamiLog.recent(context).joinToString("\n")
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("mami-log", all))
-                            addMsg(false, "העתקתי את יומן התקלות")
-                        }) { Text("העתק") }
-                        OutlinedButton(onClick = { MamiLog.clear(context); errLog.value = emptyList() }) { Text("נקה") }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    if (errLog.value.isEmpty()) {
-                        Text("אין תקלות ביומן 🎉", color = SubColor, fontSize = 13.sp)
-                    } else {
-                        errLog.value.forEach { line ->
-                            Text(line, color = TextColor, fontSize = 11.sp, modifier = Modifier.padding(vertical = 2.dp))
-                        }
-                    }
-                    }
-
-                    SettingsFolder("קול ומילת הפעלה", settingsCat, { settingsCat = it }) {
-
-                    SectionTitle("עוזרת ברירת מחדל")
-                    Text("כדי להפעיל את מאמי בלחיצה ארוכה על כפתור הבית (בדיוק כמו Gemini), צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
-                    Text(
-                        "איך: לוחצים על הכפתור למטה ← נפתח מסך \"עוזר דיגיטלי\" ← לוחצים על \"עוזר דיגיטלי כברירת מחדל\" ← בוחרים \"מאמי\". מרגע זה לחיצה ארוכה על כפתור הבית תפתח את מאמי, גם כשהטלפון נעול.",
-                        color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
-                        // קודם מנסים את מסך בחירת העוזר ישירות; אם אין כזה במכשיר, נופלים
-                        // חזרה למסך הקלט הקולי/עוזר, ואם גם זה לא - להגדרות הכלליות. ככה
-                        // המשתמש אף פעם לא נתקע בלי הסבר.
-                        val tries = listOf(
-                            "android.settings.VOICE_INPUT_SETTINGS",
-                            "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"
-                        )
-                        var opened = false
-                        for (act in tries) {
-                            try {
-                                context.startActivity(Intent(act).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                opened = true
-                                break
-                            } catch (e: Exception) {
-                            }
-                        }
-                        if (!opened) {
-                            try {
-                                context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                addMsg(false, "לא הצלחתי לפתוח ישירות את מסך העוזר. נכנס להגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← עוזר דיגיטלי, ובחר שם \"מאמי\".")
-                            } catch (e: Exception) {
-                                addMsg(false, "המכשיר הזה לא נותן לפתוח את מסך בחירת העוזר מתוך אפליקציה. אפשר להגיע אליו ידנית: הגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← עוזר דיגיטלי ← מאמי.")
-                            }
-                        }
-                    }) { Text("בחירת מאמי כעוזרת") }
-
-                    SectionTitle("מילת הפעלה")
-                    Text(
-                        "ברירת המחדל היא \"היי מאמי\" (בעברית, אפשר לשנות למטה). כשהיא פעילה, מאמי מקשיבה ברקע כל הזמן, ומבצעת את הפקודה ישר בלי לפתוח את מסך הצ'אט. פעולות שדורשות אישור יופיעו כהתראה עם כפתור אישור. " +
-                            "זה לא דורש שום חשבון או מפתח חיצוני - רק זיהוי הקול הרגיל של אנדרואיד שפועל כל הזמן ברקע, ולכן זה צורך קצת יותר סוללה.",
-                        color = TextColor,
-                        fontSize = 13.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = wakePhraseInput,
-                        onValueChange = { wakePhraseInput = it },
-                        label = { Text("מילת ההפעלה") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
-                        val p = wakePhraseInput.trim().ifBlank { DEFAULT_WAKE_PHRASE }
-                        wakePhraseInput = p
-                        prefs.edit().putString("wake_phrase", p).apply()
-                        addMsg(false, "מילת ההפעלה עודכנה ל-\"" + p + "\"")
-                    }) { Text("שמור מילת הפעלה") }
-                    Spacer(Modifier.height(10.dp))
-                    SettingsSwitch("מילת הפעלה פעילה", wakeEnabled) {
-                        if (it) {
-                            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                wakeEnabled = true
-                                prefs.edit().putBoolean("wake_enabled", true).apply()
-                                startWakeWord(context)
-                            } else {
-                                // מבקשים הרשאה ישירות; ההפעלה תתבצע ברגע שהמשתמש יאשר.
-                                wakeMicLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            }
-                        } else {
-                            wakeEnabled = false
-                            prefs.edit().putBoolean("wake_enabled", false).apply()
-                            stopWakeWord(context)
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    SectionTitle("מנוע מילת הפעלה אמין (Porcupine)")
-                    Text(
-                        "זיהוי הקול הרגיל של אנדרואיד לא בנוי להאזנה רציפה ולכן לא תמיד אמין. Porcupine הוא מנוע ייעודי שעובד לא-מקוון (אופליין), מדויק וחסכוני בסוללה. " +
-                            "הוא מזהה מילת הפעלה אנגלית מובנית (חינם), ואחרי הזיהוי מאמי קולטת את הפקודה כרגיל. דרוש מפתח גישה חינמי מ-Picovoice.",
-                        color = TextColor, fontSize = 13.sp
-                    )
-                    Text("איך משיגים מפתח: נכנסים ל-console.picovoice.ai, נרשמים בחינם, ומעתיקים את ה-AccessKey לכאן.", color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = picovoiceKey,
-                        onValueChange = { picovoiceKey = it },
-                        label = { Text("מפתח Picovoice (AccessKey)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text("מילת הפעלה (אנגלית מובנית):", color = SubColor, fontSize = 12.sp)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        for ((kw, label) in listOf("jarvis" to "Jarvis", "computer" to "Computer", "bumblebee" to "Bumblebee", "picovoice" to "Picovoice", "alexa" to "Alexa")) {
-                            Text(
-                                label,
-                                color = if (wakeKeyword == kw) AccentColor else TextColor,
-                                fontSize = 14.sp,
-                                fontWeight = if (wakeKeyword == kw) FontWeight.SemiBold else FontWeight.Normal,
-                                modifier = Modifier.clickable {
-                                    wakeKeyword = kw
-                                    prefs.edit().putString("wake_keyword", kw).apply()
-                                }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    SettingsSwitch("השתמש ב-Porcupine במקום המנוע הרגיל", porcupineOn) {
-                        porcupineOn = it
-                        prefs.edit().putBoolean("wake_engine_porcupine", it).apply()
-                        if (it && picovoiceKey.isBlank()) {
-                            addMsg(false, "הפעלת Porcupine, אבל עדיין חסר מפתח Picovoice. הדבק מפתח למעלה ולחץ \"שמור והפעל מחדש\", אחרת מאמי תשתמש במנוע הרגיל.")
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
-                        // מפתח Picovoice נשמר מוצפן (Android Keystore) כמו שאר המפתחות
-                        saveApiKey(prefs, picovoiceKey.trim(), "picovoice_key")
-                        prefs.edit()
-                            .putString("wake_keyword", wakeKeyword)
-                            .putBoolean("wake_engine_porcupine", porcupineOn)
-                            .apply()
-                        // מפעילים מחדש את שירות ההאזנה כדי שיקלוט את המנוע/המפתח החדש.
-                        if (wakeEnabled && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            stopWakeWord(context)
-                            startWakeWord(context)
-                            addMsg(false, if (porcupineOn && picovoiceKey.isNotBlank()) "שמרתי והפעלתי מחדש עם Porcupine ומילת ההפעלה \"" + wakeKeyword + "\"." else "שמרתי. מאמי מקשיבה עם המנוע הרגיל.")
-                        } else {
-                            addMsg(false, "שמרתי. כדי שזה יתחיל לפעול, הפעל את \"מילת הפעלה פעילה\" למעלה.")
-                        }
-                    }) { Text("שמור והפעל מחדש") }
-
-                    }
-
-                    SettingsFolder("מדיה ותמונות", settingsCat, { settingsCat = it }) {
-
-                    SectionTitle("זיהוי תמונות וסרטונים")
-                    Text(
-                        "סורקת תמונות וסרטונים חדשים ומתארת מה רואים בהם, כדי שתוכל לבקש אחר כך \"תמצאי תמונות של...\". כל ריצה מתארת עד 25 קבצים חדשים (כדי לא לבזבז מכסה).",
-                        color = TextColor,
-                        fontSize = 13.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
-                        indexMsg = "סורקת..."
-                        val keyNow = savedKey
-                        Thread {
-                            val n = buildPhotoIndex(context, keyNow)
-                            mainHandler.post { indexMsg = "תוארו $n קבצים חדשים" }
-                        }.start()
-                    }) { Text("בנה / עדכן אינדקס עכשיו") }
-                    if (indexMsg.isNotBlank()) {
-                        Text(indexMsg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                    }
-
-                    SectionTitle("יצירת תמונות")
-                    SettingsSwitch("איכות גבוהה (לוקח יותר זמן ליצור)", imgHq) {
-                        imgHq = it
-                        prefs.edit().putBoolean("img_hq", it).apply()
-                    }
-
-                    SectionTitle("וידאו ומצגות")
-                    Text(
-                        "אפשר לבקש ממאמי \"תחתכי את הסרטון האחרון מ-5 עד 20 שניות\" או \"תמזגי את כל הסרטונים בתיקייה X\" (חיתוך ומיזוג של סרטונים שכבר יש בטלפון). " +
-                            "ואפשר לבקש \"תכיני מצגת בשם X עם השקפים...\" - מאמי תבנה מצגת שאפשר לדפדף בה, ולייצא אותה לקובץ PowerPoint (.pptx) אמיתי דרך הכפתור במצגת או בפקודה \"תייצאי את המצגת\". " +
-                            "יצירת וידאו חדש מאפס עדיין לא נתמכת.",
-                        color = TextColor,
-                        fontSize = 13.sp
-                    )
-                    if (presentations.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        for (pr in presentations.asReversed().take(6)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { openPresentation = pr }
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                Text("▸ " + pr.title + " (" + pr.slides.size + " שקפים)", color = AccentColor, fontSize = 13.sp)
-                            }
-                        }
-                    }
-
-                    }
-
-                    SettingsFolder("מכשיר והתאמה אישית", settingsCat, { settingsCat = it }) {
-
-                    SectionTitle("נא לא להפריע ונעילת מסך")
-                    Text(
-                        "אפשר לבקש ממאמי \"תפעילי נא לא להפריע\" או \"נעלי את המסך\". בפעם הראשונה יופיע מסך הרשאה של אנדרואיד - יש לאשר שם פעם אחת, ואז זה יעבוד ישירות.",
-                        color = TextColor,
-                        fontSize = 13.sp
-                    )
-
-                    SectionTitle("כפתורים אישיים")
-                    Text(buttons.size.toString() + " כפתורים. לחיצה ארוכה על כפתור במסך הראשי לעריכה, או תגיד: מאמי, תיצרי לי כפתור ש...", color = TextColor, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
-                        buttons = defaultButtons()
-                        saveButtons(dataPrefs, buttons)
-                    }) { Text("אפס לכפתורי ברירת המחדל") }
-
-                    SectionTitle("סקילים (הוראות אישיות)")
-                    Text("טקסט שמאמי תקרא רק כשהכותרת שלו קשורה לשאלה, כדי לחסוך מכסה.", color = SubColor, fontSize = 12.sp)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { skillImportLauncher.launch("*/*") }) {
-                        Text("ייבוא סקיל מקובץ (טקסט / Word / ZIP)")
-                    }
-                    Spacer(Modifier.height(10.dp))
-
-                    // גלריית מחברים מובנים של מאמי - מוכנים לשימוש מיד (בלי URL ובלי מפתח), בלחיצה אחת.
-                    Text("מחברים מובנים של מאמי", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("מוכנים לשימוש מיד - לחצי \"הוסף\" והם יופעלו לפי הצורך, בלי הגדרות.", color = SubColor, fontSize = 12.sp)
-                    Spacer(Modifier.height(8.dp))
-                    for (preset in MAMI_PRESET_SKILLS) {
-                        val already = skills.any { it.title == preset.first }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SurfaceColor)
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Text(preset.third, fontSize = 20.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(preset.first, color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                Text(preset.second.take(60) + (if (preset.second.length > 60) "..." else ""), color = SubColor, fontSize = 11.sp, maxLines = 2)
-                            }
-                            if (already) {
-                                Text("✓ נוסף", color = AccentColor, fontSize = 12.sp)
-                            } else {
-                                OutlinedButton(
-                                    onClick = {
-                                        skills = skills + Skill(System.currentTimeMillis(), preset.first, preset.second, "")
-                                        saveSkills(dataPrefs, skills)
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                                ) { Text("הוסף", fontSize = 13.sp) }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Text("מחבר חי מהאינטרנט (מתקדם)", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("אפשר גם לחבר מחבר חי: הוסיפי כתובת (URL) ומפתח. מאמי תשלח אליו את הקלט ותשתמש בתשובה - כמו מחבר בקלוד.", color = SubColor, fontSize = 12.sp)
-                    Spacer(Modifier.height(6.dp))
-                    for (sk in skills) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(sk.title, color = TextColor, fontSize = 14.sp)
-                                if (sk.url.isNotBlank()) Text(sk.url, color = SubColor, fontSize = 11.sp, maxLines = 1)
-                            }
-                            CloseIcon(
-                                color = SubColor,
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .clickable {
-                                        skills = skills.filter { it.id != sk.id }
-                                        saveSkills(dataPrefs, skills)
-                                    }
-                            )
-                        }
-                    }
-                    OutlinedTextField(
-                        value = skillTitle,
-                        onValueChange = { skillTitle = it },
-                        label = { Text("כותרת / שם המחבר (למשל: מתכונים, התרגום שלי)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = skillText,
-                        onValueChange = { skillText = it },
-                        label = { Text("הוראות, או תיאור קצר של המחבר") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = skillUrl,
-                        onValueChange = { skillUrl = it },
-                        label = { Text("כתובת מחבר (URL) - לא חובה") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
-                        if (skillTitle.isNotBlank() && (skillText.isNotBlank() || skillUrl.isNotBlank())) {
-                            skills = skills + Skill(System.currentTimeMillis(), skillTitle.trim(), skillText.trim(), skillUrl.trim())
-                            saveSkills(dataPrefs, skills)
-                            skillTitle = ""
-                            skillText = ""
-                            skillUrl = ""
-                        }
-                    }) { Text(if (skillUrl.isNotBlank()) "הוסף מחבר" else "הוסף סקיל") }
-
-                    }
-
-
-                    SettingsFolder("מידע ופרטיות", settingsCat, { settingsCat = it }) {
-
-                    SectionTitle("על מאמי")
-                    Text("מאמי היא עוזרת AI חכמה בעברית: שולטת בטלפון, מתחברת לשירותים, בונה אפליקציות ומבצעת משימות - בשיחה חופשית.", color = TextColor, fontSize = 13.sp)
-                    Text("גרסה: " + (try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }), color = SubColor, fontSize = 12.sp)
-
-                    SectionTitle("עזרה - איך משתמשים")
-                    Text("• דברי איתי חופשי: \"תבני לי אפליקציית רשימת קניות\", \"תחברי גוגל\", \"תזכירי לי מחר ב-8\".\n• שליטה בטלפון: \"תדליקי בלוטות'\", \"תצלמי מסך\", \"תעבירי למסך בהיר\".\n• חיבור שירות: \"תחברי וורסל\" - ואני אומר בדיוק מה צריך.\n• אפשר גם בקול: \"היי מאמי\".", color = TextColor, fontSize = 13.sp)
-
-                    SectionTitle("מדיניות פרטיות")
-                    Text("הנתונים שלך (שיחות, זיכרון, הגדרות) נשמרים על הטלפון, ובגיבוי - בתיקייה פרטית ונסתרת בגוגל דרייב של החשבון שלך בלבד, לא בשרת שלנו. בקשות ה-AI עוברות דרך שרת מאמי כדי לקבל תשובה, בלי שמירת תוכן השיחות. מאמי לא מוכרת ולא משתפת את המידע שלך עם אף אחד. אפשר למחוק את כל הזיכרון בכל רגע, למטה.", color = TextColor, fontSize = 13.sp)
-                    Spacer(Modifier.height(12.dp))
-
-                    SectionTitle("דיווח ומשוב")
-                    Text(
-                        "מצאת באג? יש לך הצעה או סתם מילה טובה? כתוב/י כאן, אפשר גם לצרף תמונות וסרטונים. זה מגיע ישירות לצוות מאמי.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((k, lbl) in listOf("bug" to "באג", "idea" to "הצעה", "comment" to "תגובה")) {
-                            if (feedbackKind == k) {
-                                Button(onClick = { feedbackKind = k }) { Text(lbl) }
-                            } else {
-                                OutlinedButton(onClick = { feedbackKind = k }) { Text(lbl) }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = feedbackText,
-                        onValueChange = { feedbackText = it },
-                        label = { Text("מה תרצה לספר לנו?") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 3
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { feedbackLauncher.launch("*/*") }) {
-                        Text(if (feedbackUris.isEmpty()) "צרף תמונות / סרטונים" else "צרף עוד (" + feedbackUris.size + ")")
-                    }
-                    if (feedbackUris.isNotEmpty()) {
-                        for (u in feedbackUris) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                            ) {
-                                Text("📎 " + feedbackFileName(u, "קובץ"), color = TextColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                Text("✕", color = SubColor, fontSize = 16.sp, modifier = Modifier.clickable { feedbackUris = feedbackUris.filter { it != u } })
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Button(onClick = { sendFeedbackNow() }, enabled = !feedbackBusy, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (feedbackBusy) "שולח…" else "שלח דיווח")
-                    }
-                    Spacer(Modifier.height(12.dp))
-
-                    SectionTitle("יומן פעולות")
-                    OutlinedButton(onClick = {
-                        logLines = loadLog(dataPrefs)
-                        showLog = !showLog
-                    }) { Text(if (showLog) "הסתר" else "הצג מה מאמי עשתה") }
-                    if (showLog) {
-                        if (logLines.isEmpty()) Text("עוד לא בוצעו פעולות", color = SubColor, fontSize = 13.sp)
-                        for (l in logLines) {
-                            Text(l, color = TextColor, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp))
-                        }
-                    }
-
-                    SectionTitle("הזיכרון של מאמי" + (if (facts.isNotEmpty()) " (" + facts.size + ")" else ""))
-                    Text(
-                        "כל מה שמאמי זוכרת עלייך. מאמי מוסיפה לכאן לבד עובדות קבועות שאת מספרת (שם, משפחה, העדפות, יעדים), ואפשר גם לערוך, להוסיף או למחוק ידנית. הזיכרון מגובה אוטומטית לדרייב שלך אם חיברת את גוגל.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    if (facts.isEmpty()) {
-                        Text("עוד כלום. ספרי לה על עצמך, או הוסף כאן.", color = TextColor, fontSize = 13.sp)
-                    } else {
-                        // חיפוש בזיכרון (כמו "חיפוש והפניה לצ'אטים" בקלוד)
-                        OutlinedTextField(
-                            value = factSearch,
-                            onValueChange = { factSearch = it },
-                            label = { Text("חיפוש בזיכרון") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    val shownFacts = if (factSearch.isBlank()) facts
-                        else facts.filter { it.contains(factSearch.trim(), ignoreCase = true) }
-                    if (facts.isNotEmpty() && shownFacts.isEmpty()) {
-                        Text("אין פריט שמכיל \"" + factSearch.trim() + "\"", color = SubColor, fontSize = 12.sp)
-                    }
-                    for (f in shownFacts) {
-                        if (editingFact == f) {
-                            // מצב עריכה אמיתי: מעדכן את הפריט במקום
-                            OutlinedTextField(
-                                value = editFactDraft,
-                                onValueChange = { editFactDraft = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = false
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = {
-                                    val nv = editFactDraft.trim()
-                                    if (nv.isNotEmpty()) {
-                                        facts = facts.map { if (it == f) nv else it }
-                                        saveFacts(dataPrefs, facts)
-                                    }
-                                    editingFact = null
-                                }) { Text("שמור") }
-                                TextButton(onClick = { editingFact = null }) { Text("ביטול", color = AccentColor) }
-                            }
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    f, color = TextColor, fontSize = 13.sp,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { editingFact = f; editFactDraft = f }
-                                        .padding(vertical = 4.dp)
-                                )
-                                EditIcon(
-                                    color = AccentColor,
-                                    modifier = Modifier
-                                        .padding(8.dp)
-                                        .clickable { editingFact = f; editFactDraft = f }
-                                )
-                                CloseIcon(
-                                    color = SubColor,
-                                    modifier = Modifier
-                                        .padding(8.dp)
-                                        .clickable {
-                                            facts = facts.filter { it != f }
-                                            saveFacts(dataPrefs, facts)
-                                        }
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = factInput,
-                        onValueChange = { factInput = it },
-                        label = { Text("הוסף משהו שמאמי תזכור") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
-                        val t = factInput.trim()
-                        if (t.isNotEmpty()) {
-                            addFacts(listOf(t))
-                            factInput = ""
-                        }
-                    }) { Text("הוסף לזיכרון") }
-
-                    if (facts.size >= 3) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "זיכרון עמוק: מאמי תארגן את הכל לפרופיל נקי — תאחד כפילויות, תעדכן סתירות ותסדר לפי קטגוריות. זה קורה גם לבד כשהזיכרון גדל, ותמיד אפשר להריץ ידנית.",
-                            color = SubColor, fontSize = 11.sp
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = {
-                            memStatus = "מארגנת ולומדת את הזיכרון…"
-                            consolidateMemory(true) { ok, n ->
-                                memStatus = if (ok) "סידרתי את הזיכרון — עכשיו $n פריטים מסודרים לפי קטגוריות ✓"
-                                    else "לא הצלחתי לארגן כרגע (צריך חיבור לשרת). הזיכרון לא שונה."
-                            }
-                        }) { Text("ארגן ולמד מחדש") }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    Text("ייבוא זיכרון בפרומפט אחד", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "עברת מעוזר אחר? הדבק כאן פסקה שמתארת אותך (או ייצוא זיכרון מ-ChatGPT/מיוז) ומאמי תקלוט את הכל לפרופיל העמוק.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = importDraft,
-                        onValueChange = { importDraft = it },
-                        label = { Text("הדבק כאן טקסט לייבוא") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = false
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = {
-                        if (importDraft.trim().length >= 10) {
-                            memStatus = "קולטת את הזיכרון שהדבקת…"
-                            importMemory(importDraft) { ok, n ->
-                                memStatus = if (ok) "קלטתי את הזיכרון — הפרופיל כולל עכשיו $n פריטים ✓"
-                                    else "לא הצלחתי לייבא (צריך חיבור לשרת, או שלא נמצאו עובדות)."
-                                if (ok) importDraft = ""
-                            }
-                        } else memStatus = "הדבק קצת יותר טקסט כדי שאוכל לקלוט ממנו."
-                    }) { Text("ייבא לזיכרון") }
-
-                    Spacer(Modifier.height(14.dp))
-                    Text("גיבוי וייצוא של הזיכרון", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    if (memStatus.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(memStatus, color = AccentColor, fontSize = 12.sp)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
-                            val acc = googleSignedInAccount(context)
-                            if (acc == null) {
-                                memStatus = "כדי לגבות לדרייב צריך לחבר את גוגל קודם (למעלה במחברים)."
-                            } else {
-                                memStatus = "מגבה לדרייב..."
-                                Thread {
-                                    val ok = try {
-                                        val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
-                                        if (token != null) driveAppDataSave(token, buildCloudBackup(prefs, dataPrefs)) else false
-                                    } catch (e: Exception) { false }
-                                    mainHandler.post {
-                                        memStatus = if (ok) "הזיכרון גובה לדרייב שלך ✓" else "הגיבוי נכשל. ודאי שחיבור גוגל פעיל."
-                                    }
-                                }.start()
-                            }
-                        }) { Text("גבה עכשיו") }
-                        OutlinedButton(onClick = {
-                            val acc = googleSignedInAccount(context)
-                            if (acc == null) {
-                                memStatus = "כדי לשחזר מהדרייב צריך לחבר את גוגל קודם."
-                            } else {
-                                memStatus = "משחזר מהדרייב..."
-                                Thread {
-                                    val email = try {
-                                        val token = googleAccessToken(context, acc, DRIVE_APPDATA_SCOPE)
-                                        val json = if (token != null) driveAppDataLoad(token) else null
-                                        if (json != null) restoreCloudBackupFull(context, prefs, json) else null
-                                    } catch (e: Exception) { null }
-                                    mainHandler.post {
-                                        if (email != null) {
-                                            facts = loadFacts(dataPrefs)
-                                            memStatus = "שוחזר מהגיבוי בדרייב ✓"
-                                        } else {
-                                            memStatus = "לא נמצא גיבוי בדרייב, או שהשחזור נכשל."
-                                        }
-                                    }
-                                }.start()
-                            }
-                        }) { Text("שחזר") }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
-                        if (facts.isEmpty()) {
-                            memStatus = "אין עדיין זיכרון לייצא."
-                        } else {
-                            try {
-                                val textOut = "הזיכרון של מאמי (" + facts.size + " פריטים):\n\n" +
-                                    facts.joinToString("\n") { "• " + it }
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "הזיכרון של מאמי")
-                                    putExtra(Intent.EXTRA_TEXT, textOut)
-                                }
-                                context.startActivity(Intent.createChooser(send, "ייצוא הזיכרון").apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                })
-                                memStatus = "נפתח שיתוף - אפשר לשמור את הזיכרון לדרייב/Keep/מייל."
-                            } catch (e: Exception) {
-                                memStatus = "לא הצלחתי לייצא את הזיכרון."
-                            }
-                        }
-                    }) { Text("ייצוא / שיתוף הזיכרון") }
-
-                    if (facts.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = {
-                            facts = emptyList()
-                            saveFacts(dataPrefs, facts)
-                            memStatus = "נמחק כל הזיכרון."
-                        }) { Text("מחק את כל הזיכרון", color = SubColor) }
-                    }
-                    Spacer(Modifier.height(40.dp))
-                    }
-                }
-            }
+                        wakeEnabled = false; prefs.edit().putBoolean("wake_enabled", false).apply(); stopWakeWord(context)
+                    }
+                },
+                onRequestMic = { wakeMicLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                accountEmail = accountEmail,
+                onLogout = { autoBackup(); prefs.edit().putString("account_email", "").apply(); accountEmail = ""; newChat() },
+                onClose = { showSettings = false }
+            )
         }
 
         val fv = fileView
@@ -6048,6 +4602,9 @@ fun MamiScreen() {
             onDismiss = { showEditor = false }
         )
     }
+
+    ConsentDialog(prefs, onAccept = { execute(it) }, onCancel = { addMsg(false, "בסדר, לא ביצעתי") })
+    MediaJobs.Effect(prefs) { addMsg(false, it) }
 
     if (showSpeedy) {
         AlertDialog(

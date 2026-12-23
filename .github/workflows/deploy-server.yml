@@ -7,7 +7,8 @@ name: Deploy Server
 # variables → Actions → New repository secret):
 #   חובה: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, APP_TOKEN
 #   מפתחי AI (לפחות אחד): GROQ_API_KEY, NVIDIA_API_KEY, CLAUDE_API_KEY
-#   אופציונלי: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
+#   אופציונלי: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, MEDIA_API_KEY
+#   מדיה (Variables, לא סודיים): MEDIA_BASE_URL, MEDIA_IMAGE_MODEL, MEDIA_VIDEO_MODEL
 # כל secret שלא הוגדר - פשוט מדולג, השרת עובד בלעדיו.
 #
 # מסד נתונים (D1): ה-Action יוצר אותו לבד בפעם הראשונה ומריץ מיגרציות - בלי שום
@@ -93,6 +94,16 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          # מדיה: המפתח רק כ-Secret של GitHub (לעולם לא בקוד). השאר הגדרות גלויות (Variables).
+          MEDIA_API_KEY: ${{ secrets.MEDIA_API_KEY }}
+          MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL }}
+          MEDIA_IMAGE_MODEL: ${{ vars.MEDIA_IMAGE_MODEL }}
+          MEDIA_VIDEO_MODEL: ${{ vars.MEDIA_VIDEO_MODEL }}
+          MEDIA_VIDEO_PATH: ${{ vars.MEDIA_VIDEO_PATH }}
+          MEDIA_VIDEO_POLL_PATH: ${{ vars.MEDIA_VIDEO_POLL_PATH }}
+          MEDIA_RESPONSE_FORMAT: ${{ vars.MEDIA_RESPONSE_FORMAT }}
+          MEDIA_MAX_DAILY_JOBS: ${{ vars.MEDIA_MAX_DAILY_JOBS }}
+          MEDIA_MAX_DAILY_VIDEOS: ${{ vars.MEDIA_MAX_DAILY_VIDEOS }}
         run: |
           put_secret() {
             local name="$1"
@@ -108,6 +119,9 @@ jobs:
           put_secret GROQ_API_KEY "$GROQ_API_KEY"
           put_secret NVIDIA_API_KEY "$NVIDIA_API_KEY"
           put_secret CLAUDE_API_KEY "$CLAUDE_API_KEY"
+          for n in MEDIA_API_KEY MEDIA_BASE_URL MEDIA_IMAGE_MODEL MEDIA_VIDEO_MODEL MEDIA_VIDEO_PATH MEDIA_VIDEO_POLL_PATH MEDIA_RESPONSE_FORMAT MEDIA_MAX_DAILY_JOBS MEDIA_MAX_DAILY_VIDEOS; do
+            put_secret "$n" "${!n}"
+          done
           put_secret GEMINI_API_KEY "$GEMINI_API_KEY"
           put_secret TELEGRAM_BOT_TOKEN "$TELEGRAM_BOT_TOKEN"
           put_secret TELEGRAM_WEBHOOK_SECRET "$TELEGRAM_WEBHOOK_SECRET"

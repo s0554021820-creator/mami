@@ -134,6 +134,9 @@
             android:name=".WakeApproveReceiver"
             android:exported="false" />
         <receiver
+            android:name=".WaSendReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
         <receiver

@@ -412,7 +412,8 @@ fun runDeviceAction(context: Context, a: MamiAction): String? {
                         target.contains("bluetooth") || target.contains("בלוטות") ->
                             "Bluetooth" to ShizukuManager.setBluetooth(desired)
                         // צורה כללית מתקדמת: app=namespace (system/secure/global), query=key, text=value
-                        a.app.trim().lowercase() in listOf("system", "secure", "global") &&
+                        // secure חסום: שם יושבות הפעלת נגישות, מקלדות ומקורות התקנה. AI לא משנה אותם.
+                        a.app.trim().lowercase() in listOf("system", "global") &&
                             a.query.isNotBlank() && a.text.isNotBlank() ->
                             a.query.trim() to ShizukuManager.putSetting(a.app, a.query, a.text)
                         else -> null

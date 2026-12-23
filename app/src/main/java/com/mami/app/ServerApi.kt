@@ -33,7 +33,7 @@ fun effectiveServerToken(prefs: SharedPreferences): String {
     return if (t.isNotBlank()) t else DEFAULT_SERVER_TOKEN
 }
 
-private fun normBase(url: String): String = url.trim().trimEnd('/')
+internal fun normBase(url: String): String = url.trim().trimEnd('/')
 
 // הסיבה האחרונה לכך שקריאה לשרת ה-AI נכשלה (לאבחון ידידותי למשתמש). ריק = הצליח.
 var lastServerError: String = ""

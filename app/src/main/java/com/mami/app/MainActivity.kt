@@ -225,7 +225,7 @@ golden_ratio: חלוקת מספר לשני חלקים ביחס הזהב (1.618).
 ratio_simplify: פישוט יחס בין שני מספרים. query = שני המספרים. השתמשי ל"תפשטי את היחס 1920 ל-1080".
 prime_factors: פירוק מספר לגורמים ראשוניים. query = המספר. השתמשי ל"תפרקי 360 לגורמים ראשוניים".
 planet_age: הגיל שלך בכוכבי לכת אחרים (אורך שנה שונה). query = הגיל בשנים. כלי כיף ל"בן כמה אני על מאדים".
---- שליטה ב-GitHub (דורש טוקן אישי שהמשתמש שומר בהגדרות > מחברים) ---
+--- שליטה ב-GitHub (דורש טוקן אישי; אם חסר - connect_service עם query "GitHub") ---
 github_repos: הצגת רשימת הריפוזיטוריז של המשתמש. בלי פרמטרים. השתמשי ל"מה הריפו שלי בגיטהאב", "תראי לי את הפרויקטים שלי".
 github_read: קריאת קובץ מריפו. app = שם הריפו בפורמט owner/name, query = נתיב הקובץ (למשל app/src/Main.kt). השתמשי ל"תקראי את הקובץ X מהריפו Y". אחרי הקריאה אפשר לנתח/לסכם/להסביר את הקוד.
 github_commits: הצגת הקומיטים האחרונים. app = owner/name. השתמשי ל"מה השינויים האחרונים בריפו".
@@ -233,7 +233,7 @@ github_issues: הצגת ה-issues הפתוחים. app = owner/name. השתמשי
 github_search: חיפוש ריפוזיטוריז ב-GitHub. query = מה לחפש. השתמשי ל"תחפשי בגיטהאב פרויקט ל...".
 github_create_issue: פתיחת issue חדש (כתיבה - דורש אישור). app = owner/name, query = כותרת ה-issue, text = התוכן. השתמשי ל"תפתחי issue בריפו X שכתוב בו...".
 github_write: יצירה או עדכון של קובץ בריפו, כלומר קומיט (כתיבה - דורש אישור). app = owner/name, query = נתיב הקובץ, text = התוכן המלא של הקובץ, contact = הודעת הקומיט (לא חובה). השתמשי ל"תשמרי את הקוד הזה בקובץ X בריפו Y". כתבי את תוכן הקובץ בעצמך ב-text.
---- טלגרם (דורש טוקן בוט שהמשתמש יוצר אצל @BotFather ושומר בהגדרות > מחברים) ---
+--- טלגרם (דורש טוקן בוט שהמשתמש יוצר אצל @BotFather ומחבר בצ'אט עם connect_service, query "טלגרם") ---
 telegram_updates: קריאת ההודעות הנכנסות האחרונות לבוט (כולל chat id של כל שולח). בלי פרמטרים. השתמשי ל"מה כתבו לי בטלגרם", "יש הודעות חדשות בטלגרם".
 telegram_send: שליחת הודעה בטלגרם (כתיבה - דורש אישור). contact = ה-chat id (מספרי) או @username של ערוץ/קבוצה, text = תוכן ההודעה. השתמשי ל"תשלחי בטלגרם ל... ש...". חשוב: בוט יכול לשלוח רק למי שכבר כתב לבוט /start, או לערוץ/קבוצה שהבוט חבר בהם - אם לא יודעים את ה-chat id, קודם הריצי telegram_updates כדי לראות אותו. אל תמציאי chat id.
 --- רשתות חברתיות אחרות (אינסטגרם, פייסבוק, טיקטוק, וואטסאפ) ---
@@ -385,7 +385,7 @@ whatsapp_open: פתיחת צ'אט בוואטסאפ בלי לשלוח כלום. c
 wa_agent: ניהול "סוכן הוואטסאפ" - המנגנון שעונה אוטומטית בשם המשתמש להודעות וואטסאפ נכנסות (ברקע, דרך ההתראות). הכל נשלט מהצ'אט בדיבור, לא מהגדרות. query = הפקודה, contact = איש קשר (אופציונלי), text = הוראה קבועה (אופציונלי). השתמשי בזה כשהמשתמש נותן הוראה קבועה על איך/מתי/למי לענות בוואטסאפ. ערכי query:
   "on" = הפעלת הסוכן (אם יש contact - רק לאיש הקשר הזה; אם יש text - זו ההוראה הקבועה איך לענות לו). דוגמה: "מהיום תעני לדוד בוואטסאפ שאני בפגישה" => {"type":"wa_agent","query":"on","contact":"דוד","text":"כשהוא כותב, עני שאני בפגישה ואחזור אליו"}.
   "all_on" = לענות אוטומטית לכל מי שכותב. "all_off" = רק לרשימה שאושרה.
-  "suggest" = הסוכן יציע תשובה אבל לא ישלח בלי אישור. "autosend" = ישלח לבד.
+  "suggest" = הסוכן יציע תשובה בהתראה, והמשתמש שולח בלחיצה. אין שליחה לבד בלי אישור: "autosend" מחזיר hitl_required.
   "rule" = לזכור הוראה קבועה (ב-text, ואם רלוונטי ל-contact). דוגמה: "אם מנהל העבודה כותב בלילה תעני שאני זמין מחר" => {"type":"wa_agent","query":"rule","contact":"מנהל העבודה","text":"אם כותב בלילה, עני שאני זמין מחר בבוקר"}.
   "add"/"remove" = הוספה/הסרה של איש קשר לרשימת המענה. "off" = כיבוי הסוכן. "forget_rules" = שכחת כל ההוראות. "status" = דיווח מה מצב הסוכן.
 חשוב: ברירת המחדל של הסוכן היא שליחה אמיתית אוטומטית לפי ההוראות שהמשתמש נתן מראש; על כל תשובה שנשלחת בשמו הוא מקבל התראת שקיפות. אם המשתמש אומר במפורש "אל תשלחי בלי לשאול" - השתמשי ב-query "suggest".
@@ -787,19 +787,12 @@ fun askAI(
     }
     groqMessages.put(JSONObject().put("role", "user").put("content", question))
 
-    // אם מוגדר שרת מאמי - מנסים אותו קודם (המפתחות מוסתרים בשרת). אם נכשל, ממשיכים
-    // למנועים המקומיים כגיבוי, כך שתמיד תהיה תשובה.
+    // שרת מוגדר: כל השיחה עוברת דרך הסוכן (Claude עם כלים). כשל מוצג עם קוד, בלי
+    // מעבר שקט למנוע מקומי שנותן תשובה חלשה יותר.
     if (serverUrl.isNotBlank()) {
-        val r = serverChat(serverUrl, serverToken, groqMessages, deviceId = serverDeviceId)
-        if (r != null) return r
-        // השרת מוגדר אבל לא החזיר תשובה. אם למשתמש אין מפתח AI אישי משלו - אין טעם
-        // לבקש ממנו להדביק מפתח (מאמי אמורה לעבוד מהקופסה דרך השרת). מחזירים הודעה
-        // ידידותית במקום "חסר מפתח קלוד".
-        val hasOwnKey = claudeKey.isNotBlank() || nvidiaKey.isNotBlank() || savedKey.isNotBlank()
-        if (!hasOwnKey) {
-            val why = if (lastServerError.isNotBlank()) " סיבה: $lastServerError" else ""
-            return "אני כאן, אבל כרגע לא הצלחתי להתחבר לשרת ה-AI של מאמי 🙏 נסה/י שוב בעוד רגע.$why"
-        }
+        val r = serverAgent(serverUrl, serverToken, serverDeviceId, system, history, question)
+        if (r.ok) return r.text
+        return JSONObject().put("say", agentErrorSay(r)).put("remember", JSONArray()).put("actions", JSONArray()).toString()
     }
 
     if (engine == "claude") {
@@ -1504,6 +1497,7 @@ fun describe(a: MamiAction): String = when (a.type) {
     "send_file" -> "לשלוח קבצים (${a.query})" + (a.contact.ifBlank { a.app }.let { if (it.isNotBlank()) " ל$it" else "" })
     "save_code" -> "לשמור קוד לקובץ: ${a.query}"
     "http_request" -> "לקרוא ל-API: ${a.url.ifBlank { a.query }}"
+    "generate_video" -> "ליצור סרטון: ${a.text.ifBlank { "לפי הבקשה" }} (נספר במכסת הסרטונים היומית)"
     "search_content" -> "לחפש בתוך קבצים: ${a.query}"
     "create_button" -> "ליצור כפתור: ${a.query}"
     "add_skill" -> (if (a.url.isNotBlank()) "לחבר מחבר: " else "להוסיף סקיל: ") + a.query
@@ -1891,7 +1885,7 @@ fun runAction(context: Context, a: MamiAction): String {
                 when (cmd) {
                     "on", "enable" -> {
                         WaAgent.setEnabled(p, true)
-                        WaAgent.setAutoSend(p, true)
+                        WaAgent.setAutoSend(p, false)
                         if (who.isNotBlank()) WaAgent.addAllow(p, who)
                         if (rule.isNotBlank()) WaAgent.addRule(p, rule, who)
                         buildString {
@@ -1899,17 +1893,17 @@ fun runAction(context: Context, a: MamiAction): String {
                             if (who.isNotBlank()) { append(" לאיש הקשר "); append(who) }
                             append(". ")
                             if (rule.isNotBlank()) { append("זכרתי: \""); append(rule); append("\". ") }
-                            append("מעכשיו אני אענה בשמך בוואטסאפ כשתגיע הודעה (ותמיד תקבל התראה על מה ששלחתי).")
+                            append("כשתגיע הודעה אכין הצעת תשובה בהתראה, ושום דבר לא יישלח עד שתלחצי \"שליחה\" בהתראה.")
                         }
                     }
                     "off", "disable", "stop" -> {
                         WaAgent.setEnabled(p, false)
                         "כיביתי את סוכן הוואטסאפ. לא אענה יותר בשמך עד שתגיד לי להפעיל שוב."
                     }
-                    "all_on" -> { WaAgent.setEnabled(p, true); WaAgent.setAutoSend(p, true); WaAgent.setReplyAll(p, true); "מעכשיו אני אענה בשמך בוואטסאפ לכל מי שכותב לך. אפשר לכבות בכל רגע." }
+                    "all_on" -> { WaAgent.setEnabled(p, true); WaAgent.setAutoSend(p, false); WaAgent.setReplyAll(p, true); "מעכשיו אכין הצעת תשובה לכל מי שכותב לך, ושום דבר לא יישלח בלי לחיצה שלך על \"שליחה\"." }
                     "all_off" -> { WaAgent.setReplyAll(p, false); "ביטלתי מענה-לכולם. אני אענה רק לאנשי הקשר שאישרת." }
                     "suggest" -> { WaAgent.setEnabled(p, true); WaAgent.setAutoSend(p, false); if (who.isNotBlank()) WaAgent.addAllow(p, who); if (rule.isNotBlank()) WaAgent.addRule(p, rule, who); "מעכשיו אני רק אציע לך תשובה (לא אשלח לבד) ואתה תאשר." }
-                    "autosend" -> { WaAgent.setAutoSend(p, true); "מעכשיו אני אשלח את התשובות לבד, בלי לשאול כל פעם." }
+                    "autosend" -> { WaAgent.setAutoSend(p, false); "שליחה לבד בלי אישור לא זמינה (hitl_required). אני מציעה תשובה בהתראה, ואת שולחת בלחיצה." }
                     "rule", "remember" -> {
                         if (rule.isBlank()) "לא הבנתי איזו הוראה לזכור לוואטסאפ."
                         else { WaAgent.addRule(p, rule, who); WaAgent.setEnabled(p, true)
@@ -2291,7 +2285,8 @@ fun runAction(context: Context, a: MamiAction): String {
             "make_widget" -> WidgetStore.createFromAction(context, a)
             "check_update" -> {
                 val act = context as? Activity
-                if (act != null) { act.runOnUiThread { Updater.checkInBackground(act, force = true) }; "בודקת אם יש גרסה חדשה של מאמי…" }
+                if (act != null && Updater.installedFromPlay(context)) "העדכונים של מאמי מגיעים דרך Google Play (update_via_play)."
+                else if (act != null) { act.runOnUiThread { Updater.checkInBackground(act, force = true) }; "בודקת אם יש גרסה חדשה של מאמי…" }
                 else "אפשר לבדוק עדכון מתוך מאמי עצמה (פתח/י את האפליקציה)."
             }
             else -> runDeviceAction(context, a) ?: "אין לי פעולה כזו עדיין"
