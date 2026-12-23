@@ -56,7 +56,8 @@ object WaAgent {
     private val globalTimes = ArrayList<Long>()
 
     fun isEnabled(p: SharedPreferences) = p.getBoolean(PREF_ENABLED, false)
-    fun autoSend(p: SharedPreferences) = p.getBoolean(PREF_AUTOSEND, true)
+    // שליחה אוטומטית בלי אישור כבויה לצמיתות (Human-in-the-Loop): הסוכן רק מציע תשובה בהתראה.
+    fun autoSend(p: SharedPreferences) = false
     fun replyAll(p: SharedPreferences) = p.getBoolean(PREF_ALL, false)
     fun persona(p: SharedPreferences): String =
         (p.getString(PREF_PERSONA, "") ?: "").trim().ifBlank { DEFAULT_PERSONA }
@@ -328,9 +329,33 @@ object WaAgent {
                 .setStyle(Notification.BigTextStyle().bigText(reply))
                 .setContentIntent(pi)
                 .setAutoCancel(true)
+                .apply {
+                    // כפתור "שליחה" בהתראה הוא האישור המפורש: רק לחיצה שלך שולחת את ההצעה.
+                    if (suggestion) {
+                        val send = Intent(ctx, WaSendReceiver::class.java)
+                            .putExtra("key", sender).putExtra("text", reply)
+                        val spi = PendingIntent.getBroadcast(
+                            ctx, 7000 + (sender.hashCode() and 0xffff), send,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        addAction(Notification.Action.Builder(null, "שליחה", spi).build())
+                    }
+                }
                 .build()
             nm.notify(90000 + (sender.hashCode() and 0xffff), n)
         } catch (e: Exception) {
         }
+    }
+}
+
+// לחיצה על "שליחה" בהתראת הצעה: שולח את התשובה דרך התראת הוואטסאפ ומסיר את ההתראה.
+class WaSendReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val key = intent.getStringExtra("key") ?: return
+        val text = intent.getStringExtra("text") ?: return
+        val ok = try { MamiNotificationListener.waReplyTo(key, text) } catch (e: Exception) { false }
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancel(90000 + (key.hashCode() and 0xffff))
+        if (!ok) android.widget.Toast.makeText(ctx, "לא נשלח (wa_reply_unavailable): פתחי את הצ'אט ושלחי משם", android.widget.Toast.LENGTH_LONG).show()
     }
 }

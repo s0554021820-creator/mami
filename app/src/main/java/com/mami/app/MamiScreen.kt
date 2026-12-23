@@ -161,7 +161,7 @@ fun isBackground(a: MamiAction): Boolean =
 // פעולות "מחקר" (קריאה/חישוב בלבד, בלי תופעות לוואי): מריצות ומחזירות טקסט.
 // זה הלב של מצב הסוכן - מאמי מריצה כלי כזה, מקבלת תוצאה, ושולחת אותה חזרה
 // ל-AI כדי שימשיך ויחליט על הצעד הבא, בדיוק כמו שקלוד עובד מאחורי הקלעים.
-fun isResearchAction(a: MamiAction): Boolean = a.type in setOf(
+fun isResearchAction(a: MamiAction): Boolean = !Hitl.isWriteHttp(a) && a.type in setOf(
     "search", "read_url", "read_article", "wiki", "weather", "currency", "convert_units", "date_calc", "calc", "run_code", "http_request",
     "youtube_summary", "youtube_latest", "news", "tiktok",
     "shabbat_times", "zmanim", "jewish_holidays", "hebrew_convert",
@@ -536,6 +536,8 @@ fun MamiScreen() {
     // הקטגוריה שנבחרה במסך ההגדרות (null = מסך רשימת הקטגוריות). כל קטגוריה נפתחת כ"דף".
     var settingsCat by remember { mutableStateOf<String?>(null) }
     val showAllApprovals = remember { mutableStateOf(false) }
+    // הסכמה חד-פעמית לפני השימוש הראשון בכלי רגיש (הקלטה / שליחה בשמך / שליטה במסך)
+    val consentPlan = remember { mutableStateOf<List<MamiAction>?>(null) }
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var showLog by remember { mutableStateOf(false) }
@@ -838,6 +840,17 @@ fun MamiScreen() {
     }
 
     fun runOne(a: MamiAction) {
+        // קריאת API שכותבת (POST/PUT/DELETE...): רצה רק אחרי כרטיס אישור, ומחזירה את התוצאה.
+        if (Hitl.isWriteHttp(a)) {
+            status = "שולחת..."
+            Thread {
+                val u = a.url.ifBlank { a.query }
+                val out = try { httpRequest(u, a.app, a.text, connectorAuthForUrl(u, loadSkills(prefs), prefs)) }
+                    catch (e: Exception) { "שגיאה (http_failed): " + (e.message ?: "") }
+                mainHandler.post { status = ""; addMsg(false, out.take(3000)) }
+            }.start()
+            return
+        }
         // חיבור טלגרם: מייצר קוד חד-פעמי מול השרת ומציג למשתמש מה לעשות.
         if (a.type == "telegram_link") {
             status = "מכינה קוד חיבור..."
@@ -1078,6 +1091,8 @@ fun MamiScreen() {
     }
 
     fun autoApproved(a: MamiAction, preAuth: Boolean = false): Boolean {
+        // גבול קשיח מעל כל מתג: שליחה החוצה ושליטה במסך תמיד עוברות כרטיס אישור.
+        if (Hitl.mustApprove(a)) return false
         if (a.type == "device_setting") {
             // גבול קשיח: הגדרות כספים/אבטחה - לעולם לא בשקט, תמיד אישור מפורש.
             if (SettingsPolicy.isSensitiveSetting(a.query + " " + a.app + " " + a.text)) return false
@@ -4272,7 +4287,8 @@ fun MamiScreen() {
                                         onYes = {
                                             val l = pending
                                             pending = emptyList()
-                                            execute(l)
+                                            if (ConsentKind.missing(prefs, l).isNotEmpty()) consentPlan.value = l
+                                            else execute(l)
                                         },
                                         onNo = {
                                             pending = emptyList()
@@ -4508,7 +4524,7 @@ fun MamiScreen() {
             CompactSettings(
                 prefs = prefs,
                 facts = facts,
-                onFactsChange = { facts = it; saveFacts(dataPrefs, it) },
+                onFactsChange = { facts = it; saveFacts(dataPrefs, it); syncFactsToCloud(it) },
                 convCount = convs.size,
                 onClearHistory = { convs = emptyList(); saveConvs(dataPrefs, emptyList()); newChat() },
                 wakeEnabled = wakeEnabled,
@@ -4583,6 +4599,37 @@ fun MamiScreen() {
                 null
             },
             onDismiss = { showEditor = false }
+        )
+    }
+
+    consentPlan.value?.let { plan ->
+        val kinds = ConsentKind.missing(prefs, plan)
+        AlertDialog(
+            containerColor = SurfaceColor,
+            titleContentColor = TextColor,
+            textContentColor = TextColor,
+            onDismissRequest = { consentPlan.value = null; addMsg(false, "בסדר, לא ביצעתי") },
+            confirmButton = {
+                TextButton(onClick = {
+                    ConsentKind.grant(prefs, kinds)
+                    consentPlan.value = null
+                    execute(plan)
+                }) { Text("מסכימה ומבצעת") }
+            },
+            dismissButton = {
+                TextButton(onClick = { consentPlan.value = null; addMsg(false, "בסדר, לא ביצעתי") }) { Text("ביטול") }
+            },
+            title = { Text(kinds.firstOrNull()?.title ?: "אישור") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    for (k in kinds) {
+                        if (kinds.size > 1) Text(k.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(k.body, fontSize = 14.sp)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text("פרטים מלאים: מדיניות הפרטיות, בהגדרות.", fontSize = 12.sp, color = SubColor)
+                }
+            }
         )
     }
 

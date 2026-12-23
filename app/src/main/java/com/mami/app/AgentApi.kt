@@ -78,7 +78,8 @@ fun agentErrorSay(r: AgentReply): String {
 }
 
 // מצב חיבור ומכסה אמיתיים מהשרת (להגדרות).
-data class ServerStatus(val reachable: Boolean, val code: String, val usedToday: Int?, val limit: Int, val claude: Boolean, val database: Boolean)
+data class ServerStatus(val reachable: Boolean, val code: String, val usedToday: Int?, val limit: Int, val claude: Boolean, val database: Boolean,
+    val dbCode: String = "", val video: Boolean = false, val videoCode: String = "video_key_missing")
 
 fun serverStatus(serverUrl: String, appToken: String, deviceId: String): ServerStatus {
     val base = normBase(serverUrl)
@@ -91,9 +92,37 @@ fun serverStatus(serverUrl: String, appToken: String, deviceId: String): ServerS
         val http = conn.responseCode
         if (http !in 200..299) return ServerStatus(false, if (http == 401) "app_token_rejected" else "http_$http", null, 0, false, false)
         val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val codes = o.optJSONObject("codes")
         ServerStatus(true, "", if (o.isNull("ai_used_today")) null else o.optInt("ai_used_today"),
-            o.optInt("ai_daily_limit", 800), o.optBoolean("claude"), o.optBoolean("database"))
+            o.optInt("ai_daily_limit", 800), o.optBoolean("claude"), o.optBoolean("database"),
+            dbCode = codes?.optString("database").orEmpty().ifBlank { if (o.optBoolean("database")) "db_error" else "db_not_connected" },
+            video = o.optBoolean("video"),
+            videoCode = codes?.optString("video").orEmpty().ifBlank { "video_key_missing" })
     } catch (e: Exception) {
         ServerStatus(false, "network_" + e.javaClass.simpleName, null, 0, false, false)
     }
+}
+
+// מחיקת כל מה שהשרת שומר על המכשיר הזה. מחזיר "" בהצלחה, או קוד שגיאה קצר.
+fun serverDeleteAll(serverUrl: String, appToken: String, deviceId: String): String {
+    val base = normBase(serverUrl)
+    if (base.isBlank()) return "server_url_missing"
+    return try {
+        val conn = URL("$base/data/delete").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"; conn.doOutput = true
+        conn.connectTimeout = 10000; conn.readTimeout = 20000
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (appToken.isNotBlank()) conn.setRequestProperty("X-App-Token", appToken)
+        if (deviceId.isNotBlank()) conn.setRequestProperty("X-Device-Id", deviceId)
+        conn.outputStream.use { it.write("{}".toByteArray()) }
+        val http = conn.responseCode
+        val body = (if (http in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        val codes = try { JSONObject(body).optJSONObject("codes") } catch (e: Exception) { null }
+        val bad = listOfNotNull(codes?.optString("db")?.takeIf { it != "ok" }, codes?.optString("storage")?.takeIf { it != "ok" })
+        when {
+            http == 401 -> "app_token_rejected"
+            http !in 200..299 -> bad.joinToString(",").ifBlank { "http_$http" }
+            else -> bad.joinToString(",")   // למשל db_not_connected: מה שהיה באחסון נמחק, ואין מסד נתונים
+        }
+    } catch (e: Exception) { "network_" + e.javaClass.simpleName }
 }

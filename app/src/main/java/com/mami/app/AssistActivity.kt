@@ -614,18 +614,12 @@ class AssistActivity : ComponentActivity() {
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", user))
             var out = serverChat(effectiveServerUrl(p), effectiveServerToken(p), msgs, 3000, stableDeviceId(p), image)
-            if (out == null && text.isNotBlank()) {
-                // השרת לא זמין: מנסים את המפתח האישי, אם יש.
-                val ck = loadApiKey(p, "claude_api_key"); val nk = loadApiKey(p, "nvidia_api_key"); val gk = loadApiKey(p)
-                if (ck.isNotBlank() || nk.isNotBlank() || gk.isNotBlank()) out = try {
-                    parseReply(askAI(emptyList(), "$system\n\n$user", gk, emptyList(), "", "", "auto", claudeKey = ck, nvidiaKey = nk)).say
-                } catch (e: Exception) { null }
-            }
+            // אין מעבר שקט למנוע אחר: אם השרת נכשל, מציגים את הקוד.
             handler.post {
                 if (!alive || ticket != requestTicket) return@post
                 mode = Mode.IDLE
                 if (out.isNullOrBlank()) {
-                    notice = "לא הצלחתי לקבל תשובה. " + lastServerError
+                    notice = "לא הצלחתי לקבל תשובה (קוד: " + lastServerError.ifBlank { "server_unavailable" } + ")"
                 } else {
                     answer = out.trim()
                     // בהמשך השיחה מאמי זוכרת על איזה מסך דיברנו, בלי לשמור את כל התוכן.

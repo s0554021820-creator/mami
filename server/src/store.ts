@@ -74,11 +74,13 @@ export async function checkQuotas(env: Env, dev: string, ip: string, ctx?: { wai
 export async function usageFor(env: Env, dev: string): Promise<Record<string, unknown>> {
   const day = new Date().toISOString().slice(0, 10);
   let used: number | null = null;
+  let dbCode = "db_not_connected";
   if (env.MAMI_DB) {
     try {
       const r = await env.MAMI_DB.prepare("SELECT n FROM usage_counter WHERE k=?").bind(`dev:${day}:${dev}`).first<{ n: number }>();
       used = r?.n ?? 0;
-    } catch { used = null; }
+      dbCode = "ok";
+    } catch { used = null; dbCode = "db_error"; }
   }
   return {
     ok: true,
@@ -88,6 +90,13 @@ export async function usageFor(env: Env, dev: string): Promise<Record<string, un
     storage: !!env.MAMI_KV,
     claude: !!env.CLAUDE_API_KEY,
     video: !!env.VIDEO_API_KEY,
+    // קודים קצרים ומפורשים לכל רכיב, כדי שהאפליקציה תציג סטטוס אמיתי ולא "לא נמדדת"
+    codes: {
+      database: dbCode,
+      claude: env.CLAUDE_API_KEY ? "ok" : "claude_key_missing",
+      video: env.VIDEO_API_KEY ? "ok" : "video_key_missing",
+      storage: env.MAMI_KV ? "ok" : "storage_not_connected",
+    },
   };
 }
 
@@ -227,4 +236,33 @@ export async function pushHistory(env: Env, chatId: string, user: string, assist
   hist.push({ role: "user", content: user }, { role: "assistant", content: assistant });
   const trimmed = hist.slice(-12); // 6 סבבים אחרונים
   await env.MAMI_KV.put(`tghist:${chatId}`, JSON.stringify(trimmed), { expirationTtl: 60 * 60 * 24 * 7 });
+}
+
+// מחיקה מלאה של כל מה שהשרת שומר על המכשיר הזה (זכות למחיקה, בלחיצה אחת מההגדרות).
+// דפים וקבצים שנוצרו נמחקים לבד אחרי 30 יום; אין להם קשר למזהה המכשיר מעבר לקישור.
+export async function deleteDeviceData(env: Env, dev: string): Promise<{ db: string; storage: string }> {
+  let db = "db_not_connected", storage = "storage_not_connected";
+  if (env.MAMI_DB) {
+    try {
+      const d = env.MAMI_DB;
+      await d.batch([
+        d.prepare("DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE device=?)").bind(dev),
+        ...["lists", "memory", "reminders", "watches", "goals", "audit_log"].map((t) => d.prepare(`DELETE FROM ${t} WHERE device=?`).bind(dev)),
+        d.prepare("DELETE FROM usage_counter WHERE k LIKE ?").bind(`dev:%:${dev}`),
+      ]);
+      db = "ok";
+    } catch { db = "db_error"; }
+  }
+  if (env.MAMI_KV) {
+    try {
+      const kv = env.MAMI_KV;
+      const keys = (await kv.list({ prefix: `blob:${dev}:` })).keys.map((k) => k.name);
+      const chat = await kv.get(`tgdev:${dev}`);
+      if (chat) keys.push(`tgchat:${chat}`, `tghist:${chat}`);
+      keys.push(`tgdev:${dev}`);
+      await Promise.all(keys.map((k) => kv.delete(k)));
+      storage = "ok";
+    } catch { storage = "storage_error"; }
+  }
+  return { db, storage };
 }

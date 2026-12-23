@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 const val PRIVACY_URL = "https://github.com/s0554021820-creator/mami/blob/main/docs/legal/PRIVACY_POLICY.md"
@@ -58,6 +59,8 @@ fun CompactSettings(
     var resumeTick by remember { mutableStateOf(0) }
     var showMemory by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<String?>(null) }
+    var serverWipe by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     // חוזרים מהגדרות המערכת: מרעננים את מצב ההרשאות.
     @Suppress("DEPRECATION") val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -90,12 +93,21 @@ fun CompactSettings(
             Row1("מכסה היום", when {
                 s == null -> "…"
                 !s.reachable -> "לא זמין"
-                s.usedToday == null -> "לא נמדדת · אין מסד נתונים"
+                s.usedToday == null -> "שגיאה · " + s.dbCode
                 else -> "${s.usedToday} / ${s.limit}"
             }, if (s != null && s.reachable && s.usedToday == null) ErrorColor else null)
+            Row1("וידאו", when {
+                s == null -> "…"
+                !s.reachable -> "לא זמין"
+                s.video -> "מחובר"
+                else -> "לא מחובר · " + s.videoCode
+            }, null)
             Gap()
             Row1("מיקרופון", if (mic) "מאושר" else "לא מאושר", if (mic) null else ErrorColor) { if (!mic) onRequestMic() else openAppSettings(context) }
-            Row1("נגישות", if (access) "פעילה" else "כבויה", null) { open(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            Row1("נגישות", if (access) "פעילה" else "כבויה", null) {
+                // גילוי בולט לפני הפעלה (דרישת Google Play): מה השירות עושה, לפני שנכנסים להגדרות.
+                if (access) open(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) else confirm = "a11y"
+            }
             Row1("עוזרת ברירת מחדל", if (assistant) "מאמי" else "לא מוגדרת", null) { open(context, Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("מילת הפעלה", color = TextColor, fontSize = 16.sp, modifier = Modifier.weight(1f))
@@ -113,6 +125,7 @@ fun CompactSettings(
                 if (facts.isNotEmpty()) Row1("מחיקת כל הזיכרון", "", ErrorColor) { confirm = "memory" }
             }
             Row1("היסטוריית שיחות", if (convCount == 0) "ריקה" else "$convCount שיחות", null) { if (convCount > 0) confirm = "history" }
+            Row1("הנתונים שלי בשרת", serverWipe ?: "מחיקה", if (serverWipe?.startsWith("שגיאה") == true) ErrorColor else null) { confirm = "server" }
             Gap()
             if (accountEmail.isNotBlank()) Row1("חשבון", accountEmail, null) { confirm = "logout" }
             Row1("פרטיות ותנאי שימוש", "", null) { open(context, Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }
@@ -123,12 +136,26 @@ fun CompactSettings(
     confirm?.let { what ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(when (what) { "memory" -> "למחוק את כל הזיכרון?"; "logout" -> "להתנתק מ-$accountEmail?"; else -> "למחוק את כל השיחות?" }) },
-            text = { Text(if (what == "logout") "הנתונים נשארים שמורים בחשבון." else "אי אפשר לשחזר.") },
+            title = { Text(when (what) { "memory" -> "למחוק את כל הזיכרון?"; "logout" -> "להתנתק מ-$accountEmail?"; "a11y" -> ConsentKind.ACCESSIBILITY.title; "server" -> "למחוק את כל הנתונים שלך בשרת?"; else -> "למחוק את כל השיחות?" }) },
+            text = { Text(when (what) { "logout" -> "הנתונים נשארים שמורים בחשבון."; "a11y" -> ConsentKind.ACCESSIBILITY.body
+                "server" -> "זיכרון מגובה, רשימות, תזכורות, מעקבים, משימות, יומן פעולות וחיבור טלגרם. מה שבטלפון נשאר. אי אפשר לשחזר."
+                else -> "אי אפשר לשחזר." }) },
             confirmButton = { TextButton(onClick = {
-                when (what) { "memory" -> { onFactsChange(emptyList()); showMemory = false }; "logout" -> onLogout(); else -> onClearHistory() }
+                when (what) {
+                    "memory" -> { onFactsChange(emptyList()); showMemory = false }
+                    "logout" -> onLogout()
+                    "a11y" -> { ConsentKind.grant(prefs, listOf(ConsentKind.ACCESSIBILITY)); open(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    "server" -> {
+                        serverWipe = "מוחקת…"
+                        scope.launch {
+                            val code = withContext(Dispatchers.IO) { serverDeleteAll(effectiveServerUrl(prefs), effectiveServerToken(prefs), stableDeviceId(prefs)) }
+                            serverWipe = if (code.isBlank()) "נמחק" else "שגיאה · $code"
+                        }
+                    }
+                    else -> onClearHistory()
+                }
                 confirm = null
-            }) { Text(if (what == "logout") "התנתקות" else "מחיקה", color = ErrorColor) } },
+            }) { Text(when (what) { "logout" -> "התנתקות"; "a11y" -> "הבנתי, להגדרות"; else -> "מחיקה" }, color = if (what == "a11y") AccentColor else ErrorColor) } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("ביטול", color = TextColor) } }
         )
     }

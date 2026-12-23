@@ -33,7 +33,8 @@ function setup(linked = true, extra: any = {}) {
       async get(k: string, t?: string) { const v = kv.get(k); return v === undefined ? null : (t === "arrayBuffer" ? (v as any).buffer ?? v : v); },
       async getWithMetadata(k: string, t?: string) { const v = kv.get(k); return { value: v === undefined ? null : (t === "arrayBuffer" ? (v as any) : v), metadata: kvMeta.get(k) ?? null }; },
       async put(k: string, v: any, o?: any) { kv.set(k, v); if (o?.metadata) kvMeta.set(k, o.metadata); },
-      async delete(k: string) { kv.delete(k); } } };
+      async delete(k: string) { kv.delete(k); },
+      async list(o: any) { return { keys: [...kv.keys()].filter((k) => k.startsWith(o?.prefix || "")).map((name) => ({ name })) }; } } };
   tg = []; tgOk = true; code = 200; aiCalls = 0;
   const raw = (p: string, init?: RequestInit) => worker.fetch(new Request("https://s" + p, init), env, { waitUntil() {} } as any);
   const call = async (p: string, body?: any, token = "t") => {
@@ -254,9 +255,9 @@ test("agent: web fetch not enabled -> continues without it and says so; video no
   };
   const r = await s.call("/agent/chat", agentBody("תשווי חבילות סלולר ותכיני סרטון"));
   assert.equal(r.ok, true);
-  assert.ok(r.notices.some((x: string) => x.includes("400")));
+  assert.ok(r.notices.some((x: string) => x.includes("web_fetch_disabled")));
   assert.ok(!claudeCalls.at(-1).tools.some((t: any) => t.name === "web_fetch"));
-  assert.match(claudeCalls.at(-1).messages[2].content[0].content, /video_not_configured/);
+  assert.match(claudeCalls.at(-1).messages[2].content[0].content, /video_key_missing/);
   assert.match(JSON.parse(r.text).say, /סטטוס:/);
 });
 
@@ -266,4 +267,38 @@ test("usage endpoint is real", async () => {
   await s.call("/agent/chat", agentBody("hi"));
   const u = await s.call("/usage");
   assert.equal(u.ai_used_today, 1); assert.equal(u.database, true); assert.equal(u.video, false);
+  assert.deepEqual(u.codes, { database: "ok", claude: "ok", video: "video_key_missing", storage: "ok" });
+});
+
+test("usage says db_not_connected when there is no database", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k", MAMI_DB: undefined });
+  const u = await s.call("/usage");
+  assert.equal(u.ai_used_today, null); assert.equal(u.codes.database, "db_not_connected");
+});
+
+test("feedback does not crash the server (no mail configured -> clear failure)", async () => {
+  const s = setup(true);
+  const r = await s.call("/feedback", { kind: "bug", text: "נפל לי" });
+  assert.ok([200, 502].includes(r.status), "status " + r.status);
+  assert.equal(typeof r.say, "string");
+  const e = await s.call("/feedback", { kind: "bug", text: "" });
+  assert.equal(e.status, 400);
+});
+
+test("privacy and terms are public links", async () => {
+  const s = setup(true);
+  const r = await s.raw("/privacy");
+  assert.equal(r.status, 302); assert.match(r.headers.get("location") || "", /PRIVACY_POLICY\.md$/);
+  assert.equal((await s.raw("/terms")).status, 302);
+});
+
+test("delete all my data on the server", async () => {
+  const s = setup(true);
+  await s.call("/sync/save", { name: "facts", value: "[\"x\"]" });
+  await s.call("/watch/add", { kind: "price", url: "https://shop.test/a", target: 10 }).catch(() => {});
+  const r = await s.call("/data/delete", {});
+  assert.equal(r.ok, true); assert.deepEqual(r.codes, { db: "ok", storage: "ok" });
+  assert.equal((await s.call("/sync/load?name=facts")).value, null);
+  assert.equal(s.kv.has("tgdev:" + dev), false, "telegram link removed");
+  assert.equal((await s.call("/watch/list")).watches.length, 0);
 });

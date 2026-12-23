@@ -5,6 +5,7 @@ import { chat, selfTest, ChatRequest } from "./ai";
 import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, checkQuotas, housekeeping, chatForDevice, usageFor, allowRate } from "./store";
 import { agentChat, AgentRequest } from "./agent";
 import { servePublic } from "./files";
+import { deleteDeviceData } from "./store";
 import {
   hasDb, memoryList, memorySet, memoryDelete,
   listsAll, listCreate, listRename, listDelete,
@@ -60,6 +61,12 @@ export default {
       return await setTelegramWebhook(env, url.origin);
     }
 
+    // מדיניות פרטיות ותנאי שימוש: ציבורי, מקור אחד (המסמך במאגר), כדי שהשרת והאפליקציה יפנו לאותו טקסט.
+    if ((path === "/privacy" || path === "/terms") && req.method === "GET") {
+      const doc = path === "/privacy" ? "PRIVACY_POLICY.md" : "TERMS_OF_USE.md";
+      return Response.redirect("https://github.com/s0554021820-creator/mami/blob/main/docs/legal/" + doc, 302);
+    }
+
     // דפים וקבצים שמאמי יצרה: ציבוריים לפי קישור, בלי טוקן.
     {
       const pub = await servePublic(env, req, path, req.headers.get("CF-Connecting-IP") || "0");
@@ -84,6 +91,13 @@ export default {
       return json(env, r, r.ok ? 200 : 502);
     }
 
+    if (path === "/data/delete" && req.method === "POST") {
+      const dev = deviceId(req);
+      if (!dev) return json(env, { ok: false, error: "bad device id" }, 400);
+      const r = await deleteDeviceData(env, dev);
+      const ok = r.db !== "db_error" && r.storage !== "storage_error";
+      return json(env, { ok, codes: r }, ok ? 200 : 502);
+    }
     if (path === "/usage" && req.method === "GET") {
       return json(env, await usageFor(env, deviceId(req) || "anon"));
     }

@@ -385,7 +385,7 @@ whatsapp_open: פתיחת צ'אט בוואטסאפ בלי לשלוח כלום. c
 wa_agent: ניהול "סוכן הוואטסאפ" - המנגנון שעונה אוטומטית בשם המשתמש להודעות וואטסאפ נכנסות (ברקע, דרך ההתראות). הכל נשלט מהצ'אט בדיבור, לא מהגדרות. query = הפקודה, contact = איש קשר (אופציונלי), text = הוראה קבועה (אופציונלי). השתמשי בזה כשהמשתמש נותן הוראה קבועה על איך/מתי/למי לענות בוואטסאפ. ערכי query:
   "on" = הפעלת הסוכן (אם יש contact - רק לאיש הקשר הזה; אם יש text - זו ההוראה הקבועה איך לענות לו). דוגמה: "מהיום תעני לדוד בוואטסאפ שאני בפגישה" => {"type":"wa_agent","query":"on","contact":"דוד","text":"כשהוא כותב, עני שאני בפגישה ואחזור אליו"}.
   "all_on" = לענות אוטומטית לכל מי שכותב. "all_off" = רק לרשימה שאושרה.
-  "suggest" = הסוכן יציע תשובה אבל לא ישלח בלי אישור. "autosend" = ישלח לבד.
+  "suggest" = הסוכן יציע תשובה בהתראה, והמשתמש שולח בלחיצה. אין שליחה לבד בלי אישור: "autosend" מחזיר hitl_required.
   "rule" = לזכור הוראה קבועה (ב-text, ואם רלוונטי ל-contact). דוגמה: "אם מנהל העבודה כותב בלילה תעני שאני זמין מחר" => {"type":"wa_agent","query":"rule","contact":"מנהל העבודה","text":"אם כותב בלילה, עני שאני זמין מחר בבוקר"}.
   "add"/"remove" = הוספה/הסרה של איש קשר לרשימת המענה. "off" = כיבוי הסוכן. "forget_rules" = שכחת כל ההוראות. "status" = דיווח מה מצב הסוכן.
 חשוב: ברירת המחדל של הסוכן היא שליחה אמיתית אוטומטית לפי ההוראות שהמשתמש נתן מראש; על כל תשובה שנשלחת בשמו הוא מקבל התראת שקיפות. אם המשתמש אומר במפורש "אל תשלחי בלי לשאול" - השתמשי ב-query "suggest".
@@ -1884,7 +1884,7 @@ fun runAction(context: Context, a: MamiAction): String {
                 when (cmd) {
                     "on", "enable" -> {
                         WaAgent.setEnabled(p, true)
-                        WaAgent.setAutoSend(p, true)
+                        WaAgent.setAutoSend(p, false)
                         if (who.isNotBlank()) WaAgent.addAllow(p, who)
                         if (rule.isNotBlank()) WaAgent.addRule(p, rule, who)
                         buildString {
@@ -1892,17 +1892,17 @@ fun runAction(context: Context, a: MamiAction): String {
                             if (who.isNotBlank()) { append(" לאיש הקשר "); append(who) }
                             append(". ")
                             if (rule.isNotBlank()) { append("זכרתי: \""); append(rule); append("\". ") }
-                            append("מעכשיו אני אענה בשמך בוואטסאפ כשתגיע הודעה (ותמיד תקבל התראה על מה ששלחתי).")
+                            append("כשתגיע הודעה אכין הצעת תשובה בהתראה, ושום דבר לא יישלח עד שתלחצי \"שליחה\" בהתראה.")
                         }
                     }
                     "off", "disable", "stop" -> {
                         WaAgent.setEnabled(p, false)
                         "כיביתי את סוכן הוואטסאפ. לא אענה יותר בשמך עד שתגיד לי להפעיל שוב."
                     }
-                    "all_on" -> { WaAgent.setEnabled(p, true); WaAgent.setAutoSend(p, true); WaAgent.setReplyAll(p, true); "מעכשיו אני אענה בשמך בוואטסאפ לכל מי שכותב לך. אפשר לכבות בכל רגע." }
+                    "all_on" -> { WaAgent.setEnabled(p, true); WaAgent.setAutoSend(p, false); WaAgent.setReplyAll(p, true); "מעכשיו אכין הצעת תשובה לכל מי שכותב לך, ושום דבר לא יישלח בלי לחיצה שלך על \"שליחה\"." }
                     "all_off" -> { WaAgent.setReplyAll(p, false); "ביטלתי מענה-לכולם. אני אענה רק לאנשי הקשר שאישרת." }
                     "suggest" -> { WaAgent.setEnabled(p, true); WaAgent.setAutoSend(p, false); if (who.isNotBlank()) WaAgent.addAllow(p, who); if (rule.isNotBlank()) WaAgent.addRule(p, rule, who); "מעכשיו אני רק אציע לך תשובה (לא אשלח לבד) ואתה תאשר." }
-                    "autosend" -> { WaAgent.setAutoSend(p, true); "מעכשיו אני אשלח את התשובות לבד, בלי לשאול כל פעם." }
+                    "autosend" -> { WaAgent.setAutoSend(p, false); "שליחה לבד בלי אישור לא זמינה (hitl_required). אני מציעה תשובה בהתראה, ואת שולחת בלחיצה." }
                     "rule", "remember" -> {
                         if (rule.isBlank()) "לא הבנתי איזו הוראה לזכור לוואטסאפ."
                         else { WaAgent.addRule(p, rule, who); WaAgent.setEnabled(p, true)
@@ -2284,7 +2284,8 @@ fun runAction(context: Context, a: MamiAction): String {
             "make_widget" -> WidgetStore.createFromAction(context, a)
             "check_update" -> {
                 val act = context as? Activity
-                if (act != null) { act.runOnUiThread { Updater.checkInBackground(act, force = true) }; "בודקת אם יש גרסה חדשה של מאמי…" }
+                if (act != null && Updater.installedFromPlay(context)) "העדכונים של מאמי מגיעים דרך Google Play (update_via_play)."
+                else if (act != null) { act.runOnUiThread { Updater.checkInBackground(act, force = true) }; "בודקת אם יש גרסה חדשה של מאמי…" }
                 else "אפשר לבדוק עדכון מתוך מאמי עצמה (פתח/י את האפליקציה)."
             }
             else -> runDeviceAction(context, a) ?: "אין לי פעולה כזו עדיין"

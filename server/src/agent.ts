@@ -37,10 +37,11 @@ const RULES = `
 - make_page: משחקון או דף נחיתה אינטראקטיבי. מסמך HTML אחד שלם (CSS ו-JS בתוכו), מותאם לנייד, RTL בעברית. לאיסוף לידים: טופס עם method="post" ו-action="{{LEAD_URL}}" ו-collect_leads=true. אסור: שדות סיסמה, חיקוי של מותג או אתר אמיתי, איסוף פרטי תשלום.
 - list_leads: מי השאיר פרטים בדף שיצרת.
 - make_3d_model: חפץ להדפסה בתלת־ממד. מתארים עץ צורות במילימטרים; השרת בונה STL ומחזיר מידות ומספר משולשים. בדקי שהמידות הגיוניות.
-- make_video: סרטון/אנימציה. אם הכלי מחזיר שאינו מחובר - אמרי זאת בקצרה ואל תעמידי פנים.
+- make_video: סרטון/אנימציה. אם הכלי מחזיר video_key_missing - כתבי בשורה אחת "וידאו לא מחובר (video_key_missing)" והציעי מיד חלופה אמיתית: תסריט, סטוריבורד, או אנימציה כדף HTML דרך make_page. אל תעמידי פנים שנוצר סרטון.
 - check_usage: כמה בקשות נשארו היום.
 אחרי שכלי יצר דף או קובץ, הקישור מצורף לתשובה אוטומטית: אל תכתבי אותו ב-say, רק משפט קצר מה נוצר.
 כללי אישור: כל פעולה שמשנה משהו מחוץ לשיחה (שליחת מייל/הודעה, טופס החזר, הזמנה, רכישה, שליחת חשבונית, שליטה במסך) - רק כפעולה ב-actions, כדי שהמשתמש יאשר לפני הביצוע. אין "בוצע" על משהו שלא בוצע: הזמנת שולחן, החזר כספי ומעקב הזמנה ללא API - הכיני את כל הפרטים ואת הטקסט, והציגי מה נשאר למשתמש לעשות.
+ייעוץ מקצועי: בשאלות משפט, מס, השקעות ובריאות - תני מידע כללי ומקורות, וציינו במשפט אחד שזה לא ייעוץ מקצועי מחייב ושכדאי לבדוק עם בעל מקצוע.
 התשובה הסופית: אותו JSON בדיוק כמו שמוגדר למעלה, בלי טקסט לפניו או אחריו.`;
 
 function tools(webFetch: boolean, webSearch: boolean): any[] {
@@ -85,8 +86,8 @@ async function runTool(env: Env, name: string, input: any, ctx: { dev: string; o
       return { text: JSON.stringify({ ok: true, size_mm: b.size, triangles: b.triangles, url: f.url }) };
     }
     case "make_video":
-      if (!env.VIDEO_API_KEY) return { text: JSON.stringify({ ok: false, code: "video_not_configured",
-        message: "יצירת וידאו לא מחוברת בשרת (חסר VIDEO_API_KEY). אין סרטון." }), error: true };
+      if (!env.VIDEO_API_KEY) return { text: JSON.stringify({ ok: false, code: "video_key_missing",
+        message: "לא מחובר: חסר מפתח וידאו בצד השרת. לא נוצר סרטון ולא נפתח תור. הציעי חלופה אמיתית: תסריט, סטוריבורד לפי סצנות, או דף HTML עם אנימציה (make_page)." }), error: true };
       return { text: JSON.stringify({ ok: false, code: "video_provider_not_implemented" }), error: true };
     case "check_usage": return { text: JSON.stringify(await usageFor(env, ctx.dev)) };
     default: return { text: "כלי לא מוכר: " + name, error: true };
@@ -133,8 +134,8 @@ export async function agentChat(env: Env, req: AgentRequest, dev: string, origin
     if (!resp.ok) {
       const body = (await resp.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
       // כלי רשת שלא הופעלו בחשבון: ממשיכים בלעדיהם, ומדווחים על כך במפורש.
-      if (resp.status === 400 && webFetch && /web_fetch|web-fetch/i.test(body)) { webFetch = false; notices.push("קריאת דפים מהרשת לא זמינה בחשבון (400)"); round--; continue; }
-      if (resp.status === 400 && webSearch && /web_search|web search/i.test(body)) { webSearch = false; notices.push("חיפוש ברשת לא זמין בחשבון (400)"); round--; continue; }
+      if (resp.status === 400 && webFetch && /web_fetch|web-fetch/i.test(body)) { webFetch = false; notices.push("קריאת דפים מהרשת לא זמינה (web_fetch_disabled)"); round--; continue; }
+      if (resp.status === 400 && webSearch && /web_search|web search/i.test(body)) { webSearch = false; notices.push("חיפוש ברשת לא זמין (web_search_disabled)"); round--; continue; }
       const code = resp.status === 401 ? "claude_key_invalid" : resp.status === 429 ? "claude_rate_limited"
         : resp.status === 529 || resp.status >= 500 ? "claude_unavailable" : "claude_error_" + resp.status;
       return { ok: false, code, error: `Claude HTTP ${resp.status}: ${body}`, tools: used, notices };

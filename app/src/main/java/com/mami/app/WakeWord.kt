@@ -101,6 +101,7 @@ fun findWakeMatch(text: String, phrase: String): Int {
 }
 
 fun wakeAutoApproved(prefs: SharedPreferences, a: MamiAction): Boolean {
+    if (Hitl.mustApprove(a)) return false
     if (isAuto(a)) return true
     val k = autoKeyOf(a)
     return k.isNotEmpty() && prefs.getBoolean("auto_" + k, autoDefaults[k] ?: false)

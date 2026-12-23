@@ -1,7 +1,8 @@
 name: Check
 
 # בדיקות לכל Pull Request: שרת, בדיקות יחידה, בנייה, והרצה אמיתית על אמולטורים עם
-# צילומי מסך. לא מפרסם גרסה ולא משתמש ב-Secrets.
+# צילומי מסך. לא מפרסם גרסה ולא פורס את השרת. הסוד היחיד שבשימוש: CLAUDE_API_KEY,
+# בבדיקה החיה (live) שמריצה את הסוכן מקומית מול Claude האמיתי, במודל זול.
 on:
   pull_request:
   workflow_dispatch:
@@ -24,6 +25,20 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: server } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm ci
+      - run: npm run live
+        env:
+          CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY || secrets.ANTHROPIC_API_KEY }}
+          LIVE_MODEL: ${{ vars.LIVE_MODEL || 'claude-haiku-5-5' }}
 
   build:
     runs-on: ubuntu-latest

@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "tail": "wrangler tail",
-    "test": "esbuild test/server.test.ts --bundle --platform=node --format=cjs --external:@cloudflare/puppeteer --outfile=.test/server.test.cjs --log-level=warning && node --experimental-sqlite --test .test/server.test.cjs"
+    "test": "esbuild test/server.test.ts --bundle --platform=node --format=cjs --external:@cloudflare/puppeteer --outfile=.test/server.test.cjs --log-level=warning && node --experimental-sqlite --test .test/server.test.cjs",
+    "live": "esbuild test/live.ts --bundle --platform=node --format=esm --outfile=.test/live.mjs --log-level=warning && node .test/live.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",
