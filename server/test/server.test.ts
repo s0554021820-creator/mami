@@ -7,10 +7,13 @@ import worker from "../src/index";
 import { extractPrice } from "../src/price";
 
 const dev = "11111111-2222-3333-4444-555555555555";
+let claudeCalls: any[] = [];
+let claudeReply: (b: any, h: any) => Response = () => new Response("{}");
 let page = "", code = 200, tg: string[] = [], tgOk = true, aiCalls = 0;
 (globalThis as any).fetch = async (u: any, init: any) => {
   const s = String(u);
   if (s.includes("api.telegram.org")) { tg.push(JSON.parse(init.body).text); return new Response("{}", { status: tgOk ? 200 : 403 }); }
+  if (s.includes("api.anthropic.com")) { claudeCalls.push(JSON.parse(init.body)); return claudeReply(JSON.parse(init.body), init.headers); }
   if (s.includes("groq")) { aiCalls++; return new Response(JSON.stringify({ choices: [{ message: { content: "hi" } }] })); }
   return new Response(page, { status: code });
 };
@@ -23,10 +26,16 @@ function setup(linked = true, extra: any = {}) {
     async first() { return db.prepare(q).get(...a) ?? null; },
     async run() { return { meta: { changes: Number(db.prepare(q).run(...a).changes) } }; } }; return o; },
     async batch(st: any[]) { return Promise.all(st.map((x) => x.all())); } };
-  const kv = new Map<string, string>(linked ? [["tgdev:" + dev, "9"]] : []);
+  const kv = new Map<string, any>(linked ? [["tgdev:" + dev, "9"]] : []);
+  const kvMeta = new Map<string, any>();
   const env: any = { MAMI_DB: D1, APP_TOKEN: "t", ALLOW_ORIGIN: "*", TELEGRAM_BOT_TOKEN: "x", GROQ_API_KEY: "g", ...extra,
-    MAMI_KV: { async get(k: string) { return kv.get(k) ?? null; }, async put(k: string, v: string) { kv.set(k, v); }, async delete(k: string) { kv.delete(k); } } };
+    MAMI_KV: {
+      async get(k: string, t?: string) { const v = kv.get(k); return v === undefined ? null : (t === "arrayBuffer" ? (v as any).buffer ?? v : v); },
+      async getWithMetadata(k: string, t?: string) { const v = kv.get(k); return { value: v === undefined ? null : (t === "arrayBuffer" ? (v as any) : v), metadata: kvMeta.get(k) ?? null }; },
+      async put(k: string, v: any, o?: any) { kv.set(k, v); if (o?.metadata) kvMeta.set(k, o.metadata); },
+      async delete(k: string) { kv.delete(k); } } };
   tg = []; tgOk = true; code = 200; aiCalls = 0;
+  const raw = (p: string, init?: RequestInit) => worker.fetch(new Request("https://s" + p, init), env, { waitUntil() {} } as any);
   const call = async (p: string, body?: any, token = "t") => {
     const r = await worker.fetch(new Request("https://s" + p, { method: body ? "POST" : "GET",
       headers: { "X-App-Token": token, "X-Device-Id": dev, "Content-Type": "application/json" }, body: body && JSON.stringify(body) }),
@@ -35,7 +44,7 @@ function setup(linked = true, extra: any = {}) {
   };
   const cron = () => worker.scheduled({} as any, env, {} as any);
   const watch = async () => (await call("/watch/list")).watches[0];
-  return { env, call, cron, watch, kv };
+  return { env, call, cron, watch, kv, raw };
 }
 
 for (const risk of ["financial", "external_write"]) {
@@ -163,4 +172,98 @@ test("quota is atomic under a burst from one device", async () => {
   const r = await Promise.all(Array.from({ length: 900 }, () => s.call("/ai/chat", b)));
   assert.equal(r.filter((x) => x.status === 429).length, 100);
   assert.equal(aiCalls, 800);
+});
+
+
+// ---------------- הסוכן ----------------
+const msg = (content: any[], stop = "end_turn") => new Response(JSON.stringify({ content, stop_reason: stop }));
+const final = (say: string) => msg([{ type: "text", text: JSON.stringify({ say, remember: [], actions: [] }) }]);
+const agentBody = (q: string) => ({ system: "SYS", messages: [{ role: "assistant", content: "שלום" }, { role: "user", content: q }] });
+
+test("agent: 3D model tool produces a real downloadable STL", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k" }); claudeCalls = [];
+  claudeReply = (b) => b.messages.length === 1
+    ? msg([{ type: "tool_use", id: "t1", name: "make_3d_model", input: { name: "מחזיק", shape: { type: "difference", children: [
+        { type: "cube", size: [40, 20, 10] }, { type: "cylinder", radius: 4, height: 12, translate: [10, 0, 0] }] } } }], "tool_use")
+    : final("יצרתי מחזיק");
+  const r = await s.call("/agent/chat", agentBody("תעשי לי מחזיק להדפסה"));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.tools, ["make_3d_model"]);
+  assert.equal(claudeCalls[0].system[0].cache_control.type, "ephemeral");
+  assert.equal(claudeCalls[0].messages[0].role, "user", "history starts with user");
+  const say = JSON.parse(r.text).say; assert.match(say, /40×20×10/); assert.match(say, /https:\/\/s\/f\//);
+  const tr = claudeCalls[1].messages[2].content[0]; assert.equal(tr.type, "tool_result"); assert.ok(!tr.is_error);
+  const url = r.cards[0].url.replace("https://s", "");
+  const f = await s.raw(url); // ציבורי, בלי טוקן
+  assert.equal(f.status, 200); assert.match(f.headers.get("Content-Disposition") || "", /attachment/);
+  const buf = new Uint8Array(await f.arrayBuffer());
+  const tri = new DataView(buf.buffer).getUint32(80, true);
+  assert.ok(tri > 20); assert.equal(buf.byteLength, 84 + tri * 50);
+});
+
+test("agent: bad model is reported back to Claude as an error", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k" }); claudeCalls = [];
+  claudeReply = (b) => b.messages.length === 1
+    ? msg([{ type: "tool_use", id: "t1", name: "make_3d_model", input: { name: "x", shape: { type: "cube", size: [5000, 1, 1] } } }], "tool_use")
+    : final("המידה גדולה מדי");
+  const r = await s.call("/agent/chat", agentBody("קובייה של 5 מטר"));
+  assert.equal(claudeCalls[1].messages[2].content[0].is_error, true);
+  assert.equal(r.cards.length, 0);
+});
+
+test("agent: landing page with leads, sandboxed; password pages refused", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k" }); claudeCalls = [];
+  const html = '<!doctype html><form method="post" action="{{LEAD_URL}}"><input name="phone"></form>';
+  claudeReply = (b) => b.messages.length === 1
+    ? msg([{ type: "tool_use", id: "a", name: "make_page", input: { title: "דף", html, collect_leads: true } },
+           { type: "tool_use", id: "b", name: "make_page", input: { title: "התחברות", html: '<input type="password">' } }], "tool_use")
+    : final("נוצר דף");
+  const r = await s.call("/agent/chat", agentBody("דף נחיתה עם טופס"));
+  const res = claudeCalls[1].messages[2].content;
+  assert.ok(!res[0].is_error); assert.equal(res[1].is_error, true);
+  const path = r.cards[0].url.replace("https://s", ""); const id = path.split("/")[2];
+  const p = await s.raw(path);
+  assert.match(p.headers.get("Content-Security-Policy") || "", /sandbox allow-scripts/);
+  assert.ok((await p.text()).includes(`action="https://s${path}/lead"`));
+  const fd = new FormData(); fd.set("phone", "050-0000000");
+  assert.equal((await s.raw(path + "/lead", { method: "POST", body: fd })).status, 200);
+  claudeCalls = [];
+  claudeReply = (b) => b.messages.length === 1
+    ? msg([{ type: "tool_use", id: "c", name: "list_leads", input: { page_id: id } }], "tool_use") : final("יש ליד אחד");
+  await s.call("/agent/chat", agentBody("מי השאיר פרטים?"));
+  assert.match(claudeCalls[1].messages[2].content[0].content, /050-0000000/);
+});
+
+test("agent: failures are visible, with a code and no silent fallback", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k" });
+  claudeReply = () => new Response('{"error":{"type":"authentication_error"}}', { status: 401 });
+  const r = await s.call("/agent/chat", agentBody("שלום"));
+  assert.equal(r.status, 502); assert.equal(r.code, "claude_key_invalid"); assert.equal(aiCalls, 0, "groq not used");
+  const n = setup(true, {}); assert.equal((await n.call("/agent/chat", agentBody("x"))).code, "claude_key_missing");
+});
+
+test("agent: web fetch not enabled -> continues without it and says so; video not connected", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k" }); claudeCalls = [];
+  claudeReply = (b, h) => {
+    if (h["anthropic-beta"]) return new Response('{"error":{"message":"web_fetch tool is not enabled"}}', { status: 400 });
+    return b.messages.length === 1
+      ? msg([{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "חבילות סלולר" } },
+             { type: "web_search_tool_result", tool_use_id: "s1", content: [] },
+             { type: "tool_use", id: "v", name: "make_video", input: { prompt: "פרסומת" } }], "tool_use")
+      : final("השוואה מוכנה");
+  };
+  const r = await s.call("/agent/chat", agentBody("תשווי חבילות סלולר ותכיני סרטון"));
+  assert.equal(r.ok, true);
+  assert.ok(r.notices.some((x: string) => x.includes("400")));
+  assert.ok(!claudeCalls.at(-1).tools.some((t: any) => t.name === "web_fetch"));
+  assert.match(claudeCalls.at(-1).messages[2].content[0].content, /video_not_configured/);
+  assert.match(JSON.parse(r.text).say, /סטטוס:/);
+});
+
+test("usage endpoint is real", async () => {
+  const s = setup(true, { CLAUDE_API_KEY: "k" });
+  claudeReply = () => final("hi");
+  await s.call("/agent/chat", agentBody("hi"));
+  const u = await s.call("/usage");
+  assert.equal(u.ai_used_today, 1); assert.equal(u.database, true); assert.equal(u.video, false);
 });

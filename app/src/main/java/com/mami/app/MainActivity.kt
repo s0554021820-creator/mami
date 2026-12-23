@@ -225,7 +225,7 @@ golden_ratio: חלוקת מספר לשני חלקים ביחס הזהב (1.618).
 ratio_simplify: פישוט יחס בין שני מספרים. query = שני המספרים. השתמשי ל"תפשטי את היחס 1920 ל-1080".
 prime_factors: פירוק מספר לגורמים ראשוניים. query = המספר. השתמשי ל"תפרקי 360 לגורמים ראשוניים".
 planet_age: הגיל שלך בכוכבי לכת אחרים (אורך שנה שונה). query = הגיל בשנים. כלי כיף ל"בן כמה אני על מאדים".
---- שליטה ב-GitHub (דורש טוקן אישי שהמשתמש שומר בהגדרות > מחברים) ---
+--- שליטה ב-GitHub (דורש טוקן אישי; אם חסר - connect_service עם query "GitHub") ---
 github_repos: הצגת רשימת הריפוזיטוריז של המשתמש. בלי פרמטרים. השתמשי ל"מה הריפו שלי בגיטהאב", "תראי לי את הפרויקטים שלי".
 github_read: קריאת קובץ מריפו. app = שם הריפו בפורמט owner/name, query = נתיב הקובץ (למשל app/src/Main.kt). השתמשי ל"תקראי את הקובץ X מהריפו Y". אחרי הקריאה אפשר לנתח/לסכם/להסביר את הקוד.
 github_commits: הצגת הקומיטים האחרונים. app = owner/name. השתמשי ל"מה השינויים האחרונים בריפו".
@@ -233,7 +233,7 @@ github_issues: הצגת ה-issues הפתוחים. app = owner/name. השתמשי
 github_search: חיפוש ריפוזיטוריז ב-GitHub. query = מה לחפש. השתמשי ל"תחפשי בגיטהאב פרויקט ל...".
 github_create_issue: פתיחת issue חדש (כתיבה - דורש אישור). app = owner/name, query = כותרת ה-issue, text = התוכן. השתמשי ל"תפתחי issue בריפו X שכתוב בו...".
 github_write: יצירה או עדכון של קובץ בריפו, כלומר קומיט (כתיבה - דורש אישור). app = owner/name, query = נתיב הקובץ, text = התוכן המלא של הקובץ, contact = הודעת הקומיט (לא חובה). השתמשי ל"תשמרי את הקוד הזה בקובץ X בריפו Y". כתבי את תוכן הקובץ בעצמך ב-text.
---- טלגרם (דורש טוקן בוט שהמשתמש יוצר אצל @BotFather ושומר בהגדרות > מחברים) ---
+--- טלגרם (דורש טוקן בוט שהמשתמש יוצר אצל @BotFather ומחבר בצ'אט עם connect_service, query "טלגרם") ---
 telegram_updates: קריאת ההודעות הנכנסות האחרונות לבוט (כולל chat id של כל שולח). בלי פרמטרים. השתמשי ל"מה כתבו לי בטלגרם", "יש הודעות חדשות בטלגרם".
 telegram_send: שליחת הודעה בטלגרם (כתיבה - דורש אישור). contact = ה-chat id (מספרי) או @username של ערוץ/קבוצה, text = תוכן ההודעה. השתמשי ל"תשלחי בטלגרם ל... ש...". חשוב: בוט יכול לשלוח רק למי שכבר כתב לבוט /start, או לערוץ/קבוצה שהבוט חבר בהם - אם לא יודעים את ה-chat id, קודם הריצי telegram_updates כדי לראות אותו. אל תמציאי chat id.
 --- רשתות חברתיות אחרות (אינסטגרם, פייסבוק, טיקטוק, וואטסאפ) ---
@@ -787,19 +787,12 @@ fun askAI(
     }
     groqMessages.put(JSONObject().put("role", "user").put("content", question))
 
-    // אם מוגדר שרת מאמי - מנסים אותו קודם (המפתחות מוסתרים בשרת). אם נכשל, ממשיכים
-    // למנועים המקומיים כגיבוי, כך שתמיד תהיה תשובה.
+    // שרת מוגדר: כל השיחה עוברת דרך הסוכן (Claude עם כלים). כשל מוצג עם קוד, בלי
+    // מעבר שקט למנוע מקומי שנותן תשובה חלשה יותר.
     if (serverUrl.isNotBlank()) {
-        val r = serverChat(serverUrl, serverToken, groqMessages, deviceId = serverDeviceId)
-        if (r != null) return r
-        // השרת מוגדר אבל לא החזיר תשובה. אם למשתמש אין מפתח AI אישי משלו - אין טעם
-        // לבקש ממנו להדביק מפתח (מאמי אמורה לעבוד מהקופסה דרך השרת). מחזירים הודעה
-        // ידידותית במקום "חסר מפתח קלוד".
-        val hasOwnKey = claudeKey.isNotBlank() || nvidiaKey.isNotBlank() || savedKey.isNotBlank()
-        if (!hasOwnKey) {
-            val why = if (lastServerError.isNotBlank()) " סיבה: $lastServerError" else ""
-            return "אני כאן, אבל כרגע לא הצלחתי להתחבר לשרת ה-AI של מאמי 🙏 נסה/י שוב בעוד רגע.$why"
-        }
+        val r = serverAgent(serverUrl, serverToken, serverDeviceId, system, history, question)
+        if (r.ok) return r.text
+        return JSONObject().put("say", agentErrorSay(r)).put("remember", JSONArray()).put("actions", JSONArray()).toString()
     }
 
     if (engine == "claude") {

@@ -2,7 +2,9 @@ import { Env } from "./env";
 import { json, text, cors, readJson } from "./http";
 import { checkAppToken, checkQueryToken, deviceId } from "./auth";
 import { chat, selfTest, ChatRequest } from "./ai";
-import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, checkQuotas, housekeeping, chatForDevice } from "./store";
+import { saveBlob, loadBlob, listScheduled, putScheduled, makeLinkCode, checkQuotas, housekeeping, chatForDevice, usageFor, allowRate } from "./store";
+import { agentChat, AgentRequest } from "./agent";
+import { servePublic } from "./files";
 import {
   hasDb, memoryList, memorySet, memoryDelete,
   listsAll, listCreate, listRename, listDelete,
@@ -58,12 +60,34 @@ export default {
       return await setTelegramWebhook(env, url.origin);
     }
 
+    // דפים וקבצים שמאמי יצרה: ציבוריים לפי קישור, בלי טוקן.
+    {
+      const pub = await servePublic(env, req, path, req.headers.get("CF-Connecting-IP") || "0");
+      if (pub) return pub;
+    }
+
     // כל השאר דורש מפתח אפליקציה (אם הוגדר)
     if (!checkAppToken(req, env)) {
       return json(env, { ok: false, error: "unauthorized" }, 401);
     }
 
     // --- פרוקסי AI ---
+    if (path === "/agent/chat" && req.method === "POST") {
+      const dev = deviceId(req);
+      const ip = req.headers.get("CF-Connecting-IP") || "0";
+      const q = await checkQuotas(env, dev || "", ip, ctx);
+      if (q !== "ok") return json(env, { ok: false, code: q === "total" ? "daily_budget" : "rate_limited",
+        error: q === "total" ? "המכסה היומית של השירות נגמרה" : "המכסה היומית שלך נגמרה" }, 429);
+      const body = await readJson<AgentRequest>(req);
+      if (!body) return json(env, { ok: false, code: "bad_json", error: "גוף הבקשה אינו JSON" }, 400);
+      const r = await agentChat(env, body, dev || "anon", new URL(req.url).origin);
+      return json(env, r, r.ok ? 200 : 502);
+    }
+
+    if (path === "/usage" && req.method === "GET") {
+      return json(env, await usageFor(env, deviceId(req) || "anon"));
+    }
+
     if (path === "/ai/chat" && req.method === "POST") {
       const body = await readJson<ChatRequest>(req);
       if (!body) return json(env, { ok: false, error: "bad json" }, 400);

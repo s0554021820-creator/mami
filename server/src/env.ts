@@ -27,6 +27,8 @@ export interface Env {
   GROQ_API_KEY?: string;
   GEMINI_API_KEY?: string;
   CLAUDE_API_KEY?: string;
+  AGENT_MODEL?: string;   // המודל של הסוכן (ברירת מחדל claude-sonnet-5-6)
+  VIDEO_API_KEY?: string; // שירות יצירת וידאו (לא מחובר כרגע)
   NVIDIA_API_KEY?: string;
 
   // טלגרם (שלב webhook)

@@ -70,6 +70,27 @@ export async function checkQuotas(env: Env, dev: string, ip: string, ctx?: { wai
   }
 }
 
+// מכסה ומצב חיבור אמיתיים, להצגה בהגדרות ולכלי check_usage.
+export async function usageFor(env: Env, dev: string): Promise<Record<string, unknown>> {
+  const day = new Date().toISOString().slice(0, 10);
+  let used: number | null = null;
+  if (env.MAMI_DB) {
+    try {
+      const r = await env.MAMI_DB.prepare("SELECT n FROM usage_counter WHERE k=?").bind(`dev:${day}:${dev}`).first<{ n: number }>();
+      used = r?.n ?? 0;
+    } catch { used = null; }
+  }
+  return {
+    ok: true,
+    ai_used_today: used,
+    ai_daily_limit: 800,
+    database: !!env.MAMI_DB,
+    storage: !!env.MAMI_KV,
+    claude: !!env.CLAUDE_API_KEY,
+    video: !!env.VIDEO_API_KEY,
+  };
+}
+
 // ניקוי שגרתי: מונים של אתמול ולפני, יומן פעולות מעל 90 יום, משימות שהסתיימו מעל 30 יום.
 export async function housekeeping(env: Env): Promise<void> {
   if (!env.MAMI_DB) return;
