@@ -5713,55 +5713,8 @@ fun MamiScreen() {
                     Text("מאמי היא עוזרת AI חכמה בעברית: שולטת בטלפון, מתחברת לשירותים, בונה אפליקציות ומבצעת משימות - בשיחה חופשית.", color = TextColor, fontSize = 13.sp)
                     Text("גרסה: " + (try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }), color = SubColor, fontSize = 12.sp)
 
-                    SectionTitle("עזרה - איך משתמשים")
-                    Text("• דברי איתי חופשי: \"תבני לי אפליקציית רשימת קניות\", \"תחברי גוגל\", \"תזכירי לי מחר ב-8\".\n• שליטה בטלפון: \"תדליקי בלוטות'\", \"תצלמי מסך\", \"תעבירי למסך בהיר\".\n• חיבור שירות: \"תחברי וורסל\" - ואני אומר בדיוק מה צריך.\n• אפשר גם בקול: \"היי מאמי\".", color = TextColor, fontSize = 13.sp)
-
                     SectionTitle("מדיניות פרטיות")
-                    Text("הנתונים שלך (שיחות, זיכרון, הגדרות) נשמרים על הטלפון, ובגיבוי - בתיקייה פרטית ונסתרת בגוגל דרייב של החשבון שלך בלבד, לא בשרת שלנו. בקשות ה-AI עוברות דרך שרת מאמי כדי לקבל תשובה, בלי שמירת תוכן השיחות. מאמי לא מוכרת ולא משתפת את המידע שלך עם אף אחד. אפשר למחוק את כל הזיכרון בכל רגע, למטה.", color = TextColor, fontSize = 13.sp)
-                    Spacer(Modifier.height(12.dp))
-
-                    SectionTitle("דיווח ומשוב")
-                    Text(
-                        "מצאת באג? יש לך הצעה או סתם מילה טובה? כתוב/י כאן, אפשר גם לצרף תמונות וסרטונים. זה מגיע ישירות לצוות מאמי.",
-                        color = SubColor, fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((k, lbl) in listOf("bug" to "באג", "idea" to "הצעה", "comment" to "תגובה")) {
-                            if (feedbackKind == k) {
-                                Button(onClick = { feedbackKind = k }) { Text(lbl) }
-                            } else {
-                                OutlinedButton(onClick = { feedbackKind = k }) { Text(lbl) }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = feedbackText,
-                        onValueChange = { feedbackText = it },
-                        label = { Text("מה תרצה לספר לנו?") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 3
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { feedbackLauncher.launch("*/*") }) {
-                        Text(if (feedbackUris.isEmpty()) "צרף תמונות / סרטונים" else "צרף עוד (" + feedbackUris.size + ")")
-                    }
-                    if (feedbackUris.isNotEmpty()) {
-                        for (u in feedbackUris) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                            ) {
-                                Text("📎 " + feedbackFileName(u, "קובץ"), color = TextColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                Text("✕", color = SubColor, fontSize = 16.sp, modifier = Modifier.clickable { feedbackUris = feedbackUris.filter { it != u } })
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Button(onClick = { sendFeedbackNow() }, enabled = !feedbackBusy, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (feedbackBusy) "שולח…" else "שלח דיווח")
-                    }
+                    Text("הנתונים שלך נשמרים על הטלפון ובגיבוי פרטי בדרייב שלך בלבד. מאמי לא מוכרת ולא משתפת את המידע. אפשר למחוק את כל הזיכרון בכל רגע, למטה.", color = TextColor, fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
 
                     SectionTitle("יומן פעולות")
@@ -5778,7 +5731,7 @@ fun MamiScreen() {
 
                     SectionTitle("הזיכרון של מאמי" + (if (facts.isNotEmpty()) " (" + facts.size + ")" else ""))
                     Text(
-                        "כל מה שמאמי זוכרת עלייך. מאמי מוסיפה לכאן לבד עובדות קבועות שאת מספרת (שם, משפחה, העדפות, יעדים), ואפשר גם לערוך, להוסיף או למחוק ידנית. הזיכרון מגובה אוטומטית לדרייב שלך אם חיברת את גוגל.",
+                        "כל מה שמאמי זוכרת עליך. אפשר לערוך, להוסיף או למחוק.",
                         color = SubColor, fontSize = 11.sp
                     )
                     Spacer(Modifier.height(8.dp))
@@ -5984,6 +5937,49 @@ fun MamiScreen() {
                             saveFacts(dataPrefs, facts)
                             memStatus = "נמחק כל הזיכרון."
                         }) { Text("מחק את כל הזיכרון", color = SubColor) }
+                    }
+                    Spacer(Modifier.height(40.dp))
+                    }
+
+                    SettingsFolder("תמיכה ומשוב", settingsCat, { settingsCat = it }) {
+                    SectionTitle("דיווח ומשוב")
+                    Text("מצאת באג או יש רעיון? כתוב/י כאן. אפשר לצרף תמונות וסרטונים.", color = SubColor, fontSize = 11.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((k, lbl) in listOf("bug" to "באג", "idea" to "הצעה", "comment" to "תגובה")) {
+                            if (feedbackKind == k) {
+                                Button(onClick = { feedbackKind = k }) { Text(lbl) }
+                            } else {
+                                OutlinedButton(onClick = { feedbackKind = k }) { Text(lbl) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = feedbackText,
+                        onValueChange = { feedbackText = it },
+                        label = { Text("מה תרצה לספר לנו?") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = { feedbackLauncher.launch("*/*") }) {
+                        Text(if (feedbackUris.isEmpty()) "צרף תמונות / סרטונים" else "צרף עוד (" + feedbackUris.size + ")")
+                    }
+                    if (feedbackUris.isNotEmpty()) {
+                        for (u in feedbackUris) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                            ) {
+                                Text("📎 " + feedbackFileName(u, "קובץ"), color = TextColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                Text("✕", color = SubColor, fontSize = 16.sp, modifier = Modifier.clickable { feedbackUris = feedbackUris.filter { it != u } })
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Button(onClick = { sendFeedbackNow() }, enabled = !feedbackBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (feedbackBusy) "שולח…" else "שלח דיווח")
                     }
                     Spacer(Modifier.height(40.dp))
                     }

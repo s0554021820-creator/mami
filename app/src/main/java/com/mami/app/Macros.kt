@@ -148,7 +148,7 @@ data class Skill(val id: Long, val title: String, val text: String, val url: Str
 // גוונים מעודנים ומאופקים (לא צבעי "סוכריות") לכפתורים האישיים.
 val ButtonPalette = listOf<Long>(
     0xFF3F4A63, 0xFF6F675B, 0xFF4A5A4E, 0xFF5B6680,
-    0xFF8C7250, 0xFF7D5A5A, 0xFF4E6273, 0xFF8A8F99
+    0xFF3A5A7A, 0xFF7D5A5A, 0xFF4E6273, 0xFF8A8F99
 )
 
 fun colorFromName(n: String): Long = when (n.trim().lowercase()) {
@@ -163,14 +163,8 @@ fun colorFromName(n: String): Long = when (n.trim().lowercase()) {
     else -> ButtonPalette[0]
 }
 
-fun defaultButtons(): List<MacroButton> = listOf(
-    MacroButton(1, "מזג אוויר", "מה מזג האוויר היום?", "", ButtonPalette[4]),
-    MacroButton(2, "פנס", "תדליקי פנס", "", ButtonPalette[2]),
-    MacroButton(3, "טיימר 10 דקות", "תגדירי טיימר ל-10 דקות", "", ButtonPalette[3]),
-    MacroButton(4, "המכשיר שלי", "איזה מכשיר יש לי ומה מצב הסוללה?", "", ButtonPalette[6]),
-    MacroButton(5, "הורדות", "מה יש בתיקיית ההורדות?", "", ButtonPalette[1]),
-    MacroButton(6, "תדרוך בוקר", "תני לי תדרוך בוקר קצר: מה מזג האוויר, אילו תזכורות יש לי, ומה יש לי קרוב ביומן", "", ButtonPalette[0])
-)
+// ברירת מחדל: בלי כפתורים. המשתמש מוסיף בעצמו עם ה-+ (לפי בקשת הבעלים).
+fun defaultButtons(): List<MacroButton> = emptyList()
 
 fun loadButtons(p: SharedPreferences): List<MacroButton> {
     if (!p.contains("buttons")) return defaultButtons()
