@@ -4535,7 +4535,11 @@ fun MamiScreen() {
             }
         }
 
-        if (showSettings && !inPip) {
+        // מסך ההגדרות עטוף בפונקציית composable מקומית כדי שהוא יתקמפל למתודה נפרדת
+        // ולא ינפח את MamiScreen (שחצתה את גבול אימות הבייטקוד של אנדרואיד וקרסה).
+        // סגירה (closure) תופסת את כל משתני המצב, בלי צורך להעביר פרמטרים.
+        @Composable
+        fun settingsUi() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -6052,6 +6056,7 @@ fun MamiScreen() {
                 }
             }
         }
+        if (showSettings && !inPip) { settingsUi() }
 
         val fv = fileView
         if (fv != null && !inPip) {
