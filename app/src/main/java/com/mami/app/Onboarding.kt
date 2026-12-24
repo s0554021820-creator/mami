@@ -1,5 +1,6 @@
 package com.mami.app
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,6 +11,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -102,48 +104,100 @@ fun OnboardingFlow(onDone: () -> Unit) {
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // דילוג (מופיע כל עוד לא בעמוד האחרון)
-            Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.CenterStart) {
-                if (!last) Text("דילוג", color = SubColor, fontSize = 15.sp, modifier = Modifier.clickable { onDone() })
-            }
-            Spacer(Modifier.weight(1f))
-            // נקודות-גלולה: הפעילה מתרחבת
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                for (i in 0 until pages) {
-                    val on = i == pager.currentPage
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 3.dp)
-                            .height(7.dp)
-                            .width(if (on) 22.dp else 7.dp)
-                            .clip(CircleShape)
-                            .background(if (on) AccentColor else SubColor.copy(alpha = 0.35f))
-                    )
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            // כפתור קדימה / המשך
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(AccentColor)
-                    .clickable {
-                        if (!last) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-                        else onDone()
-                    },
-                contentAlignment = Alignment.Center
+        if (last) {
+            // עמוד אחרון: נקודות + כפתור רחב "יאללה, בוא נתחיל" שמוביל להתחברות.
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (last) Text("✓", color = OnAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                else NextChevron(OnAccent)
+                PageDots(pages, pager.currentPage)
+                Spacer(Modifier.height(22.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(AccentColor)
+                        .clickable { onDone() }
+                        .padding(vertical = 15.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("יאללה, בוא נתחיל", color = OnAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.CenterStart) {
+                    Text("דילוג", color = SubColor, fontSize = 15.sp, modifier = Modifier.clickable { onDone() })
+                }
+                Spacer(Modifier.weight(1f))
+                PageDots(pages, pager.currentPage)
+                Spacer(Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(AccentColor)
+                        .clickable { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
+                    contentAlignment = Alignment.Center
+                ) { NextChevron(OnAccent) }
             }
         }
     }
 }
+
+// נקודות-גלולה: הנקודה הפעילה מתרחבת.
+@Composable
+private fun PageDots(count: Int, current: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        for (i in 0 until count) {
+            val on = i == current
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 3.dp)
+                    .height(7.dp)
+                    .width(if (on) 22.dp else 7.dp)
+                    .clip(CircleShape)
+                    .background(if (on) AccentColor else SubColor.copy(alpha = 0.35f))
+            )
+        }
+    }
+}
+
+// מסך מעבר אחרי לחיצה על התחברות Google: עיגול מסתובב בזמן החיבור, ובסיום
+// ווי עם עיגול צהוב מסביב. מכסה את מסך ההתחברות עד הכניסה לאפליקציה.
+@Composable
+fun LoginProgress(success: Boolean) {
+    val pop by animateFloatAsState(targetValue = if (success) 1f else 0.6f, label = "checkPop")
+    Column(
+        modifier = Modifier.fillMaxSize().background(BgColor).clickable(enabled = false) { },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        if (!success) {
+            CircularProgressIndicator(color = AccentColor, strokeWidth = 3.dp, modifier = Modifier.size(64.dp))
+            Spacer(Modifier.height(22.dp))
+            Text("מתחברת...", color = SubColor, fontSize = 16.sp)
+        } else {
+            Box(modifier = Modifier.size(96.dp).scale(pop), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.size(96.dp)) {
+                    val w = size.width; val h = size.height
+                    val ring = 4.dp.toPx()
+                    drawCircle(color = CheckYellow, radius = w * 0.46f, style = Stroke(width = ring))
+                    val sw = 5.dp.toPx()
+                    drawLine(CheckYellow, Offset(w * 0.30f, h * 0.52f), Offset(w * 0.45f, h * 0.66f), sw, cap = StrokeCap.Round)
+                    drawLine(CheckYellow, Offset(w * 0.45f, h * 0.66f), Offset(w * 0.70f, h * 0.36f), sw, cap = StrokeCap.Round)
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            Text("מחובר!", color = TextColor, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+// צהוב הצ'ק של אישור ההתחברות (לבקשת המשתמש; שאר האפליקציה כחולה).
+private val CheckYellow = Color(0xFFFFC94D)
 
 // שער התחברות חובה: גוגל כאפשרות ראשית, אימייל כגיבוי (כדי שאי-אפשר יהיה להינעל
 // בחוץ אם הגדרת גוגל עדיין לא הושלמה). חוסם את הכניסה עד שמתחברים.

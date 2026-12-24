@@ -601,6 +601,8 @@ fun MamiScreen() {
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var loggedIn by remember { mutableStateOf(prefs.getBoolean("logged_in", false)) }
+    var loginBusy by remember { mutableStateOf(false) }
+    var loginDone by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var indexMsg by remember { mutableStateOf("") }
     var greetingText by remember { mutableStateOf(prefs.getString("greeting_override", "") ?: "") }
@@ -912,8 +914,12 @@ fun MamiScreen() {
     ) { result ->
         val acc = googleAccountFromResult(result.data)
         if (acc != null) {
+            // רצף אישור: עיגול מסתובב -> ווי צהוב -> כניסה.
+            loginBusy = true
+            loginDone = false
             prefs.edit().putBoolean("logged_in", true).putString("user_email", acc.email ?: "").apply()
-            loggedIn = true
+            mainHandler.postDelayed({ loginBusy = false; loginDone = true }, 900)
+            mainHandler.postDelayed({ loggedIn = true }, 2100)
         }
     }
 
@@ -4547,9 +4553,14 @@ fun MamiScreen() {
             }
         }
 
-        // שער התחברות חובה - הדבר הראשון שרואים בהורדה חדשה, עוד לפני האונבורדינג.
-        // גוגל כאפשרות ראשית; אימייל כגיבוי קטן כדי שלא ייווצר מצב של נעילה בחוץ.
-        if (!loggedIn && !inPip) {
+        // זרימת פתיחה: קודם היכרות עם מאמי, ואז "יאללה בוא נתחיל" -> שער התחברות.
+        if (showOnboarding && !inPip) {
+            OnboardingFlow(onDone = {
+                prefs.edit().putBoolean("onboarded", true).apply()
+                showOnboarding = false
+            })
+        } else if (!loggedIn && !inPip) {
+            // שער התחברות חובה. גוגל כאפשרות ראשית; אימייל כגיבוי קטן נגד נעילה.
             LoginGate(
                 onGoogle = { loginGoogleLauncher.launch(googleLoginIntent(context)) },
                 onEmailContinue = { em ->
@@ -4557,12 +4568,11 @@ fun MamiScreen() {
                     loggedIn = true
                 }
             )
-        } else if (showOnboarding && !inPip) {
-            // רק אחרי התחברות מגיעים להיכרות עם מאמי.
-            OnboardingFlow(onDone = {
-                prefs.edit().putBoolean("onboarded", true).apply()
-                showOnboarding = false
-            })
+        }
+
+        // מסך אישור ההתחברות (עיגול מסתובב -> ווי צהוב), מעל שער ההתחברות.
+        if ((loginBusy || loginDone) && !loggedIn && !inPip) {
+            LoginProgress(success = loginDone)
         }
 
         // מסך ההגדרות עטוף בפונקציית composable מקומית כדי שהוא יתקמפל למתודה נפרדת
