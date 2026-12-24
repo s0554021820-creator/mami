@@ -24,40 +24,26 @@ object Updater {
 
     data class Info(val buildNumber: Int, val apkUrl: String, val notes: String)
 
-    // בודק ברקע, ואם יש עדכון - מציג דיאלוג קטן. throttled לפעם ב-6 שעות (אלא אם force).
+    // בודק ברקע, ואם יש עדכון - מוריד ומתקין לבד בלי לשאול (כמו עדכון אוטומטי).
+    // throttled לפעם ב-6 שעות (אלא אם force). אנדרואיד עדיין מציג מסך "התקן" פעם
+    // אחת, כי התקנה שקטה לגמרי אפשרית רק דרך חנות/הרשאת בעלים - זו מגבלת מערכת.
     fun checkInBackground(activity: Activity, force: Boolean = false) {
         val prefs = activity.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
         val last = prefs.getLong("last_update_check", 0L)
         val now = System.currentTimeMillis()
         if (!force && now - last < CHECK_INTERVAL_MS) return
-        // לא קופצים מעל מסך הפתיחה בהפעלה הראשונה, וגם לא בבנייה מקומית/בדיקה (מספר בנייה 0).
+        // לא מתעדכנים לפני סיום מסך הפתיחה, וגם לא בבנייה מקומית/בדיקה (מספר בנייה 0).
         if (!force && (!prefs.getBoolean("onboarded", false) || BuildConfig.BUILD_NUMBER == 0)) return
         Thread {
             val info = fetchLatest() ?: return@Thread
             prefs.edit().putLong("last_update_check", now).apply()
             if (info.buildNumber <= BuildConfig.BUILD_NUMBER) return@Thread
-            // דילוג על גרסה שהמשתמש ביקש לדלג עליה (לחץ "אחר כך" לאותה גרסה).
-            if (!force && prefs.getInt("update_skip_build", -1) == info.buildNumber) return@Thread
-            activity.runOnUiThread { promptUpdate(activity, info) }
+            // עדכון אוטומטי: מודיעים בקצרה ומורידים+מתקינים לבד, בלי דיאלוג אישור.
+            activity.runOnUiThread {
+                try { Toast.makeText(activity, "מאמי מתעדכנת לגרסה חדשה…", Toast.LENGTH_SHORT).show() } catch (e: Exception) {}
+            }
+            downloadAndInstall(activity, info.apkUrl)
         }.start()
-    }
-
-    private fun promptUpdate(activity: Activity, info: Info) {
-        if (activity.isFinishing) return
-        try {
-            android.app.AlertDialog.Builder(activity)
-                .setTitle("יש גרסה חדשה של מאמי")
-                .setMessage("יצאה גרסה מעודכנת. לעדכן עכשיו? ההורדה אוטומטית, ואחריה צריך רק לאשר \"התקן\" פעם אחת.")
-                .setPositiveButton("עדכן עכשיו") { _, _ ->
-                    Toast.makeText(activity, "מורידה את העדכון…", Toast.LENGTH_SHORT).show()
-                    Thread { downloadAndInstall(activity, info.apkUrl) }.start()
-                }
-                .setNegativeButton("אחר כך") { _, _ ->
-                    activity.getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
-                        .edit().putInt("update_skip_build", info.buildNumber).apply()
-                }
-                .show()
-        } catch (e: Exception) {}
     }
 
     // מוריד את ה-APK ופותח את מתקין המערכת. מחזיר true אם הצליח להתחיל התקנה.
