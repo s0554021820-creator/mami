@@ -489,8 +489,21 @@ fun SettingsFolder(
             Text("‹", color = AccentColor, fontSize = 20.sp)
         }
     } else if (selected == title) {
+        // תוכן הקטגוריה הפתוחה עטוף בכרטיס Material (רקע משטח, פינות מעוגלות,
+        // ריווח נדיב) כדי שגם המסכים הפנימיים ייראו כמו כרטיסים, בדיוק כמו
+        // מסך רשימת הקטגוריות ומסכי ההגדרות של אנדרואיד.
         Column(modifier = Modifier.fillMaxWidth()) {
-            content()
+            Spacer(Modifier.height(10.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SurfaceColor)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                content()
+            }
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -1188,6 +1201,8 @@ fun MamiScreen() {
     var feedbackText by remember { mutableStateOf("") }
     var feedbackUris by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
     var feedbackBusy by remember { mutableStateOf(false) }
+    // מסך "תודה על המשוב" שמוצג ל-2 שניות אחרי שליחה מוצלחת, ואז חוזר להגדרות.
+    var showFeedbackThanks by remember { mutableStateOf(false) }
     val feedbackLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetMultipleContents()
     ) { uris -> if (!uris.isNullOrEmpty()) feedbackUris = (feedbackUris + uris).take(8) }
@@ -1232,8 +1247,12 @@ fun MamiScreen() {
                 serverFeedback(url, tok, dev, kind, txt + note, arr, ver)
             }
             feedbackBusy = false
-            if (result.first) { feedbackText = ""; feedbackUris = emptyList() }
-            addMsg(false, result.second)
+            if (result.first) {
+                feedbackText = ""; feedbackUris = emptyList()
+                showFeedbackThanks = true
+            } else {
+                addMsg(false, result.second)
+            }
         }
     }
 
@@ -6033,8 +6052,20 @@ fun MamiScreen() {
                         minLines = 3
                     )
                     Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { feedbackLauncher.launch("*/*") }) {
-                        Text(if (feedbackUris.isEmpty()) "צרף תמונות / סרטונים" else "צרף עוד (" + feedbackUris.size + ")")
+                    // כפתור צירוף קבצים כסימן + רגיל (במקום כפתור טקסט).
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, SubColor.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .clickable { feedbackLauncher.launch("*/*") },
+                            contentAlignment = Alignment.Center
+                        ) { PlusIcon(AccentColor) }
+                        if (feedbackUris.isNotEmpty()) {
+                            Spacer(Modifier.width(10.dp))
+                            Text(feedbackUris.size.toString() + " קבצים", color = SubColor, fontSize = 12.sp)
+                        }
                     }
                     if (feedbackUris.isNotEmpty()) {
                         for (u in feedbackUris) {
@@ -6088,6 +6119,16 @@ fun MamiScreen() {
                 Spacer(Modifier.height(6.dp))
                 Text("הקש כדי לפתוח", color = SubColor, fontSize = 14.sp)
             }
+        }
+
+        // מסך "תודה על המשוב": מוצג 2 שניות אחרי שליחה מוצלחת, ואז חוזר לרשימת ההגדרות.
+        if (showFeedbackThanks) {
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(2000)
+                showFeedbackThanks = false
+                settingsCat = null
+            }
+            FeedbackThanksOverlay()
         }
     }
 

@@ -1295,6 +1295,22 @@ fun ErrorRobotCard() {
     }
 }
 
+// מסך "תודה על המשוב" מלא-מסך שמוצג כמה שניות אחרי שליחת משוב מוצלחת.
+@Composable
+fun FeedbackThanksOverlay() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(R.drawable.feedback_thanks),
+            contentDescription = "תודה על המשוב",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
 // ============================================================
 // כרטיס מזג אוויר בתוך הצ'אט: מפרק את משפט התחזית שמאמי מייצרת ומציג אותו
 // כרטיס נקי עם אמוג'י, טמפרטורה נוכחית, טווח יומי וסיכוי לגשם.
