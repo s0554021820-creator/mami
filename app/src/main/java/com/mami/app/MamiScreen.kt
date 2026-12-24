@@ -6091,7 +6091,8 @@ fun MamiScreen() {
         }
     }
 
-    if (showEditor) {
+    @Composable
+    fun showEditorUi() {
         ButtonEditor(
             initial = editTarget,
             onSave = { nb ->
@@ -6115,8 +6116,10 @@ fun MamiScreen() {
             onDismiss = { showEditor = false }
         )
     }
+    if (showEditor) showEditorUi()
 
-    if (showSpeedy) {
+    @Composable
+    fun showSpeedyUi() {
         AlertDialog(
             containerColor = SurfaceColor,
             titleContentColor = TextColor,
@@ -6151,11 +6154,14 @@ fun MamiScreen() {
             }
         )
     }
+    if (showSpeedy) showSpeedyUi()
 
     // מצב לייב - שיחה קולית רציפה על מסך מלא, בדיוק בסגנון Gemini Live:
     // סרגל עליון (עוד / רמקול / כתוביות), מרכז עם אורב מונפש וכתוביות, וסרגל
     // תחתון (סיום / מיקרופון / אורב חי / הוספה) - כל הלחצנים עושים פעולה אמיתית.
-    if (liveMode) {
+    // מצב לייב עטוף בפונקציה מקומית (מתודה נפרדת) כדי לא לנפח את MamiScreen.
+    @Composable
+    fun liveModeUi() {
         val speaking = status.contains("מדבר")
         Dialog(
             onDismissRequest = { liveStop() },
@@ -6296,6 +6302,7 @@ fun MamiScreen() {
             }
         }
     }
+    if (liveMode) liveModeUi()
 }
 
 // פאנל ניהול הטקסטים המוסתר. הוצא מתוך MamiScreen לפונקציה נפרדת כדי להקטין את
