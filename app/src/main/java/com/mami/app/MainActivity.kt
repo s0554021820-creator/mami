@@ -753,6 +753,9 @@ fun buildSystemPrompt(facts: List<String>, device: String, skills: String): Stri
 }
 
 // engine: "groq" | "claude" | "nvidia" | "auto" (שרשרת גיבוי לפי engineOrder, למשל "groq,claude,nvidia")
+// סמן תקלה/נפילת שרת. הקורא מזהה אותו ומציג כרטיס תקלה ידידותי במקום טקסט שגיאה.
+const val MAMI_OUTAGE = "__mami_outage__"
+
 fun askAI(
     history: List<ChatMsg>,
     question: String,
@@ -797,8 +800,9 @@ fun askAI(
         // ידידותית במקום "חסר מפתח קלוד".
         val hasOwnKey = claudeKey.isNotBlank() || nvidiaKey.isNotBlank() || savedKey.isNotBlank()
         if (!hasOwnKey) {
-            val why = if (lastServerError.isNotBlank()) " סיבה: $lastServerError" else ""
-            return "אני כאן, אבל כרגע לא הצלחתי להתחבר לשרת ה-AI של מאמי 🙏 נסה/י שוב בעוד רגע.$why"
+            // מסתירים את פרטי השגיאה הטכנית מהמשתמש (לא חושפים חולשות). הסיבה המדויקת
+            // נשמרת ב-lastServerError וביומן התקלות בלבד, לא מוצגת.
+            return MAMI_OUTAGE
         }
     }
 
@@ -818,7 +822,7 @@ fun askAI(
             }
             if (r != null) return r
         }
-        return "לא הצלחתי להתחבר לאף אחד ממנועי ה-AI המחוברים. בדקי את המפתחות והחיבור לאינטרנט בהגדרות."
+        return MAMI_OUTAGE
     }
     return groqChat(savedKey, groqMessages, false)
 }

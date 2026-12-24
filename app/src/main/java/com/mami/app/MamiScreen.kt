@@ -662,6 +662,12 @@ fun MamiScreen() {
         persist()
     }
 
+    // הודעת תקלה ידידותית עם תמונת הרובוט (מסתירה פרטי שגיאה טכניים מהמשתמש).
+    fun addErrorMsg(text: String = "") {
+        messages = messages + ChatMsg(false, text, "", "local:error_robot", "")
+        persist()
+    }
+
     // מגבה את הזיכרון (העובדות) לענן כדי שמאמי "תכיר" את המשתמש גם בטלגרם ובמכשירים אחרים.
     fun syncFactsToCloud(current: List<String>) {
         val url = effectiveServerUrl(prefs)
@@ -1304,6 +1310,11 @@ fun MamiScreen() {
             // רמז על איך המשתמש דיבר (עוצמה/קצב) - להקשר בלבד, לא מוצג כבועת המשתמש
             val askWithMood = if (voiceHint.isNotBlank()) "$voiceHint $askForAI" else askForAI
             var raw = askAI(hist, askWithMood, keyNow, factsNow, deviceNow, skillsNow, engineNow, claudeKeyNow, claudeModelNow, nvidiaKeyNow, nvidiaModelNow, engineOrderNow, serverUrlNow, serverTokenNow)
+            // תקלה/נפילת שרת: מציגים כרטיס ידידותי עם תמונת הרובוט, בלי לחשוף פרטי שגיאה.
+            if (raw == MAMI_OUTAGE) {
+                mainHandler.post { status = ""; addErrorMsg() }
+                return@Thread
+            }
             // מצב סוכן: אם מאמי השתמשה בכלי חיפוש/חישוב, מריצים אותו, מחזירים את
             // התוצאה ל-AI, והוא ממשיך צעד-אחר-צעד עד שיש לו תשובה סופית - כמו קלוד.
             if (agentModeNow) {
@@ -4229,7 +4240,8 @@ fun MamiScreen() {
                                 } else {
                                     val prevUser = messages.subList(0, idx).lastOrNull { it.fromUser }?.text
                                     if (m.mapQuery.isNotBlank()) MapCard(m.mapQuery)
-                                    if (m.imageUrl.isNotBlank()) NetworkImageCard(m.imageUrl) { browserUrl = it }
+                                    if (m.imageUrl == "local:error_robot") ErrorRobotCard()
+                                    else if (m.imageUrl.isNotBlank()) NetworkImageCard(m.imageUrl) { browserUrl = it }
                                     if (m.weather.isNotBlank()) WeatherCard(m.weather)
                                     if (m.text.isNotBlank()) AssistantText(
                                         text = m.text,
@@ -5967,6 +5979,31 @@ fun MamiScreen() {
                             memStatus = "נמחק כל הזיכרון."
                         }) { Text("מחק את כל הזיכרון", color = SubColor) }
                     }
+
+                    Spacer(Modifier.height(18.dp))
+                    SectionTitle("מחיקת חשבון ונתונים")
+                    Text("מוחק לצמיתות מהמכשיר את כל הנתונים: שיחות, זיכרון, הגדרות, מפתחות וכפתורים. פעולה בלתי הפיכה.", color = SubColor, fontSize = 11.sp)
+                    Spacer(Modifier.height(6.dp))
+                    var confirmDelAcc by remember { mutableStateOf(false) }
+                    if (!confirmDelAcc) {
+                        OutlinedButton(onClick = { confirmDelAcc = true }) { Text("מחק חשבון ונתונים", color = SubColor) }
+                    } else {
+                        Text("בטוח/ה? אי אפשר לשחזר.", color = TextColor, fontSize = 13.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = {
+                                try { dataPrefs.edit().clear().apply() } catch (e: Exception) {}
+                                try { prefs.edit().clear().apply() } catch (e: Exception) {}
+                                facts = emptyList()
+                                accountEmail = ""
+                                confirmDelAcc = false
+                                showSettings = false
+                                showOnboarding = true
+                            }) { Text("כן, מחק הכל") }
+                            TextButton(onClick = { confirmDelAcc = false }) { Text("ביטול", color = AccentColor) }
+                        }
+                    }
+
                     Spacer(Modifier.height(40.dp))
                     }
 

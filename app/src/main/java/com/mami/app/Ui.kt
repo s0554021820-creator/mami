@@ -45,6 +45,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.ImageBitmap
@@ -1271,6 +1272,26 @@ fun NetworkImageCard(url: String, onOpen: (String) -> Unit) {
         ) {
             Text("טוענת תמונה...", color = SubColor, fontSize = 12.sp)
         }
+    }
+}
+
+// כרטיס תקלה ידידותי: מוצג רק כשיש תקלה/נפילת שרת, במקום הודעת שגיאה טכנית
+// (שגם מסתירה פרטים פנימיים). התמונה היא נכס מקומי באפליקציה.
+@Composable
+fun ErrorRobotCard() {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Image(
+            painter = painterResource(R.drawable.error_robot),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(16.dp))
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("משהו השתבש בצד שלנו…", color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text("אנחנו כבר עובדים על זה. כדאי לנסות שוב בעוד כמה דקות.", color = SubColor, fontSize = 13.sp)
     }
 }
 
