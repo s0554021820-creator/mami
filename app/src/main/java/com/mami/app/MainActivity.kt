@@ -2451,6 +2451,18 @@ class MainActivity : ComponentActivity() {
         // רק אחרי שהמסך נבנה בהצלחה. אם בהפעלה הבאה הסימון עדיין דולק - הקודמת קרסה,
         // ואז מציגים מסך התאוששות עם סיבת הקריסה במקום למות שוב ושוב.
         val startupPending = prefs.getBoolean("startup_pending", false)
+        if (startupPending) {
+            // ההפעלה הקודמת קרסה. עוקפים לגמרי את כל קוד ההפעלה (שהוא זה שקרס),
+            // ומציגים ישר את מסך ההתאוששות עם סיבת הקריסה - בלי להריץ שוב את מה שקרס.
+            setContent {
+                RecoveryScreen(
+                    log = remember { MamiLog.recent(this@MainActivity) },
+                    onRetry = { prefs.edit().putBoolean("startup_pending", false).commit(); recreate() },
+                    onReset = { try { prefs.edit().clear().commit() } catch (x: Exception) {}; recreate() }
+                )
+            }
+            return
+        }
         prefs.edit().putBoolean("startup_pending", true).commit()
         try {
         applyLang(prefs)
