@@ -2452,6 +2452,7 @@ class MainActivity : ComponentActivity() {
         // ואז מציגים מסך התאוששות עם סיבת הקריסה במקום למות שוב ושוב.
         val startupPending = prefs.getBoolean("startup_pending", false)
         prefs.edit().putBoolean("startup_pending", true).commit()
+        try {
         applyLang(prefs)
         MamiTheme.load(prefs)
         Direct.call = prefs.getBoolean("auto_call_direct", false)
@@ -2541,6 +2542,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        } catch (e: Throwable) {
+            // קריסה מוקדמת (לפני/בזמן בניית המסך): מתעדים ומציגים מסך התאוששות מיד,
+            // בלי לקרוס אל מסך שחור. ככה רואים את סיבת הקריסה כבר בפתיחה הראשונה.
+            try { MamiLog.e(this, "CRASH/onCreate", e) } catch (t: Throwable) {}
+            try {
+                setContent {
+                    RecoveryScreen(
+                        log = remember { MamiLog.recent(this@MainActivity) },
+                        onRetry = { prefs.edit().putBoolean("startup_pending", false).commit(); recreate() },
+                        onReset = { try { prefs.edit().clear().commit() } catch (x: Exception) {}; recreate() }
+                    )
+                }
+            } catch (t: Throwable) {}
         }
     }
 
