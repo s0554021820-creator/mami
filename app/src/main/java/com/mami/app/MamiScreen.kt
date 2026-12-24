@@ -489,23 +489,27 @@ fun SettingsFolder(
             Text("‹", color = AccentColor, fontSize = 20.sp)
         }
     } else if (selected == title) {
-        // תוכן הקטגוריה הפתוחה עטוף בכרטיס Material (רקע משטח, פינות מעוגלות,
-        // ריווח נדיב) כדי שגם המסכים הפנימיים ייראו כמו כרטיסים, בדיוק כמו
-        // מסך רשימת הקטגוריות ומסכי ההגדרות של אנדרואיד.
+        // תוכן הקטגוריה הפתוחה. כל קטע (SectionTitle) עטוף בכרטיס Material נפרד
+        // משלו (ראה SettingsGroup), בדיוק כמו מסכי ההגדרות של אנדרואיד.
         Column(modifier = Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(10.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SurfaceColor)
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            ) {
-                content()
-            }
-            Spacer(Modifier.height(10.dp))
+            content()
         }
     }
+}
+
+// כרטיס Material לקטע הגדרות בודד: רקע משטח, פינות מעוגלות וריווח נדיב, עם רווח
+// קטן מתחת כדי שהכרטיסים ייראו נפרדים זה מזה כמו במסכי ההגדרות של אנדרואיד.
+@Composable
+fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Spacer(Modifier.height(10.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(SurfaceColor)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -4603,6 +4607,7 @@ fun MamiScreen() {
                     }
                     SettingsFolder("חשבון ובינה מלאכותית", settingsCat, { settingsCat = it }, subtitle = "חשבון, מפתחות AI ומחברים", icon = "👤", query = settingsSearch) {
 
+                    SettingsGroup {
                     SectionTitle("חשבון")
                     if (accountEmail.isBlank()) {
                         Text("מחובר כאורח. כניסה עם מייל שומרת היסטוריה וזיכרון נפרדים וגיבוי אוטומטי.", color = TextColor, fontSize = 13.sp)
@@ -4637,6 +4642,8 @@ fun MamiScreen() {
                         }) { Text("התנתק") }
                     }
 
+                    }
+                    SettingsGroup {
                     SectionTitle("מצב סוכן")
                     SettingsSwitch("מצב סוכן רב-שלבי", agentMode) {
                         agentMode = it
@@ -4645,6 +4652,8 @@ fun MamiScreen() {
                     Spacer(Modifier.height(8.dp))
 
                     // ============ מעקבים בענן ============
+                    }
+                    SettingsGroup {
                     SectionTitle("מעקבים בענן")
                     Text(
                         "מאמי עוקבת אחרי אתרים בענן — ימים שלמים, גם כשהטלפון כבוי — ומודיעה בטלגרם " +
@@ -4699,6 +4708,8 @@ fun MamiScreen() {
                     TextButton(onClick = { watchItems = null; watchFailed = false; watchesTick++ }) { Text("רענון המעקבים") }
 
                     // ============ משימות (TaskEngine) ============
+                    }
+                    SettingsGroup {
                     SectionTitle("משימות")
                     Text(
                         "משימות רב-שלביות שמאמי מבצעת עד הסוף בענן. פעולה כספית/חיצונית עוצרת " +
@@ -4777,6 +4788,8 @@ fun MamiScreen() {
                     Spacer(Modifier.height(8.dp))
 
                     // ============ שובל ביקורת: "מה מאמי עשתה בשבילי" ============
+                    }
+                    SettingsGroup {
                     SectionTitle("מה מאמי עשתה בשבילי")
                     Text(
                         "יומן שקוף של כל פעולה שמאמי ביצעה או ניסתה בענן (מעקבים, בדיקות ועוד) — " +
@@ -4840,6 +4853,8 @@ fun MamiScreen() {
                     TextButton(onClick = { auditItems = null; auditFailed = false; auditTick++ }) { Text("רענון היומן") }
                     Spacer(Modifier.height(8.dp))
 
+                    }
+                    SettingsGroup {
                     SectionTitle("מחברים")
                     Text(
                         "חברי את החשבונות שלך ומאמי תוכל לפעול בהם ממש כמו המחברים של Claude — בלחיצה אחת, בלי להזין כתובות. אחרי החיבור פשוט בקשי ממאמי בשפה חופשית (\"מה יש לי ביומן מחר?\", \"שלחי מייל ל...\", \"חפשי קובץ בדרייב\").",
@@ -5002,8 +5017,10 @@ fun MamiScreen() {
                     Text("AI מובנה פעיל ✓", color = AccentColor, fontSize = 12.sp)
 
                     }
+                    }
 
                     SettingsFolder("שפה", settingsCat, { settingsCat = it }, subtitle = "שפת הדיבור והתצוגה", icon = "🌐", query = settingsSearch) {
+                    SettingsGroup {
 
                     var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "he").trim()) }
                     Row(
@@ -5030,9 +5047,11 @@ fun MamiScreen() {
                     }
 
                     }
+                    }
 
                     SettingsFolder("פעולות ואבטחה", settingsCat, { settingsCat = it }, subtitle = "אילו פעולות מותרות, אבטחה", icon = "🛡️", query = settingsSearch) {
 
+                    SettingsGroup {
                     SectionTitle("אילו פעולות יתבצעו בלי לשאול אותך")
                     for (k in approvalItems) {
                         SettingsSwitch(k.second, autoState[k.first] ?: false) {
@@ -5057,6 +5076,8 @@ fun MamiScreen() {
                     }
 
                     // ============ חיפוש ושליחה בוואטסאפ (בלחיצה אחת) ============
+                    }
+                    SettingsGroup {
                     SectionTitle("חיפוש ושליחה בוואטסאפ")
                     Text(
                         "תגידי לי \"תמצאי את הודיה ותכתבי לה שאני בדרך\" — מאמי פותחת וואטסאפ, " +
@@ -5127,6 +5148,8 @@ fun MamiScreen() {
                     }
 
                     // ============ סוכן וואטסאפ אוטונומי ============
+                    }
+                    SettingsGroup {
                     SectionTitle("סוכן וואטסאפ")
                     Text(
                         "מאמי עונה בשמך בוואטסאפ, לבד, כמו סוכן. כשמגיעה הודעה מאיש קשר " +
@@ -5266,6 +5289,8 @@ fun MamiScreen() {
                     // ============ סוף סוכן וואטסאפ ============
 
                     // ============ סוכן רשתות חברתיות ============
+                    }
+                    SettingsGroup {
                     SectionTitle("סוכן רשתות")
                     Text(
                         "מאמי עוזרת ברשתות (אינסטגרם/טיקטוק/פייסבוק/X) דרך הנגישות - לייק, " +
@@ -5304,6 +5329,8 @@ fun MamiScreen() {
                     // ============ סוף סוכן רשתות ============
 
                     // ============ עדכון בוקר יזום (פרואקטיביות) ============
+                    }
+                    SettingsGroup {
                     SectionTitle("עדכון בוקר יזום")
                     Text(
                         "מאמי יוזמת: כל בוקר היא מכינה ושולחת לבד תדריך קצר - מזג האוויר להיום, " +
@@ -5365,6 +5392,8 @@ fun MamiScreen() {
                     }
                     Text("מומלץ להשאיר שאלה לפני שליחת הודעות ושיחות: זיהוי קולי יכול לטעות.", color = SubColor, fontSize = 12.sp)
 
+                    }
+                    SettingsGroup {
                     SectionTitle("אבטחה")
                     SettingsSwitch("נעילת האפליקציה (קוד או טביעת אצבע של הטלפון)", appLock) {
                         if (it && lockIntent(context) == null) {
@@ -5388,6 +5417,8 @@ fun MamiScreen() {
                         }
                     }
 
+                    }
+                    SettingsGroup {
                     SectionTitle("הצפנת הגיבוי בענן")
                     Text("אם תגדיר סיסמת גיבוי, הזיכרון של מאמי יוצפן על הטלפון לפני שהוא עולה לענן - אף אחד לא יוכל לקרוא אותו בלי הסיסמה. שים לב: אותה סיסמה נדרשת במכשיר אחר כדי לשחזר, ואם תאבד אותה - אי אפשר לשחזר. (בזמן שההצפנה פעילה, סוכן הטלגרם לא יוכל לקרוא את הזיכרון.)", color = SubColor, fontSize = 12.sp)
                     var backupPwInput by remember { mutableStateOf("") }
@@ -5427,8 +5458,10 @@ fun MamiScreen() {
                     }
 
                     }
+                    }
 
                     SettingsFolder("בדיקת הרשאות ואמינות", settingsCat, { settingsCat = it }, subtitle = "הרשאות ובדיקת מערכת", icon = "✅", query = settingsSearch) {
+                    SettingsGroup {
                     SectionTitle("בדיקת הרשאות")
                     Text("✅ תקין · ⚠️ רשות · ⛔ חסר. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
                     var healthTick by remember { mutableStateOf(0) }
@@ -5443,8 +5476,10 @@ fun MamiScreen() {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { healthTick++ }) { Text("רענן בדיקה") }
                     }
+                    }
 
                     SettingsFolder("יומן ותקלות (לדיבאג)", settingsCat, { settingsCat = it }, subtitle = "לוג טכני לפתרון תקלות", icon = "🐞", query = settingsSearch) {
+                    SettingsGroup {
                     SectionTitle("יומן תקלות")
                     Text("השגיאות האחרונות. נשמר רק על הטלפון שלך.", color = SubColor, fontSize = 12.sp)
                     val errLog = remember { mutableStateOf(MamiLog.recent(context)) }
@@ -5468,9 +5503,11 @@ fun MamiScreen() {
                         }
                     }
                     }
+                    }
 
                     SettingsFolder("קול ומילת הפעלה", settingsCat, { settingsCat = it }, subtitle = "מילת הפעלה, קול וזיהוי דיבור", icon = "🎙️", query = settingsSearch) {
 
+                    SettingsGroup {
                     SectionTitle("עוזרת ברירת מחדל")
                     Text("כדי להפעיל את מאמי בלחיצה ארוכה על כפתור הבית (בדיוק כמו Gemini), צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
                     Text(
@@ -5505,6 +5542,8 @@ fun MamiScreen() {
                         }
                     }) { Text("בחירת מאמי כעוזרת") }
 
+                    }
+                    SettingsGroup {
                     SectionTitle("מילת הפעלה")
                     Text(
                         "ברירת המחדל היא \"היי מאמי\" (בעברית, אפשר לשנות למטה). כשהיא פעילה, מאמי מקשיבה ברקע כל הזמן, ומבצעת את הפקודה ישר בלי לפתוח את מסך הצ'אט. פעולות שדורשות אישור יופיעו כהתראה עם כפתור אישור. " +
@@ -5546,6 +5585,8 @@ fun MamiScreen() {
                     }
 
                     Spacer(Modifier.height(12.dp))
+                    }
+                    SettingsGroup {
                     SectionTitle("מנוע מילת הפעלה אמין (Porcupine)")
                     Text(
                         "זיהוי הקול הרגיל של אנדרואיד לא בנוי להאזנה רציפה ולכן לא תמיד אמין. Porcupine הוא מנוע ייעודי שעובד לא-מקוון (אופליין), מדויק וחסכוני בסוללה. " +
@@ -5607,9 +5648,11 @@ fun MamiScreen() {
                     }) { Text("שמור והפעל מחדש") }
 
                     }
+                    }
 
                     SettingsFolder("מדיה ותמונות", settingsCat, { settingsCat = it }, subtitle = "תמונות, וידאו ויצירה", icon = "🖼️", query = settingsSearch) {
 
+                    SettingsGroup {
                     SectionTitle("זיהוי תמונות וסרטונים")
                     Text(
                         "סורקת תמונות וסרטונים חדשים ומתארת מה רואים בהם, כדי שתוכל לבקש אחר כך \"תמצאי תמונות של...\". כל ריצה מתארת עד 25 קבצים חדשים (כדי לא לבזבז מכסה).",
@@ -5629,12 +5672,16 @@ fun MamiScreen() {
                         Text(indexMsg, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     }
 
+                    }
+                    SettingsGroup {
                     SectionTitle("יצירת תמונות")
                     SettingsSwitch("איכות גבוהה (לוקח יותר זמן ליצור)", imgHq) {
                         imgHq = it
                         prefs.edit().putBoolean("img_hq", it).apply()
                     }
 
+                    }
+                    SettingsGroup {
                     SectionTitle("וידאו ומצגות")
                     Text(
                         "אפשר לבקש ממאמי \"תחתכי את הסרטון האחרון מ-5 עד 20 שניות\" או \"תמזגי את כל הסרטונים בתיקייה X\" (חיתוך ומיזוג של סרטונים שכבר יש בטלפון). " +
@@ -5658,9 +5705,11 @@ fun MamiScreen() {
                     }
 
                     }
+                    }
 
                     SettingsFolder("מכשיר והתאמה אישית", settingsCat, { settingsCat = it }, subtitle = "מסך, כפתורים וסקילים", icon = "⚙️", query = settingsSearch) {
 
+                    SettingsGroup {
                     SectionTitle("נא לא להפריע ונעילת מסך")
                     Text(
                         "אפשר לבקש ממאמי \"תפעילי נא לא להפריע\" או \"נעלי את המסך\". בפעם הראשונה יופיע מסך הרשאה של אנדרואיד - יש לאשר שם פעם אחת, ואז זה יעבוד ישירות.",
@@ -5668,6 +5717,8 @@ fun MamiScreen() {
                         fontSize = 13.sp
                     )
 
+                    }
+                    SettingsGroup {
                     SectionTitle("כפתורים אישיים")
                     Text(buttons.size.toString() + " כפתורים. לחיצה ארוכה על כפתור במסך הראשי לעריכה, או תגיד: מאמי, תיצרי לי כפתור ש...", color = TextColor, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
@@ -5676,6 +5727,8 @@ fun MamiScreen() {
                         saveButtons(dataPrefs, buttons)
                     }) { Text("אפס לכפתורי ברירת המחדל") }
 
+                    }
+                    SettingsGroup {
                     SectionTitle("סקילים (הוראות אישיות)")
                     Text("טקסט שמאמי תקרא רק כשהכותרת שלו קשורה לשאלה, כדי לחסוך מכסה.", color = SubColor, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
@@ -5772,10 +5825,12 @@ fun MamiScreen() {
                     }) { Text(if (skillUrl.isNotBlank()) "הוסף מחבר" else "הוסף סקיל") }
 
                     }
+                    }
 
 
                     SettingsFolder("מידע ופרטיות", settingsCat, { settingsCat = it }, subtitle = "פרטיות, זיכרון וגיבוי", icon = "🔒", query = settingsSearch) {
 
+                    SettingsGroup {
                     SectionTitle("על מאמי")
                     Text(TextOverrides.get(prefs, "about", "מאמי היא עוזרת AI חכמה בעברית: שולטת בטלפון, מתחברת לשירותים, בונה אפליקציות ומבצעת משימות - בשיחה חופשית."), color = TextColor, fontSize = 13.sp)
                     Text(
@@ -5791,10 +5846,14 @@ fun MamiScreen() {
                         AdminTextPanel(prefs) { showAdminPanel = false }
                     }
 
+                    }
+                    SettingsGroup {
                     SectionTitle("מדיניות פרטיות")
                     Text("הנתונים שלך נשמרים על הטלפון ובגיבוי פרטי בדרייב שלך בלבד. מאמי לא מוכרת ולא משתפת את המידע. אפשר למחוק את כל הזיכרון בכל רגע, למטה.", color = TextColor, fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
 
+                    }
+                    SettingsGroup {
                     SectionTitle("יומן פעולות")
                     OutlinedButton(onClick = {
                         logLines = loadLog(dataPrefs)
@@ -5807,6 +5866,8 @@ fun MamiScreen() {
                         }
                     }
 
+                    }
+                    SettingsGroup {
                     SectionTitle("הזיכרון של מאמי" + (if (facts.isNotEmpty()) " (" + facts.size + ")" else ""))
                     Text(
                         "כל מה שמאמי זוכרת עליך. אפשר לערוך, להוסיף או למחוק.",
@@ -6029,8 +6090,10 @@ fun MamiScreen() {
 
                     Spacer(Modifier.height(40.dp))
                     }
+                    }
 
                     SettingsFolder("תמיכה ומשוב", settingsCat, { settingsCat = it }, subtitle = "דיווח באגים והצעות", icon = "💬", query = settingsSearch) {
+                    SettingsGroup {
                     SectionTitle("דיווח ומשוב")
                     Text(TextOverrides.get(prefs, "feedback_prompt", "מצאת באג או יש רעיון? כתוב/י כאן. אפשר לצרף תמונות וסרטונים."), color = SubColor, fontSize = 11.sp)
                     Spacer(Modifier.height(8.dp))
@@ -6083,6 +6146,7 @@ fun MamiScreen() {
                         Text(if (feedbackBusy) "שולח…" else "שלח דיווח")
                     }
                     Spacer(Modifier.height(40.dp))
+                    }
                     }
                 }
             }
