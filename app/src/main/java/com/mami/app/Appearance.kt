@@ -17,8 +17,6 @@ object ColorNames {
         "בורדו" to 0xFF8E0000, "maroon" to 0xFF8E0000,
         "ורוד" to 0xFFEC407A, "pink" to 0xFFEC407A,
         "כתום" to 0xFFFB8C00, "orange" to 0xFFFB8C00,
-        "צהוב" to 0xFFFDD835, "yellow" to 0xFFFDD835,
-        "זהב" to 0xFFFFC107, "זהוב" to 0xFFFFC107, "gold" to 0xFFFFC107,
         "ירוק" to 0xFF43A047, "green" to 0xFF43A047,
         "ליים" to 0xFFC0CA33, "lime" to 0xFFC0CA33,
         "טורקיז" to 0xFF26C6DA, "turquoise" to 0xFF26C6DA, "teal" to 0xFF00897B,
