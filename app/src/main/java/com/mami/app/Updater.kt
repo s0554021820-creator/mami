@@ -49,11 +49,27 @@ object Updater {
     // מוריד את ה-APK ופותח את מתקין המערכת. מחזיר true אם הצליח להתחיל התקנה.
     fun downloadAndInstall(context: Context, apkUrl: String): Boolean {
         return try {
+            // אנדרואיד 8+: חובה אישור חד-פעמי של "התקנת אפליקציות לא ידועות" למאמי,
+            // אחרת ההתקנה פשוט לא מתחילה. אם אין - שולחים את המשתמש למסך האישור.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                !context.packageManager.canRequestPackageInstalls()) {
+                try {
+                    val si = Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + context.packageName)
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(si)
+                } catch (e: Exception) {}
+                toast(context, "כדי שמאמי תתעדכן לבד, אשר/י למאמי 'התקנת אפליקציות לא ידועות', ואז העדכון יותקן בפעם הבאה.")
+                return false
+            }
             val bytes = downloadBytesCapped(apkUrl, 300L * 1024 * 1024) ?: run {
                 toast(context, "לא הצלחתי להוריד את העדכון. נסה/י שוב מאוחר יותר.")
                 return false
             }
-            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            // כותבים לתיקיית האפליקציה עצמה - לא דורש הרשאת אחסון וניתן לכתוב תמיד
+            // (כתיבה ל-Downloads הציבורי נכשלת באנדרואיד 10+ בלי "גישה לכל הקבצים").
+            val dir = context.getExternalFilesDir(null) ?: context.cacheDir
             val f = File(dir, "mami_update.apk")
             f.writeBytes(bytes)
             val uri = FileProvider.getUriForFile(context, context.packageName + ".files", f)
@@ -63,7 +79,7 @@ object Updater {
             context.startActivity(i)
             true
         } catch (e: Exception) {
-            toast(context, "ההורדה הצליחה, אך לא הצלחתי לפתוח את המתקין. פתח/י את הקובץ mami_update.apk מתיקיית ההורדות.")
+            toast(context, "ההורדה הצליחה, אך לא הצלחתי לפתוח את המתקין. נסה/י שוב מאוחר יותר.")
             false
         }
     }
