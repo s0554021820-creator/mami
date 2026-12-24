@@ -455,8 +455,18 @@ val MAMI_PRESET_SKILLS: List<Triple<String, String, String>> = listOf(
 // קטגוריית הגדרות כ"דף": כשאף קטגוריה לא נבחרה (selected==null) מוצגת שורת תפריט שנכנסת לדף
 // בלחיצה; כשהקטגוריה הזו נבחרה מוצג התוכן שלה בלבד; אחרת לא מוצג כלום.
 @Composable
-fun SettingsFolder(title: String, selected: String?, onSelect: (String?) -> Unit, content: @Composable () -> Unit) {
+fun SettingsFolder(
+    title: String,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    subtitle: String = "",
+    icon: String = "",
+    query: String = "",
+    content: @Composable () -> Unit
+) {
     if (selected == null) {
+        val q = query.trim()
+        if (q.isNotEmpty() && !title.contains(q, true) && !subtitle.contains(q, true)) return
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier
@@ -467,7 +477,15 @@ fun SettingsFolder(title: String, selected: String?, onSelect: (String?) -> Unit
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (icon.isNotEmpty()) {
+                Text(icon, fontSize = 20.sp, modifier = Modifier.padding(end = 14.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                if (subtitle.isNotEmpty()) {
+                    Text(subtitle, color = SubColor, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
             Text("‹", color = AccentColor, fontSize = 20.sp)
         }
     } else if (selected == title) {
@@ -535,6 +553,7 @@ fun MamiScreen() {
     var showSettings by remember { mutableStateOf(false) }
     // הקטגוריה שנבחרה במסך ההגדרות (null = מסך רשימת הקטגוריות). כל קטגוריה נפתחת כ"דף".
     var settingsCat by remember { mutableStateOf<String?>(null) }
+    var settingsSearch by remember { mutableStateOf("") }
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var showLog by remember { mutableStateOf(false) }
@@ -4534,11 +4553,21 @@ fun MamiScreen() {
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 18.dp)
                 ) {
-                    SettingsFolder("חשבון ובינה מלאכותית", settingsCat, { settingsCat = it }) {
+                    if (settingsCat == null) {
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = settingsSearch,
+                            onValueChange = { settingsSearch = it },
+                            placeholder = { Text("חיפוש בהגדרות") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    SettingsFolder("חשבון ובינה מלאכותית", settingsCat, { settingsCat = it }, subtitle = "חשבון, מפתחות AI ומחברים", icon = "👤", query = settingsSearch) {
 
                     SectionTitle("חשבון")
                     if (accountEmail.isBlank()) {
-                        Text("מחובר כאורח. כניסה עם מייל שומרת היסטוריה, זיכרון, כפתורים וסקילים נפרדים לכל חשבון, וגיבוי אוטומטי לתיקיית Documents/Mami.", color = TextColor, fontSize = 13.sp)
+                        Text("מחובר כאורח. כניסה עם מייל שומרת היסטוריה וזיכרון נפרדים וגיבוי אוטומטי.", color = TextColor, fontSize = 13.sp)
                         Spacer(Modifier.height(6.dp))
                         OutlinedTextField(
                             value = emailInput,
@@ -4936,7 +4965,7 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("שפה", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("שפה", settingsCat, { settingsCat = it }, subtitle = "שפת הדיבור והתצוגה", icon = "🌐", query = settingsSearch) {
 
                     var langSel by remember { mutableStateOf((prefs.getString("mami_lang", null) ?: "he").trim()) }
                     Row(
@@ -4964,7 +4993,7 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("פעולות ואבטחה", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("פעולות ואבטחה", settingsCat, { settingsCat = it }, subtitle = "אילו פעולות מותרות, אבטחה", icon = "🛡️", query = settingsSearch) {
 
                     SectionTitle("אילו פעולות יתבצעו בלי לשאול אותך")
                     for (k in approvalItems) {
@@ -5361,9 +5390,9 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("בדיקת הרשאות ואמינות", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("בדיקת הרשאות ואמינות", settingsCat, { settingsCat = it }, subtitle = "הרשאות ובדיקת מערכת", icon = "✅", query = settingsSearch) {
                     SectionTitle("בדיקת הרשאות")
-                    Text("בדיקה מהירה אם כל מה שמאמי צריכה באמת פעיל. ✅ תקין · ⚠️ רשות · ⛔ חסר וקריטי. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
+                    Text("✅ תקין · ⚠️ רשות · ⛔ חסר. לחיצה על \"תקן\" פותחת את המסך הנכון.", color = SubColor, fontSize = 12.sp)
                     var healthTick by remember { mutableStateOf(0) }
                     key(healthTick) {
                         PermRow(PermHealth.micOk(context), "מיקרופון", "בלי זה אי אפשר לדבר עם מאמי.", true) { PermHealth.openAppDetails(context) }
@@ -5377,9 +5406,9 @@ fun MamiScreen() {
                     OutlinedButton(onClick = { healthTick++ }) { Text("רענן בדיקה") }
                     }
 
-                    SettingsFolder("יומן ותקלות (לדיבאג)", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("יומן ותקלות (לדיבאג)", settingsCat, { settingsCat = it }, subtitle = "לוג טכני לפתרון תקלות", icon = "🐞", query = settingsSearch) {
                     SectionTitle("יומן תקלות")
-                    Text("השגיאות והקריסות האחרונות של מאמי. נשמר רק על הטלפון שלך, לא נשלח לשום מקום. עוזר להבין למה משהו נכשל.", color = SubColor, fontSize = 12.sp)
+                    Text("השגיאות האחרונות. נשמר רק על הטלפון שלך.", color = SubColor, fontSize = 12.sp)
                     val errLog = remember { mutableStateOf(MamiLog.recent(context)) }
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -5402,7 +5431,7 @@ fun MamiScreen() {
                     }
                     }
 
-                    SettingsFolder("קול ומילת הפעלה", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("קול ומילת הפעלה", settingsCat, { settingsCat = it }, subtitle = "מילת הפעלה, קול וזיהוי דיבור", icon = "🎙️", query = settingsSearch) {
 
                     SectionTitle("עוזרת ברירת מחדל")
                     Text("כדי להפעיל את מאמי בלחיצה ארוכה על כפתור הבית (בדיוק כמו Gemini), צריך לבחור אותה כ\"עוזר דיגיטלי כברירת מחדל\".", color = TextColor, fontSize = 13.sp)
@@ -5541,7 +5570,7 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("מדיה ותמונות", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("מדיה ותמונות", settingsCat, { settingsCat = it }, subtitle = "תמונות, וידאו ויצירה", icon = "🖼️", query = settingsSearch) {
 
                     SectionTitle("זיהוי תמונות וסרטונים")
                     Text(
@@ -5592,7 +5621,7 @@ fun MamiScreen() {
 
                     }
 
-                    SettingsFolder("מכשיר והתאמה אישית", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("מכשיר והתאמה אישית", settingsCat, { settingsCat = it }, subtitle = "מסך, כפתורים וסקילים", icon = "⚙️", query = settingsSearch) {
 
                     SectionTitle("נא לא להפריע ונעילת מסך")
                     Text(
@@ -5707,7 +5736,7 @@ fun MamiScreen() {
                     }
 
 
-                    SettingsFolder("מידע ופרטיות", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("מידע ופרטיות", settingsCat, { settingsCat = it }, subtitle = "פרטיות, זיכרון וגיבוי", icon = "🔒", query = settingsSearch) {
 
                     SectionTitle("על מאמי")
                     Text("מאמי היא עוזרת AI חכמה בעברית: שולטת בטלפון, מתחברת לשירותים, בונה אפליקציות ומבצעת משימות - בשיחה חופשית.", color = TextColor, fontSize = 13.sp)
@@ -5941,7 +5970,7 @@ fun MamiScreen() {
                     Spacer(Modifier.height(40.dp))
                     }
 
-                    SettingsFolder("תמיכה ומשוב", settingsCat, { settingsCat = it }) {
+                    SettingsFolder("תמיכה ומשוב", settingsCat, { settingsCat = it }, subtitle = "דיווח באגים והצעות", icon = "💬", query = settingsSearch) {
                     SectionTitle("דיווח ומשוב")
                     Text("מצאת באג או יש רעיון? כתוב/י כאן. אפשר לצרף תמונות וסרטונים.", color = SubColor, fontSize = 11.sp)
                     Spacer(Modifier.height(8.dp))
