@@ -34,6 +34,33 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// נרמול מספר ל-E.164 ללא +: 05X... → 9725X...
+function waNumber(raw: string): string {
+  const d = (raw || "").replace(/\D/g, "");
+  return d.startsWith("0") ? "972" + d.slice(1) : d;
+}
+
+// שליחת טקסט ל-WhatsApp של הבעלים דרך WhatsApp Cloud API (Meta).
+// גדור בסודות שרת. מגבלת אמת: מחוץ לחלון 24 שעות מאז שהבעלים כתב למספר העסקי,
+// Meta מתירה רק הודעות-תבנית מאושרות, לא טקסט חופשי — אז ערוץ זה אמין בעיקר
+// כשהבעלים כתב לאחרונה לבוט/למספר העסקי. טלגרם/מייל אמינים יותר.
+async function sendWhatsApp(env: Env, text: string): Promise<boolean> {
+  const token = (env.WHATSAPP_TOKEN || "").trim();
+  const phoneId = (env.WHATSAPP_PHONE_ID || "").trim();
+  const to = waNumber(env.FEEDBACK_WHATSAPP || "");
+  if (!token || !phoneId || !to) return false;
+  try {
+    const r = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: text.slice(0, 4000) } }),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
 // שולח את הדיווח לבעלים. מחזיר { ok, via } או { ok:false, error }.
 export async function sendFeedback(
   env: Env,
@@ -49,6 +76,7 @@ export async function sendFeedback(
 
   const email = (env.FEEDBACK_EMAIL || "").trim();
   const resendKey = (env.RESEND_API_KEY || "").trim();
+  const delivered: string[] = [];
 
   if (email && resendKey) {
     const html =
@@ -73,18 +101,21 @@ export async function sendFeedback(
         headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (r.ok) return { ok: true, via: "email" };
-      // המייל נכשל — ננסה טלגרם כגיבוי במקום לאבד את הדיווח.
+      if (r.ok) delivered.push("email");
     } catch {
-      // ממשיכים לגיבוי.
+      // ממשיכים לערוצים הנוספים.
     }
   }
 
-  // גיבוי: טלגרם של הבעלים (אם הוגדר TELEGRAM_OWNER_CHAT).
-  const tgText = `דיווח חדש במאמי — ${kindHe}\n\n${text || "(ללא טקסט)"}\n\nמכשיר: ${dev}` +
-    (atts.length ? `\n(${atts.length} קבצים מצורפים — נשלחים רק במייל)` : "");
-  const tgOk = await notifyOwner(env, tgText);
-  if (tgOk) return { ok: true, via: "telegram" };
+  // טקסט קצר לערוצי הודעה (WhatsApp/טלגרם). קבצים נשלחים רק במייל.
+  const msgText = `דיווח חדש במאמי — ${kindHe}\n\n${text || "(ללא טקסט)"}\n\nמכשיר: ${dev}` +
+    (atts.length ? `\n(${atts.length} קבצים מצורפים — זמינים במייל)` : "");
 
-  return { ok: false, error: "not_configured" };
+  // WhatsApp של הבעלים (אם הוגדר).
+  if (await sendWhatsApp(env, msgText)) delivered.push("whatsapp");
+
+  // גיבוי: טלגרם של הבעלים — רק אם שום ערוץ אחר לא נמסר, כדי לא לאבד את הדיווח.
+  if (delivered.length === 0 && (await notifyOwner(env, msgText))) delivered.push("telegram");
+
+  return delivered.length ? { ok: true, via: delivered.join("+") } : { ok: false, error: "not_configured" };
 }

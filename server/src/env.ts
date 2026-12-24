@@ -40,6 +40,11 @@ export interface Env {
   FEEDBACK_FROM?: string;    // כתובת/שם השולח (ברירת מחדל: onboarding@resend.dev)
   RESEND_API_KEY?: string;   // מפתח Resend לשליחת מייל
 
+  // ערוץ WhatsApp לדיווחים (WhatsApp Cloud API של Meta). היעד + הטוקן סודות שרת.
+  FEEDBACK_WHATSAPP?: string; // מספר היעד (05X או 9725X)
+  WHATSAPP_TOKEN?: string;    // access token מ-Meta
+  WHATSAPP_PHONE_ID?: string; // Phone Number ID של העסק
+
   // התראות push (FCM, שלב "מאמי יוזמת")
   FCM_PROJECT_ID?: string;
   FCM_SERVICE_ACCOUNT_JSON?: string;
