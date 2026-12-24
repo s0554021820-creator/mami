@@ -2447,6 +2447,11 @@ class MainActivity : ComponentActivity() {
         try { rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermListener) } catch (e: Throwable) {}
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         val prefs = getSharedPreferences("mami_prefs", Context.MODE_PRIVATE)
+        // זיהוי קריסה בהפעלה: מסמנים "בתהליך הפעלה" לפני בניית המסך, ומנקים את הסימון
+        // רק אחרי שהמסך נבנה בהצלחה. אם בהפעלה הבאה הסימון עדיין דולק - הקודמת קרסה,
+        // ואז מציגים מסך התאוששות עם סיבת הקריסה במקום למות שוב ושוב.
+        val startupPending = prefs.getBoolean("startup_pending", false)
+        prefs.edit().putBoolean("startup_pending", true).commit()
         applyLang(prefs)
         MamiTheme.load(prefs)
         Direct.call = prefs.getBoolean("auto_call_direct", false)
@@ -2471,6 +2476,23 @@ class MainActivity : ComponentActivity() {
         try { Updater.checkInBackground(this) } catch (e: Exception) {}
 
         setContent {
+            if (startupPending) {
+                // ההפעלה הקודמת קרסה: מציגים את הסיבה ולא מנסים לבנות את המסך המלא.
+                RecoveryScreen(
+                    log = remember { MamiLog.recent(this@MainActivity) },
+                    onRetry = {
+                        prefs.edit().putBoolean("startup_pending", false).commit()
+                        recreate()
+                    },
+                    onReset = {
+                        try { prefs.edit().clear().commit() } catch (e: Exception) {}
+                        recreate()
+                    }
+                )
+                return@setContent
+            }
+            // הפעלה רגילה: מנקים את סימון "בתהליך הפעלה" אחרי שהמסך נבנה בהצלחה.
+            LaunchedEffect(Unit) { prefs.edit().putBoolean("startup_pending", false).apply() }
             val scheme = if (MamiTheme.light) {
                 lightColorScheme(
                     primary = OrbViolet,

@@ -1376,3 +1376,33 @@ fun ChipsRow(chips: List<String>, onTap: (String) -> Unit) {
         }
     }
 }
+
+// מסך התאוששות: מוצג אם מאמי קרסה בהפעלה הקודמת. מציג את סיבת הקריסה (מהיומן)
+// כדי שאפשר יהיה לצלם ולשלוח, ומונע לולאת קריסות ("אפליקציה מתה"). פשוט ועמיד.
+@Composable
+fun RecoveryScreen(log: List<String>, onRetry: () -> Unit, onReset: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(BgColor)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+    ) {
+        Spacer(Modifier.height(48.dp))
+        Text("מאמי נתקלה בתקלה בהפעלה", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "זהו מסך התאוששות. צלם/י את המסך הזה ושלח/י לי את הטקסט למטה - זו הסיבה המדויקת. אחר כך נסה/י שוב.",
+            color = SubColor, fontSize = 13.sp
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = onRetry) { Text("נסה/י שוב") }
+            OutlinedButton(onClick = onReset) { Text("איפוס נתונים", color = SubColor) }
+        }
+        Spacer(Modifier.height(18.dp))
+        val text = if (log.isEmpty()) "(אין יומן תקלות שמור)" else log.take(4).joinToString("\n\n")
+        Text(text, color = TextColor, fontSize = 12.sp)
+        Spacer(Modifier.height(40.dp))
+    }
+}
