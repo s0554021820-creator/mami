@@ -60,6 +60,18 @@ fun googleSignInClient(context: Context): GoogleSignInClient {
 
 fun googleSignInIntent(context: Context): Intent = googleSignInClient(context).signInIntent
 
+// התחברות קלה למסך הכניסה: מבקשת רק אימייל ופרופיל בסיסי (scope רגיל, בלי אימות
+// גוגל) - כך שכל משתמש יכול להתחבר מיד. ההרשאות הכבדות (Drive/Gmail/יומן) מתבקשות
+// בנפרד, רק כשהמשתמש מפעיל מחבר, דרך googleSignInClient.
+fun googleLoginClient(context: Context): GoogleSignInClient {
+    val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+        .requestEmail()
+        .build()
+    return GoogleSignIn.getClient(context, gso)
+}
+
+fun googleLoginIntent(context: Context): Intent = googleLoginClient(context).signInIntent
+
 fun googleAccountFromResult(intent: Intent?): GoogleSignInAccount? {
     return try {
         GoogleSignIn.getSignedInAccountFromIntent(intent)

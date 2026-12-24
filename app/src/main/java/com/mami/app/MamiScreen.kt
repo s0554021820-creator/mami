@@ -600,6 +600,7 @@ fun MamiScreen() {
     var showAdminPanel by remember { mutableStateOf(false) }
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
+    var loggedIn by remember { mutableStateOf(prefs.getBoolean("logged_in", false)) }
     var showLog by remember { mutableStateOf(false) }
     var indexMsg by remember { mutableStateOf("") }
     var greetingText by remember { mutableStateOf(prefs.getString("greeting_override", "") ?: "") }
@@ -903,6 +904,17 @@ fun MamiScreen() {
         val acc = googleAccountFromResult(result.data)
         if (acc != null) addMsg(false, "חיברתי את חשבון הגוגל: " + (acc.email ?: "") + " ✅ עכשיו אפשר לבקש ממני דברים ב-Drive, Gmail, היומן ואנשי הקשר.")
         else addMsg(false, "ההתחברות לגוגל לא הושלמה. אפשר לנסות שוב - פשוט תגיד/י \"תחברי גוגל\".")
+    }
+
+    // התחברות ממסך הכניסה (שער חובה): אם הצליחה - נכנסים לאפליקציה.
+    val loginGoogleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val acc = googleAccountFromResult(result.data)
+        if (acc != null) {
+            prefs.edit().putBoolean("logged_in", true).putString("user_email", acc.email ?: "").apply()
+            loggedIn = true
+        }
     }
 
     fun runOne(a: MamiAction) {
@@ -4536,50 +4548,22 @@ fun MamiScreen() {
         }
 
         if (showOnboarding && !inPip) {
-            // הכפתור נשאר תמיד בתחתית המסך, גם בטקסט מוגדל ובמסך קטן; רק ההסבר נגלל.
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(BgColor)
-                    .clickable(enabled = false) { }
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Spacer(Modifier.height(24.dp))
-                    MamiOrb(84.dp, 0)
-                    Spacer(Modifier.height(16.dp))
-                    Text("ברוכים הבאים למאמי", color = TextColor, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                    Text("העוזרת החכמה שלך לאנדרואיד", color = SubColor, fontSize = 15.sp, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(22.dp))
-                    OnboardRow({ ChatIcon(AccentColor) }, "אפשר לשאול אותי כל דבר", "ידע, עצות, תרגום, חישובים - כמו עוזר AI מלא, בעברית.")
-                    OnboardRow({ PhoneLineIcon(AccentColor) }, "אני גם עושה דברים בטלפון", "שליחת הודעות, פתיחת אפליקציות, התראות, תזכורות ועוד.")
-                    OnboardRow({ MicIcon(AccentColor) }, "דיבור במקום הקלדה", "לחיצה על המיקרופון, או מילת ההפעלה \"מאמי\". אפשר גם להקליד.")
-                    OnboardRow({ LockIcon(AccentColor) }, "הפרטיות שלך", "המפתחות שמורים מוצפנים, ושיחות ה-AI עוברות דרך שרת מאובטח - לא נשמרות על המכשיר בגלוי.")
-                    OnboardRow({ SettingsIcon(AccentColor) }, "הרשאות לפי צורך", "חלק מהיכולות (כמו \"לראות\" ולפעול במסך) מבקשות הרשאת נגישות. תמיד תבחרי - שום דבר לא קורה בלי אישור.")
-                    Spacer(Modifier.height(16.dp))
+            OnboardingFlow(onDone = {
+                prefs.edit().putBoolean("onboarded", true).apply()
+                showOnboarding = false
+            })
+        }
+
+        // שער התחברות חובה - אחרי האונבורדינג, חוסם את הכניסה עד שמתחברים.
+        // גוגל כאפשרות ראשית; אימייל כגיבוי כדי שלא ייווצר מצב של נעילה בחוץ.
+        if (!loggedIn && !showOnboarding && !inPip) {
+            LoginGate(
+                onGoogle = { loginGoogleLauncher.launch(googleLoginIntent(context)) },
+                onEmailContinue = { em ->
+                    prefs.edit().putBoolean("logged_in", true).putString("user_email", em).apply()
+                    loggedIn = true
                 }
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
-                            .background(AccentColor)
-                            .clickable(role = Role.Button) {
-                                prefs.edit().putBoolean("onboarded", true).apply()
-                                showOnboarding = false
-                            }
-                            .padding(vertical = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) { Text("מתחילים", color = OnAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
-                    Spacer(Modifier.height(6.dp))
-                    Text("אפשר לשנות הכול אחר כך בהגדרות", color = SubColor, fontSize = 12.sp)
-                }
-            }
+            )
         }
 
         // מסך ההגדרות עטוף בפונקציית composable מקומית כדי שהוא יתקמפל למתודה נפרדת
