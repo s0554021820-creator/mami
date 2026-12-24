@@ -1,5 +1,6 @@
 package com.mami.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,46 +17,89 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
 
-// עמוד בודד באונבורדינג: אייקון/אורב גדול, כותרת וגוף ממורכזים.
+// עיגול-מוקד גדול ורך סביב אייקון קו, כדי שלכל עמוד יהיה דימוי מרכזי ברור.
 @Composable
-private fun OnboardPage(title: String, body: String, icon: @Composable () -> Unit) {
+private fun FeatureCircle(icon: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(132.dp)
+            .clip(CircleShape)
+            .background(AccentColor.copy(alpha = 0.12f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(modifier = Modifier.scale(2.4f)) { icon() }
+    }
+}
+
+// עמוד בודד באונבורדינג: דימוי מרכזי גדול, כותרת וגוף ממורכזים.
+@Composable
+private fun OnboardPage(title: String, body: String, focus: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(contentAlignment = Alignment.Center) { icon() }
-        Spacer(Modifier.height(36.dp))
-        Text(title, color = TextColor, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 34.sp)
+        focus()
+        Spacer(Modifier.height(44.dp))
+        Text(title, color = TextColor, fontSize = 27.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 35.sp)
         Spacer(Modifier.height(14.dp))
         Text(body, color = SubColor, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 25.sp)
     }
 }
 
-// אונבורדינג רב-עמודי בסגנון אפליקציות מוכרות: עמוד לכל רעיון, נקודות עמוד,
-// וכפתור "קדימה" עגול בפינה. בעמוד האחרון הכפתור ממשיך הלאה (onDone).
+// חץ "קדימה" נקי. ב-RTL ההתקדמות היא שמאלה, אז החץ מצביע שמאלה.
+@Composable
+private fun NextChevron(color: Color) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val w = size.width; val h = size.height
+        val sw = 2.6.dp.toPx()
+        drawLine(color, Offset(w * 0.62f, h * 0.24f), Offset(w * 0.36f, h * 0.5f), sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.36f, h * 0.5f), Offset(w * 0.62f, h * 0.76f), sw, cap = StrokeCap.Round)
+    }
+}
+
+// אונבורדינג רב-עמודי: דימוי מרכזי לכל רעיון, מעבר חלק (דהייה+סקייל),
+// נקודות-גלולה, וכפתור קדימה עגול. בעמוד האחרון הכפתור ממשיך הלאה (onDone).
 @Composable
 fun OnboardingFlow(onDone: () -> Unit) {
     val pages = 4
     val pager = rememberPagerState(pageCount = { pages })
     val scope = rememberCoroutineScope()
+    val last = pager.currentPage == pages - 1
     Column(
         modifier = Modifier.fillMaxSize().background(BgColor).clickable(enabled = false) { }
     ) {
         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
-            when (page) {
-                0 -> OnboardPage("ברוכים הבאים למאמי", "העוזרת החכמה שלך לאנדרואיד — בעברית מלאה, בלי מאמץ.") { MamiOrb(110.dp, 0) }
-                1 -> OnboardPage("שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים וניסוחים — כמו עוזר AI מלא, מתי שבא לך.") { ChatIcon(AccentColor) }
-                2 -> OnboardPage("ואני גם עושה דברים בטלפון", "הודעות, פתיחת אפליקציות, תזכורות והתראות — בפקודה אחת, בלי לחפש.") { PhoneLineIcon(AccentColor) }
-                else -> OnboardPage("הפרטיות שלך קודמת", "הכול מוצפן, ושום דבר לא קורה בלי האישור שלך. תמיד את בשליטה.") { LockIcon(AccentColor) }
+            // מרחק העמוד מהמרכז -> דהייה והקטנה עדינה, לתחושה חלקה בהחלקה.
+            val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    alpha = 1f - off * 0.55f
+                    val s = 1f - off * 0.08f
+                    scaleX = s; scaleY = s
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                when (page) {
+                    0 -> OnboardPage("ברוכים הבאים למאמי", "העוזרת החכמה שלך לאנדרואיד — בעברית מלאה, בלי מאמץ.") { MamiOrb(118.dp, 0) }
+                    1 -> OnboardPage("שאלי אותי כל דבר", "ידע, עצות, תרגום, חישובים וניסוחים — כמו עוזר AI מלא, מתי שבא לך.") { FeatureCircle { ChatIcon(AccentColor) } }
+                    2 -> OnboardPage("ואני גם עושה דברים בטלפון", "הודעות, פתיחת אפליקציות, תזכורות והתראות — בפקודה אחת, בלי לחפש.") { FeatureCircle { PhoneLineIcon(AccentColor) } }
+                    else -> OnboardPage("הפרטיות שלך קודמת", "הכול מוצפן, ושום דבר לא קורה בלי האישור שלך. תמיד את בשליטה.") { FeatureCircle { LockIcon(AccentColor) } }
+                }
             }
         }
         Row(
@@ -63,22 +107,21 @@ fun OnboardingFlow(onDone: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             // דילוג (מופיע כל עוד לא בעמוד האחרון)
-            if (pager.currentPage < pages - 1) {
-                Text("דילוג", color = SubColor, fontSize = 15.sp, modifier = Modifier.clickable { onDone() })
-            } else {
-                Spacer(Modifier.width(1.dp))
+            Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.CenterStart) {
+                if (!last) Text("דילוג", color = SubColor, fontSize = 15.sp, modifier = Modifier.clickable { onDone() })
             }
             Spacer(Modifier.weight(1f))
-            // נקודות עמוד
+            // נקודות-גלולה: הפעילה מתרחבת
             Row(verticalAlignment = Alignment.CenterVertically) {
                 for (i in 0 until pages) {
                     val on = i == pager.currentPage
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .size(if (on) 9.dp else 7.dp)
+                            .padding(horizontal = 3.dp)
+                            .height(7.dp)
+                            .width(if (on) 22.dp else 7.dp)
                             .clip(CircleShape)
-                            .background(if (on) AccentColor else SubColor.copy(alpha = 0.4f))
+                            .background(if (on) AccentColor else SubColor.copy(alpha = 0.35f))
                     )
                 }
             }
@@ -90,12 +133,13 @@ fun OnboardingFlow(onDone: () -> Unit) {
                     .clip(CircleShape)
                     .background(AccentColor)
                     .clickable {
-                        if (pager.currentPage < pages - 1) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                        if (!last) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                         else onDone()
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (pager.currentPage < pages - 1) "‹" else "✓", color = OnAccent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                if (last) Text("✓", color = OnAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                else NextChevron(OnAccent)
             }
         }
     }
