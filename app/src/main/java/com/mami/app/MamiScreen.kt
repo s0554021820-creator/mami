@@ -4547,16 +4547,9 @@ fun MamiScreen() {
             }
         }
 
-        if (showOnboarding && !inPip) {
-            OnboardingFlow(onDone = {
-                prefs.edit().putBoolean("onboarded", true).apply()
-                showOnboarding = false
-            })
-        }
-
-        // שער התחברות חובה - אחרי האונבורדינג, חוסם את הכניסה עד שמתחברים.
-        // גוגל כאפשרות ראשית; אימייל כגיבוי כדי שלא ייווצר מצב של נעילה בחוץ.
-        if (!loggedIn && !showOnboarding && !inPip) {
+        // שער התחברות חובה - הדבר הראשון שרואים בהורדה חדשה, עוד לפני האונבורדינג.
+        // גוגל כאפשרות ראשית; אימייל כגיבוי קטן כדי שלא ייווצר מצב של נעילה בחוץ.
+        if (!loggedIn && !inPip) {
             LoginGate(
                 onGoogle = { loginGoogleLauncher.launch(googleLoginIntent(context)) },
                 onEmailContinue = { em ->
@@ -4564,6 +4557,12 @@ fun MamiScreen() {
                     loggedIn = true
                 }
             )
+        } else if (showOnboarding && !inPip) {
+            // רק אחרי התחברות מגיעים להיכרות עם מאמי.
+            OnboardingFlow(onDone = {
+                prefs.edit().putBoolean("onboarded", true).apply()
+                showOnboarding = false
+            })
         }
 
         // מסך ההגדרות עטוף בפונקציית composable מקומית כדי שהוא יתקמפל למתודה נפרדת
