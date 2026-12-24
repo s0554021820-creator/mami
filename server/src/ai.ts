@@ -341,6 +341,23 @@ function stripFences(s: string): string {
   return t;
 }
 
+// זיהוי בקשת תכנות/בניית אתרים (היוריסטיקה — לא מושלמת). רק משמות המשתמש האחרונות
+// והמערכת. אם מזוהה, מנתבים ל-Claude שחזק בקוד; אחרת Gemini (המנוע הראשי) מוביל.
+const CODING_HINTS = [
+  // עברית
+  "קוד", "תכנות", "לתכנת", "תתכנת", "בנה אתר", "בניית אתר", "פונקציה", "באג",
+  "תקן את הקוד", "רכיב", "קומפוננטה", "סקריפט", "אלגוריתם",
+  // אנגלית / שפות/כלים
+  "code", "coding", "program ", "function", "debug", "bug", "website", "web app",
+  "html", "css", "javascript", "typescript", "python", "kotlin", "java ", "react",
+  "api", "regex", "sql", "compile", "git ", "npm", "gradle",
+];
+function looksLikeCoding(req: ChatRequest): boolean {
+  const lastUser = [...(req.messages || [])].reverse().find((m) => m.role === "user");
+  const hay = ((lastUser?.content || "") + " " + (req.system || "")).toLowerCase();
+  return CODING_HINTS.some((h) => hay.includes(h));
+}
+
 // נקודת הכניסה: בוחר מנוע לפי engine/order, עם fallback אוטומטי.
 export async function chat(env: Env, req: ChatRequest): Promise<ChatResult> {
   if (!req.messages || req.messages.length === 0) {
@@ -348,15 +365,18 @@ export async function chat(env: Env, req: ChatRequest): Promise<ChatResult> {
   }
   let order: string[];
   if (req.image) {
-    // ראיית מסך: רק מנועים שתומכים בתמונות. Claude ראשון (אמין בראייה), Gemini גיבוי.
-    order = req.engine && req.engine !== "auto" ? [req.engine] : ["claude", "gemini"];
+    // ראיית מסך: רק מנועים שתומכים בתמונות. Gemini ראשי, Claude גיבוי.
+    order = req.engine && req.engine !== "auto" ? [req.engine] : ["gemini", "claude"];
   } else if (req.engine && req.engine !== "auto") {
     order = [req.engine];
   } else if (req.order) {
     order = req.order.split(",").map((s) => s.trim()).filter(Boolean);
+  } else if (looksLikeCoding(req)) {
+    // תכנות ובניית אתרים: Claude מוביל (חזק בקוד), ואז Gemini/Groq כגיבוי.
+    order = ["claude", "gemini", "groq", "nvidia"];
   } else {
-    // ברירת מחדל: Groq ראשון כי הוא הכי מהיר (ספידי!), ואז Claude כגיבוי איכותי.
-    order = ["groq", "claude", "gemini", "nvidia"];
+    // ברירת מחדל (צ'אט): Gemini ראשי, Groq גיבוי בעומס/תקלה, ואז Claude ו-nvidia.
+    order = ["gemini", "groq", "claude", "nvidia"];
   }
   const detail: Record<string, string> = {};
   for (const name of order) {
