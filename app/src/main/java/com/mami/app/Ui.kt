@@ -753,6 +753,103 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(line: 
     }
 }
 
+// עוטף רצפי ספרות/שעות (כמו 9:39, 15%, 1.5) בסימני LRM כדי שבעברית הפיסוק
+// (נקודה, נקודתיים, אחוז) יישאר צמוד למספר ולא "יקפוץ" לצד השני.
+private fun lrmNumbers(s: String): String {
+    if (s.contains("http")) return s // לא נוגעים בכתובות - מטופלות בנפרד כקישור
+    return Regex("[0-9][0-9:.,/%\\-]*[0-9]|[0-9]+%?|[0-9]").replace(s) { "\u200E" + it.value + "\u200E" }
+}
+
+// בלוק קוד/טקסט מוקלד: גופן רוחב-קבוע על כרטיס פנימי, עם גלילה אופקית עדינה.
+@Composable
+fun CodeBlock(code: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(BubbleColor)
+            .padding(14.dp)
+    ) {
+        Text(
+            code,
+            color = TextColor,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+        )
+    }
+}
+
+// מנוע רינדור אחיד לתשובות מאמי (בסגנון Gemini): מפרק את התשובה לבלוקים מסודרים
+// - פסקאות, כותרות קצרות, רשימות בולטים/ממוספרות, קוד וציטוט - עם מרווחים קבועים
+// (12dp בין פסקאות, 6dp בין שורות ברשימה), במקום בלוק טקסט אחד גולמי שמתעקם.
+@Composable
+fun MamiBlocks(text: String, color: Color = TextColor) {
+    val raw = text.replace("\\n", "\n").replace("\\t", " ").replace("\\r", "")
+    val lines = raw.split("\n")
+    val hdr = Regex("^#{1,6}\\s+")
+    val bul = Regex("^([-*•]|\\d+[.)])\\s+")
+    Column(modifier = Modifier.fillMaxWidth()) {
+        var i = 0
+        var first = true
+        while (i < lines.size) {
+            val t = lines[i].trim()
+            when {
+                t.isEmpty() -> { i++ }
+                t.startsWith("```") -> {
+                    if (!first) Spacer(Modifier.height(12.dp)); first = false
+                    val sb = StringBuilder()
+                    i++
+                    while (i < lines.size && !lines[i].trim().startsWith("```")) { if (sb.isNotEmpty()) sb.append("\n"); sb.append(lines[i]); i++ }
+                    if (i < lines.size) i++
+                    CodeBlock(sb.toString())
+                }
+                hdr.containsMatchIn(t) -> {
+                    if (!first) Spacer(Modifier.height(12.dp)); first = false
+                    Text(t.replace(hdr, ""), color = color, fontSize = 19.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
+                }
+                t.startsWith(">") -> {
+                    if (!first) Spacer(Modifier.height(12.dp)); first = false
+                    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                        Box(modifier = Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(AccentColor))
+                        Spacer(Modifier.width(10.dp))
+                        Text(mamiMarkdown(lrmNumbers(t.removePrefix(">").trim())), color = SubColor, fontSize = 16.sp, lineHeight = 24.sp)
+                    }
+                    i++
+                }
+                bul.containsMatchIn(t) -> {
+                    if (!first) Spacer(Modifier.height(12.dp)); first = false
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        while (i < lines.size) {
+                            val lt = lines[i].trim()
+                            val m = bul.find(lt) ?: break
+                            val marker = if (lt.first().isDigit()) lt.substringBefore(' ') else "•"
+                            val body = lt.substring(m.range.last + 1)
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text("$marker ", color = color, fontSize = 17.sp, lineHeight = 25.sp)
+                                Text(mamiMarkdown(lrmNumbers(body)), color = color, fontSize = 17.sp, lineHeight = 25.sp, modifier = Modifier.weight(1f))
+                            }
+                            i++
+                        }
+                    }
+                }
+                else -> {
+                    val sb = StringBuilder()
+                    while (i < lines.size) {
+                        val lt = lines[i].trim()
+                        if (lt.isEmpty() || lt.startsWith("```") || hdr.containsMatchIn(lt) || bul.containsMatchIn(lt) || lt.startsWith(">")) break
+                        if (sb.isNotEmpty()) sb.append("\n")
+                        sb.append(lines[i])
+                        i++
+                    }
+                    if (!first) Spacer(Modifier.height(12.dp)); first = false
+                    Text(mamiMarkdown(lrmNumbers(sb.toString())), color = color, fontSize = 17.sp, lineHeight = 25.sp)
+                }
+            }
+        }
+    }
+}
+
 // כפתור אייקון קטן בסוף הודעה - בדיוק בסגנון Gemini: אייקון בלבד (בלי טקסט),
 // עגול, בגוון אחיד עדין, מתבהר כשהוא פעיל (למשל לייק שנבחר).
 @Composable
