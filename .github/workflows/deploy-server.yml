@@ -8,6 +8,8 @@ name: Deploy Server
 #   חובה: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, APP_TOKEN
 #   מפתחי AI (לפחות אחד): GROQ_API_KEY, NVIDIA_API_KEY, CLAUDE_API_KEY
 #   אופציונלי: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
+#   דיווחים (אופציונלי): FEEDBACK_EMAIL, RESEND_API_KEY, FEEDBACK_FROM,
+#     FEEDBACK_WHATSAPP, WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, TELEGRAM_OWNER_CHAT
 # כל secret שלא הוגדר - פשוט מדולג, השרת עובד בלעדיו.
 #
 # מסד נתונים (D1): ה-Action יוצר אותו לבד בפעם הראשונה ומריץ מיגרציות - בלי שום
@@ -93,6 +95,13 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          TELEGRAM_OWNER_CHAT: ${{ secrets.TELEGRAM_OWNER_CHAT }}
+          FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+          FEEDBACK_FROM: ${{ secrets.FEEDBACK_FROM }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          FEEDBACK_WHATSAPP: ${{ secrets.FEEDBACK_WHATSAPP }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_PHONE_ID: ${{ secrets.WHATSAPP_PHONE_ID }}
         run: |
           put_secret() {
             local name="$1"
@@ -111,6 +120,13 @@ jobs:
           put_secret GEMINI_API_KEY "$GEMINI_API_KEY"
           put_secret TELEGRAM_BOT_TOKEN "$TELEGRAM_BOT_TOKEN"
           put_secret TELEGRAM_WEBHOOK_SECRET "$TELEGRAM_WEBHOOK_SECRET"
+          put_secret TELEGRAM_OWNER_CHAT "$TELEGRAM_OWNER_CHAT"
+          put_secret FEEDBACK_EMAIL "$FEEDBACK_EMAIL"
+          put_secret FEEDBACK_FROM "$FEEDBACK_FROM"
+          put_secret RESEND_API_KEY "$RESEND_API_KEY"
+          put_secret FEEDBACK_WHATSAPP "$FEEDBACK_WHATSAPP"
+          put_secret WHATSAPP_TOKEN "$WHATSAPP_TOKEN"
+          put_secret WHATSAPP_PHONE_ID "$WHATSAPP_PHONE_ID"
 
       # רישום אוטומטי של ה-webhook של טלגרם - כך שהמשתמש לא צריך לדעת את APP_TOKEN
       # ולא צריך לפתוח שום כתובת ידנית. רץ רק אם הוגדרו גם טוקן טלגרם וגם APP_TOKEN.
