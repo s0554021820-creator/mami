@@ -381,15 +381,30 @@ fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(BubbleColor)
             .clickable { onChange(!checked) }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = TextColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
     }
+}
+
+// כרטיס פנימי כללי (כרטיס בתוך כרטיס) לשורת פריט בתוך קטע הגדרות: רקע מעט בהיר
+// יותר, פינות מעוגלות וריפוד אחיד - כדי שכל פריט ברשימה יהיה כרטיס נפרד וברור.
+@Composable
+fun SettingsItem(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(BubbleColor)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -403,7 +418,12 @@ fun SectionTitle(text: String) {
 @Composable
 fun PermRow(ok: Boolean, title: String, body: String, critical: Boolean, onFix: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(BubbleColor)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(if (ok) "✅" else if (critical) "⛔" else "⚠️", fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
@@ -505,13 +525,13 @@ fun SettingsFolder(
 // קטן מתחת כדי שהכרטיסים ייראו נפרדים זה מזה כמו במסכי ההגדרות של אנדרואיד.
 @Composable
 fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(SurfaceColor)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         content = content
     )
 }
@@ -5035,7 +5055,7 @@ fun MamiScreen() {
                             val selected = opt.code == langSel
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(if (selected) AccentColor.copy(alpha = 0.22f) else BubbleColor)
                                     .clickable {
                                         langSel = opt.code
@@ -5752,9 +5772,9 @@ fun MamiScreen() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 3.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(BubbleColor)
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             Text(preset.third, fontSize = 20.sp)
                             Spacer(Modifier.width(10.dp))
@@ -5781,7 +5801,7 @@ fun MamiScreen() {
                     Text("אפשר גם לחבר מחבר חי: הוסיפי כתובת (URL) ומפתח. מאמי תשלח אליו את הקלט ותשתמש בתשובה - כמו מחבר בקלוד.", color = SubColor, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
                     for (sk in skills) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        SettingsItem { Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(sk.title, color = TextColor, fontSize = 14.sp)
                                 if (sk.url.isNotBlank()) Text(sk.url, color = SubColor, fontSize = 11.sp, maxLines = 1)
@@ -5795,7 +5815,7 @@ fun MamiScreen() {
                                         saveSkills(dataPrefs, skills)
                                     }
                             )
-                        }
+                        } }
                     }
                     OutlinedTextField(
                         value = skillTitle,
@@ -5897,6 +5917,7 @@ fun MamiScreen() {
                         Text("אין פריט שמכיל \"" + factSearch.trim() + "\"", color = SubColor, fontSize = 12.sp)
                     }
                     for (f in shownFacts) {
+                        SettingsItem {
                         if (editingFact == f) {
                             // מצב עריכה אמיתי: מעדכן את הפריט במקום
                             OutlinedTextField(
@@ -5941,6 +5962,7 @@ fun MamiScreen() {
                                         }
                                 )
                             }
+                        }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
