@@ -554,6 +554,12 @@ fun MamiScreen() {
     // הקטגוריה שנבחרה במסך ההגדרות (null = מסך רשימת הקטגוריות). כל קטגוריה נפתחת כ"דף".
     var settingsCat by remember { mutableStateOf<String?>(null) }
     var settingsSearch by remember { mutableStateOf("") }
+    // מסך ניהול מוסתר: נפתח ב-7 הקשות על מספר הגרסה, מוגן ב-PIN.
+    var adminTaps by remember { mutableStateOf(0) }
+    var showAdminPanel by remember { mutableStateOf(false) }
+    var adminAuthed by remember { mutableStateOf(false) }
+    var adminPinInput by remember { mutableStateOf("") }
+    var adminOverridesTick by remember { mutableStateOf(0) }
     // מסך פתיחה בפעם הראשונה בלבד (אחרי זה pref "onboarded" = true).
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var showLog by remember { mutableStateOf(false) }
@@ -4227,7 +4233,7 @@ fun MamiScreen() {
                                     fontWeight = FontWeight.Light
                                 )
                             )
-                            Text("מה עושים עכשיו?", color = SubColor, style = MamiType.body)
+                            Text(TextOverrides.get(prefs, "home_subtitle", "מה עושים עכשיו?"), color = SubColor, style = MamiType.body)
                         }
                     } else {
                         LazyColumn(
@@ -5751,8 +5757,49 @@ fun MamiScreen() {
                     SettingsFolder("מידע ופרטיות", settingsCat, { settingsCat = it }, subtitle = "פרטיות, זיכרון וגיבוי", icon = "🔒", query = settingsSearch) {
 
                     SectionTitle("על מאמי")
-                    Text("מאמי היא עוזרת AI חכמה בעברית: שולטת בטלפון, מתחברת לשירותים, בונה אפליקציות ומבצעת משימות - בשיחה חופשית.", color = TextColor, fontSize = 13.sp)
-                    Text("גרסה: " + (try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }), color = SubColor, fontSize = 12.sp)
+                    adminOverridesTick.let {
+                    Text(TextOverrides.get(prefs, "about", "מאמי היא עוזרת AI חכמה בעברית: שולטת בטלפון, מתחברת לשירותים, בונה אפליקציות ומבצעת משימות - בשיחה חופשית."), color = TextColor, fontSize = 13.sp)
+                    }
+                    Text(
+                        "גרסה: " + (try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }),
+                        color = SubColor, fontSize = 12.sp,
+                        modifier = Modifier.clickable {
+                            adminTaps++
+                            if (adminTaps >= 7) { adminTaps = 0; showAdminPanel = true; adminAuthed = false; adminPinInput = "" }
+                        }
+                    )
+                    if (showAdminPanel) {
+                        Spacer(Modifier.height(10.dp))
+                        SectionTitle("ניהול טקסטים (מוסתר)")
+                        if (!TextOverrides.hasPin(prefs)) {
+                            Text("קבע/י קוד PIN למסך הניהול (פעם ראשונה):", color = SubColor, fontSize = 12.sp)
+                            OutlinedTextField(value = adminPinInput, onValueChange = { adminPinInput = it }, label = { Text("PIN חדש") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { if (adminPinInput.trim().length >= 4) { TextOverrides.setPin(prefs, adminPinInput); adminAuthed = true; adminPinInput = "" } }) { Text("שמור קוד") }
+                                TextButton(onClick = { showAdminPanel = false }) { Text("סגור", color = AccentColor) }
+                            }
+                        } else if (!adminAuthed) {
+                            OutlinedTextField(value = adminPinInput, onValueChange = { adminPinInput = it }, label = { Text("הזן/י PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { if (TextOverrides.checkPin(prefs, adminPinInput)) { adminAuthed = true; adminPinInput = "" } else adminPinInput = "" }) { Text("כניסה") }
+                                TextButton(onClick = { showAdminPanel = false }) { Text("סגור", color = AccentColor) }
+                            }
+                        } else {
+                            Text("ערוך/י טקסטים. ריק = חזרה לברירת מחדל. נשמר במכשיר הזה.", color = SubColor, fontSize = 11.sp)
+                            for ((id, label, def) in TextOverrides.EDITABLE) {
+                                var draft by remember(id) { mutableStateOf(TextOverrides.get(prefs, id, def)) }
+                                Spacer(Modifier.height(8.dp))
+                                Text(label, color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.fillMaxWidth(), minLines = 1)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { TextOverrides.set(prefs, id, draft); adminOverridesTick++ }) { Text("שמור") }
+                                    TextButton(onClick = { TextOverrides.set(prefs, id, ""); draft = def; adminOverridesTick++ }) { Text("איפוס", color = SubColor) }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = { showAdminPanel = false; adminAuthed = false }) { Text("סגור ניהול", color = AccentColor) }
+                        }
+                    }
 
                     SectionTitle("מדיניות פרטיות")
                     Text("הנתונים שלך נשמרים על הטלפון ובגיבוי פרטי בדרייב שלך בלבד. מאמי לא מוכרת ולא משתפת את המידע. אפשר למחוק את כל הזיכרון בכל רגע, למטה.", color = TextColor, fontSize = 13.sp)
@@ -6009,7 +6056,7 @@ fun MamiScreen() {
 
                     SettingsFolder("תמיכה ומשוב", settingsCat, { settingsCat = it }, subtitle = "דיווח באגים והצעות", icon = "💬", query = settingsSearch) {
                     SectionTitle("דיווח ומשוב")
-                    Text("מצאת באג או יש רעיון? כתוב/י כאן. אפשר לצרף תמונות וסרטונים.", color = SubColor, fontSize = 11.sp)
+                    Text(TextOverrides.get(prefs, "feedback_prompt", "מצאת באג או יש רעיון? כתוב/י כאן. אפשר לצרף תמונות וסרטונים."), color = SubColor, fontSize = 11.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for ((k, lbl) in listOf("bug" to "באג", "idea" to "הצעה", "comment" to "תגובה")) {

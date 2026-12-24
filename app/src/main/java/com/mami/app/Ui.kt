@@ -113,7 +113,7 @@ import org.json.JSONObject
 
 @Composable
 fun MenuIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
+    Canvas(modifier = Modifier.size(24.dp).semantics { contentDescription = "תפריט" }) {
         val sw = 2.dp.toPx()
         for (i in 0..2) {
             val y = size.height * (0.28f + 0.22f * i)
@@ -130,7 +130,7 @@ fun MenuIcon(color: Color) {
 
 @Composable
 fun PlusIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
+    Canvas(modifier = Modifier.size(24.dp).semantics { contentDescription = "הוספה" }) {
         val sw = 2.dp.toPx()
         drawLine(
             color = color,
@@ -189,7 +189,7 @@ fun MicIcon(color: Color) {
 
 @Composable
 fun SendIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
+    Canvas(modifier = Modifier.size(24.dp).semantics { contentDescription = "שליחה" }) {
         val w = size.width
         val h = size.height
         val sw = 2.4.dp.toPx()
@@ -246,7 +246,7 @@ fun AttachIcon(color: Color) {
 // גלגל שיניים (settings) בקו אחד: עיגול עם שמונה שיניים קצרות סביבו.
 @Composable
 fun SettingsIcon(color: Color) {
-    Canvas(modifier = Modifier.size(24.dp)) {
+    Canvas(modifier = Modifier.size(24.dp).semantics { contentDescription = "הגדרות" }) {
         val c = center
         val sw = 2.dp.toPx()
         val r = size.minDimension * 0.24f
@@ -510,7 +510,7 @@ fun CloseIcon(color: Color, modifier: Modifier = Modifier, label: String = "סג
 // עיפרון (עריכה) בקו אחד.
 @Composable
 fun EditIcon(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.then(Modifier.size(24.dp))) {
+    Canvas(modifier = modifier.then(Modifier.size(24.dp)).semantics { contentDescription = "עריכה" }) {
         val w = size.width; val h = size.height; val sw = 2.dp.toPx()
         drawLine(color, Offset(w * 0.68f, h * 0.18f), Offset(w * 0.82f, h * 0.32f), sw, cap = StrokeCap.Round)
         drawLine(color, Offset(w * 0.68f, h * 0.18f), Offset(w * 0.26f, h * 0.60f), sw, cap = StrokeCap.Round)
