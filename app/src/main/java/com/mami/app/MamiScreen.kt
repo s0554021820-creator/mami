@@ -375,12 +375,16 @@ fun extractSkillTextFromFile(file: File): String {
 
 @Composable
 fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    // כל מתג הוא כרטיס פנימי קטן (כרטיס בתוך כרטיס) עם רקע מעט בהיר יותר,
+    // כדי שבמסכים עם הרבה מתגים כל פריט יהיה מופרד וברור במקום קיר דחוס.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(BubbleColor)
             .clickable { onChange(!checked) }
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = TextColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -390,7 +394,7 @@ fun SettingsSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
 
 @Composable
 fun SectionTitle(text: String) {
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(2.dp))
     Text(text, color = AccentColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(8.dp))
 }
@@ -5032,7 +5036,7 @@ fun MamiScreen() {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) BubbleColor else SurfaceColor)
+                                    .background(if (selected) AccentColor.copy(alpha = 0.22f) else BubbleColor)
                                     .clickable {
                                         langSel = opt.code
                                         prefs.edit().putString("mami_lang", opt.code).apply()
@@ -5749,7 +5753,7 @@ fun MamiScreen() {
                                 .fillMaxWidth()
                                 .padding(vertical = 3.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(SurfaceColor)
+                                .background(BubbleColor)
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(preset.third, fontSize = 20.sp)
