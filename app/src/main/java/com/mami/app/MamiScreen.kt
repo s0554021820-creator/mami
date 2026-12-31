@@ -603,6 +603,7 @@ fun MamiScreen() {
     var loggedIn by remember { mutableStateOf(prefs.getBoolean("logged_in", false)) }
     var loginBusy by remember { mutableStateOf(false) }
     var loginDone by remember { mutableStateOf(false) }
+    var showSocial by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var indexMsg by remember { mutableStateOf("") }
     var greetingText by remember { mutableStateOf(prefs.getString("greeting_override", "") ?: "") }
@@ -3892,6 +3893,7 @@ fun MamiScreen() {
     // "חזור" כשהתפריט פתוח סוגר את התפריט, ולא יוצא מהאפליקציה.
     BackHandler(enabled = drawerState.isOpen && !showSettings) { scope.launch { drawerState.close() } }
     BackHandler(enabled = showSettings) { if (settingsCat != null) settingsCat = null else showSettings = false }
+    BackHandler(enabled = showSocial) { showSocial = false }
 
     // מאגר דוגמאות מגוון שמראה את היכולות של מאמי. בכל כניסה למסך הבית נבחרות
     // כמה באקראי (כמו ההצעות ב-Gemini/Claude) כדי שתמיד יהיה רענן וללחיצה אחת.
@@ -3991,6 +3993,20 @@ fun MamiScreen() {
                                         )
                                     }
                                 }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showSocial = true
+                                        scope.launch { drawerState.close() }
+                                    }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("📱", fontSize = 18.sp)
+                                Spacer(Modifier.width(10.dp))
+                                Text("מנהל סושיאל", color = TextColor, fontSize = 16.sp)
                             }
                             Row(
                                 modifier = Modifier
@@ -4573,6 +4589,17 @@ fun MamiScreen() {
         // מסך אישור ההתחברות (עיגול מסתובב -> ווי צהוב), מעל שער ההתחברות.
         if ((loginBusy || loginDone) && !loggedIn && !inPip) {
             LoginProgress(success = loginDone)
+        }
+
+        // מנהל סושיאל (שלב 1: מנוע תוכן) - כל פעולה שולחת בקשה מוכנה למאמי ומציגה בצ'אט.
+        if (showSocial && !inPip) {
+            SocialManagerScreen(
+                onClose = { showSocial = false },
+                onGenerate = { p ->
+                    showSocial = false
+                    sendUserText(p, false)
+                }
+            )
         }
 
         // מסך ההגדרות עטוף בפונקציית composable מקומית כדי שהוא יתקמפל למתודה נפרדת
