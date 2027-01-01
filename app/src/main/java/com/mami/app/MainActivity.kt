@@ -577,7 +577,7 @@ fun mamiBackgroundBrush(): Brush {
     } else {
         // גרדיאנט עדין מאוד מלמעלה (כהה יותר) למטה (מעט בהיר יותר) - נותן עומק
         // שקט למצב הכהה במקום רקע שטוח לגמרי.
-        Brush.verticalGradient(listOf(Color(0xFF0A0A0C), Color(0xFF0C0D0F)))
+        Brush.verticalGradient(listOf(Color(0xFF070D16), Color(0xFF060A12), Color(0xFF04070D)))
     }
 }
 

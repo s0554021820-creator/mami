@@ -4026,7 +4026,7 @@ fun MamiScreen() {
                     }
                 }
             ) {
-                Column(modifier = Modifier.fillMaxSize().background(mamiBackgroundBrush())) {
+                Column(modifier = Modifier.fillMaxSize().background(mamiBackgroundBrush()).mamiGrid()) {
                     val orbMode = if (listening) 1 else if (status.endsWith("...")) 2 else 0
                     Row(
                         modifier = Modifier
@@ -4594,7 +4594,8 @@ fun MamiScreen() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(BgColor)
+                    .background(mamiBackgroundBrush())
+                    .mamiGrid()
                     .clickable(enabled = false) { }
             ) {
                 Row(

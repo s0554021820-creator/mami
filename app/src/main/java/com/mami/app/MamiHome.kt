@@ -266,27 +266,7 @@ fun MamiHome(
     compact: Boolean,
     onChip: (String) -> Unit
 ) {
-    Box(
-        modifier = modifier.drawBehind {
-            // גריד עדין
-            val step = 34.dp.toPx()
-            val gc = OrbTeal.copy(alpha = 0.045f)
-            var gx = 0f
-            while (gx < size.width) { drawLine(gc, Offset(gx, 0f), Offset(gx, size.height), 1f); gx += step }
-            var gy = 0f
-            while (gy < size.height) { drawLine(gc, Offset(0f, gy), Offset(size.width, gy), 1f); gy += step }
-            // זוהר טורקיז מרכזי
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(OrbTeal.copy(alpha = 0.10f), Color.Transparent),
-                    center = Offset(size.width / 2f, size.height * 0.5f),
-                    radius = size.width * 0.8f
-                ),
-                radius = size.width * 0.8f,
-                center = Offset(size.width / 2f, size.height * 0.5f)
-            )
-        }
-    ) {
+    Box(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -339,4 +319,24 @@ fun MamiHome(
             VoiceWave(Modifier.padding(top = 4.dp))
         }
     }
+}
+
+// רקע גריד + זוהר טורקיז אחיד לכל המסכים (מצב כהה בלבד).
+fun Modifier.mamiGrid(): Modifier = this.drawBehind {
+    if (MamiTheme.light) return@drawBehind
+    val step = 34.dp.toPx()
+    val gc = OrbTeal.copy(alpha = 0.05f)
+    var gx = 0f
+    while (gx < size.width) { drawLine(gc, Offset(gx, 0f), Offset(gx, size.height), 1f); gx += step }
+    var gy = 0f
+    while (gy < size.height) { drawLine(gc, Offset(0f, gy), Offset(size.width, gy), 1f); gy += step }
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(OrbTeal.copy(alpha = 0.08f), Color.Transparent),
+            center = Offset(size.width / 2f, size.height * 0.42f),
+            radius = size.width * 0.9f
+        ),
+        radius = size.width * 0.9f,
+        center = Offset(size.width / 2f, size.height * 0.42f)
+    )
 }
