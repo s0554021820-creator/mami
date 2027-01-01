@@ -4290,29 +4290,13 @@ fun MamiScreen() {
                     }
 
                     if (messages.isEmpty()) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            MamiOrb(if (MamiTheme.compact) 120.dp else 170.dp, orbMode)
-                            Spacer(Modifier.height(18.dp))
-                            Text(
-                                greetingText.ifBlank { greeting() },
-                                color = TextColor,
-                                style = TextStyle(
-                                    fontSize = 44.sp,
-                                    lineHeight = 48.sp,
-                                    letterSpacing = (-1).sp,
-                                    fontWeight = FontWeight.Light
-                                )
-                            )
-                            Text(TextOverrides.get(prefs, "home_subtitle", "מה עושים עכשיו?"), color = SubColor, style = MamiType.body)
-                        }
+                        MamiHome(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            greetingLine = greetingText.ifBlank { greeting() },
+                            bigTitle = TextOverrides.get(prefs, "home_subtitle", "מה עושים עכשיו?"),
+                            compact = MamiTheme.compact,
+                            onChip = { sendUserText(it, false) }
+                        )
                     } else {
                         LazyColumn(
                             state = listState,
